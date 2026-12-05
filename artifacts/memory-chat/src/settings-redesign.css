@@ -2761,38 +2761,35 @@
 }
 
 .addition-digit-term {
-  padding: 7px 6px;
+  padding: 2px 1px 3px;
   border: 0;
   border-bottom: 2px solid #a3c6e6;
-  border-radius: 5px;
-  background: #e7f1fb;
+  border-radius: 0;
+  background: transparent;
   color: #366e9b;
   font-size: 23px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-weight: 650;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .addition-digit-term[data-digits="1"] {
   border-color: #a8cfc6;
-  background: #edf5f4;
   color: #487b72;
 }
 
 .addition-digit-term[data-digits="2"] {
   border-color: #b0c3e5;
-  background: #edf2fc;
   color: #657eac;
 }
 
 .addition-digit-term[data-digits="4"] {
   border-color: #c5b9de;
-  background: #f0effa;
   color: #7b6b9c;
 }
 
 .addition-digit-expression.is-three .addition-digit-term {
-  padding: 7px 4px;
+  padding: 2px 1px 3px;
   font-size: clamp(15px, 4.2vw, 21px);
   letter-spacing: -.5px;
 }
