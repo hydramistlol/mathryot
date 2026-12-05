@@ -2197,16 +2197,16 @@ function ArithmeticPage() {
               )}
             </div>
           </div>
-          <div className="section-caption">
-            <span>Время на ответ</span>
+          <div className="section-caption answer-time-caption">
+            <div className="section-caption-copy">
+              <span>Время на ответ</span>
+              <span className="section-caption-note">У каждого режима свой таймер.</span>
+            </div>
             <SaveNotice section="timer" status={saveStatuses.timer} />
           </div>
           <div className="timer-row">
             <div className="timer-copy">
               <span className="timer-title">Таймер</span>
-              <div className="timer-note">
-                У каждого режима свой таймер.
-              </div>
             </div>
             <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>
               <button

@@ -256,6 +256,13 @@
   min-height: 62px;
 }
 
+.masikov-refined .answer-time-caption {
+  min-height: 62px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  align-items: center;
+}
+
 .masikov-refined .number-range-title {
   display: inline-block;
   width: fit-content;
@@ -495,7 +502,12 @@
   color: #244970;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.masikov-refined .select-trigger > svg {
+  flex-shrink: 0;
 }
 
 .masikov-refined .select-trigger:hover {
@@ -1096,6 +1108,54 @@
   }
 }
 
+/* На телефоне карточки идут списком: название и значение рядом, пояснение под ними.
+   Полная ширина сохраняет читаемый шрифт и предотвращает узкие столбцы текста. */
+@media (max-width: 560px) {
+  .focus-experience .ready-timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .focus-experience .ready-step,
+  .focus-experience .ready-step:not(.ready-step-modes) {
+    min-height: 72px;
+    grid-template-columns: 17px 28px minmax(0, 1fr);
+    padding: 10px 8px;
+    gap: 7px;
+  }
+
+  .focus-experience .ready-step-modes {
+    grid-column: auto;
+  }
+
+  .focus-experience .ready-step-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 5px 8px;
+  }
+
+  .focus-experience .ready-step-copy > span:first-child {
+    font-size: 11px;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .focus-experience .ready-step-copy > strong {
+    white-space: nowrap;
+  }
+
+  .focus-experience .ready-step-copy > small,
+  .focus-experience .ready-step-copy > .ready-operations {
+    grid-column: 1 / -1;
+  }
+
+  .focus-experience .ready-step-copy > small {
+    font-size: 11px;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+}
+
 .masikov-refined .answer-input {
   border-color: #dce6f0;
   border-radius: 9px;
@@ -1216,9 +1276,8 @@
   }
 
   .masikov-refined .timer-row {
-    display: grid;
-    min-height: 90px;
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    min-height: 70px;
     align-items: center;
     gap: 6px 10px;
     padding: 12px 11px;
@@ -1252,11 +1311,8 @@
   }
 
   .masikov-refined .settings-timer {
-    grid-column: 1;
-    grid-row: 2;
     width: 136px;
-    justify-self: end;
-    margin-left: 0;
+    margin-left: auto;
     flex: none;
   }
 
@@ -1284,7 +1340,7 @@
   }
   .masikov-refined .range-control,
   .masikov-refined .settings-timer {
-    flex-basis: 120px;
+    flex-basis: 136px;
   }
 
   .masikov-refined .timer-row {
@@ -1292,7 +1348,7 @@
   }
 
   .masikov-refined .settings-timer {
-    width: 120px;
+    width: 136px;
   }
 }
 
