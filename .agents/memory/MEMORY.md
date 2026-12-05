@@ -1,0 +1,1 @@
+- [Live practice settings](live-practice-settings.md) — settings opened mid-session pause the clock and apply problem changes immediately when closed.

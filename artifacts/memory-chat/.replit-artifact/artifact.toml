@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Что запоминаем?"
+description = "A focused Russian-language chat interface for capturing and discussing things to remember."
+version = "1.0.0"
+id = "artifacts/memory-chat"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25354
+
+[services.development]
+run = "pnpm --filter @workspace/memory-chat run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/memory-chat", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/memory-chat/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25354"
+BASE_PATH = "/"

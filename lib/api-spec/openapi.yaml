@@ -1,0 +1,41 @@
+# Спецификация контракта API, из которой генерируются клиентские вызовы и Zod-схемы.
+openapi: 3.1.0
+info:
+  # Заголовок используется генератором при формировании имён файлов и путей импорта.
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  # Маршруты API подключаются приложением с этим базовым путём.
+  - url: /api
+    description: Base API path
+tags:
+  # Группировка операций для генераторов и документации.
+  - name: health
+    description: Health operations
+paths:
+  # Проверка доступности сервера; не требует тела запроса и возвращает HealthStatus.
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  # Повторно используемые схемы ответов.
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+

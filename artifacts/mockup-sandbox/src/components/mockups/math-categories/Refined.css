@@ -1,0 +1,93 @@
+.math-categories-preview-refined .math-category-card-active {
+  overflow: hidden;
+  border-color: #cfe1f1;
+  border-radius: 13px;
+  background: linear-gradient(132deg, #f2f8fe 0%, #fbfdff 58%, #fff 100%);
+  box-shadow: inset 3px 0 0 #74afe3, 0 5px 16px #1e355d0a;
+  transition:
+    border-color .18s ease,
+    box-shadow .18s ease,
+    transform .18s ease,
+    background .18s ease;
+}
+
+.math-categories-preview-refined .math-category-card-active:hover {
+  transform: translateY(-2px);
+  border-color: #8fb9df;
+  background: linear-gradient(132deg, #edf6ff 0%, #f9fcff 58%, #fff 100%);
+  box-shadow: inset 3px 0 0 #4d9de8, 0 10px 22px #1e355d14;
+}
+
+.math-categories-preview-refined .math-category-card-active:focus-visible {
+  outline: 2px solid #4d9de8;
+  outline-offset: 3px;
+  box-shadow: inset 3px 0 0 #4d9de8, 0 0 0 5px #4d9de81a;
+}
+
+.math-categories-preview-refined .math-category-card-mark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  margin-bottom: 12px;
+  border: 1px solid #dbeaf7;
+  border-radius: 7px;
+  padding: 3px 8px;
+  background: #f7fbff;
+  color: #639dce;
+  font-size: 14px;
+  letter-spacing: .1em;
+}
+
+.math-categories-preview-refined .math-category-card-title {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -.2px;
+}
+
+.math-categories-preview-refined .math-category-card-description {
+  max-width: 270px;
+  margin-top: 6px;
+  color: #617890;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.math-categories-preview-refined .math-category-card-arrow-badge {
+  position: absolute;
+  right: 17px;
+  bottom: 17px;
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid #dbeaf7;
+  border-radius: 50%;
+  background: #f4f9fe;
+  color: #478fd2;
+  transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease;
+}
+
+.math-categories-preview-refined .math-category-card-active:hover .math-category-card-arrow-badge {
+  transform: translateX(2px);
+  border-color: #c1dcf3;
+  background: #eaf4fd;
+  color: #1678ed;
+}
+
+@media (max-width: 560px) {
+  .math-categories-preview-refined .math-category-card-active {
+    border-radius: 12px;
+    padding-right: 52px;
+  }
+
+  .math-categories-preview-refined .math-category-card-mark {
+    margin-bottom: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .math-categories-preview-refined .math-category-card-active,
+  .math-categories-preview-refined .math-category-card-arrow-badge {
+    transition: none;
+  }
+}

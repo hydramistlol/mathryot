@@ -1,0 +1,231 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+:root {
+  font-family: "Inter", sans-serif;
+  color: #1e355d;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --ink: #1e355d;
+  --blue: #4d9de8;
+  --blue-deep: #1678ed;
+  --line: #f0f1f4;
+  --soft: #f6f7fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100dvh;
+  background: #fff;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+}
+
+.masikov-refined,
+.masikov-refined button {
+  font-family: "Inter", sans-serif;
+}
+
+.masikov-refined {
+  min-height: 100dvh;
+  background: #fff;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 210px, #f5f9fd 0, #fff 420px);
+}
+
+.masikov-refined .topbar {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) max-content;
+  height: 76px;
+  align-items: center;
+  padding: 0 max(16px, calc((100% - 900px) / 2));
+  column-gap: clamp(24px, 5.5vw, 64px);
+  border-bottom: 1px solid #edf1f5;
+}
+
+.masikov-refined .brand {
+  color: #1e355d;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.8px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.masikov-refined .nav-links {
+  display: flex;
+  min-width: 0;
+  height: 34px;
+  align-items: center;
+  gap: 30px;
+}
+
+.masikov-refined .nav-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #20242c;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.masikov-refined .nav-item.active {
+  color: #478fd2;
+}
+
+.masikov-refined .login-label {
+  margin-left: auto;
+  padding: 7px 13px;
+  border: 1px solid #e5ebf2;
+  border-radius: 7px;
+  color: #344967;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.masikov-refined .control-strip {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) max-content;
+  height: 48px;
+  align-items: center;
+  padding: 0 max(16px, calc((100% - 900px) / 2));
+  column-gap: clamp(24px, 5.5vw, 64px);
+  border-bottom: 1px solid #edf1f5;
+  color: #a5aab2;
+}
+
+.masikov-refined .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  justify-content: center;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #8394aa;
+  cursor: pointer;
+}
+
+.masikov-refined .session-clock {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 11px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.masikov-refined .play-toggle {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6f8baa;
+  cursor: pointer;
+}
+
+.masikov-refined .hint-label {
+  justify-self: end;
+  color: #8c9aab;
+  font-size: 14px;
+}
+
+.masikov-refined .center-stage {
+  width: calc(100% - 40px);
+  max-width: 636px;
+  margin: 0 auto;
+}
+
+.masikov-refined .start-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 46px;
+}
+
+.masikov-refined .primary-button {
+  min-width: 201px;
+  height: 41px;
+  border: 0;
+  border-radius: 8px;
+  background: #478fd2;
+  box-shadow: 0 3px 8px rgba(54, 123, 187, .18);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .14s ease, background .14s ease;
+}
+
+.masikov-refined .primary-button:hover {
+  transform: translateY(-1px);
+  background: #377fbe;
+}
+
+.masikov-refined .start-hint {
+  margin: 0;
+  color: #7c8998;
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .masikov-refined .topbar {
+    grid-template-columns: 74px minmax(0, 1fr) max-content;
+    height: 70px;
+    padding: 0 15px;
+    column-gap: 12px;
+  }
+
+  .masikov-refined .brand {
+    font-size: 18px;
+  }
+
+  .masikov-refined .nav-links {
+    gap: 13px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .masikov-refined .nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .masikov-refined .nav-item,
+  .masikov-refined .login-label {
+    font-size: 11px;
+  }
+
+  .masikov-refined .login-label {
+    padding: 5px 7px;
+  }
+
+  .masikov-refined .control-strip {
+    padding: 0 15px;
+  }
+
+  .masikov-refined .center-stage {
+    width: calc(100% - 32px);
+  }
+}
