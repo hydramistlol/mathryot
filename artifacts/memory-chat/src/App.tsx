@@ -580,28 +580,35 @@ function chooseMixedDigitLengths(allowedLengths: number[], count: number) {
   return selected;
 }
 
+function getOrderedMixedDigitLengths(allowedLengths: number[]) {
+  const selected = [3, 2, 4, 1].filter((digits) => allowedLengths.includes(digits));
+  return selected.length >= 2 ? selected : [3, 2, 4, 1];
+}
+
 /** Выбирает стабильные разрядности для образца; одинаковые настройки дают один пример. */
 function getStaticMixedDigitLengths(allowedLengths: number[], count: number) {
-  const order = [3, 2, 4, 1].filter((digits) => allowedLengths.includes(digits));
-  const available = order.length >= 2 ? order : [3, 2, 4, 1];
+  const available = getOrderedMixedDigitLengths(allowedLengths);
   return Array.from({ length: count }, (_, index) => available[index % available.length]);
 }
 
-/** Возвращает два стабильных порядка разрядностей для наглядного примера. */
+/** Возвращает два образца, согласованных с тем же порядком разрядностей, что и верхний пример. */
 function getMixedDigitPatterns(allowedLengths: number[], count: number) {
-  const ordered = [...allowedLengths].sort((left, right) => right - left);
-  if (count === 2) {
-    const pair = ordered.slice(0, 2);
-    return [pair, [...pair].reverse()];
+  const ordered = getOrderedMixedDigitLengths(allowedLengths);
+  const firstPattern = getStaticMixedDigitLengths(allowedLengths, count);
+  let secondPattern: number[];
+
+  if (ordered.length === 2 && count === 3) {
+    secondPattern = [ordered[1], ordered[0], ordered[1]];
+  } else if (ordered.length <= count) {
+    secondPattern = [...firstPattern].reverse();
+  } else {
+    secondPattern = Array.from(
+      { length: count },
+      (_, index) => ordered[(count + index) % ordered.length],
+    );
   }
-  if (ordered.length === 2) {
-    return [
-      [ordered[0], ordered[1], ordered[0]],
-      [ordered[1], ordered[0], ordered[1]],
-    ];
-  }
-  const triple = ordered.slice(0, 3);
-  return [triple, [...triple].reverse()];
+
+  return [firstPattern, secondPattern];
 }
 
 const mixedDigitSampleNumbers: Record<number, number[]> = {
