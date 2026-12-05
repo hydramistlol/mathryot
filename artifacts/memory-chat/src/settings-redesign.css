@@ -80,6 +80,10 @@
   color: var(--refined-blue);
 }
 
+.masikov-refined .icon-button[aria-expanded="true"] {
+  color: var(--refined-blue);
+}
+
 .masikov-refined .session-clock {
   justify-self: start;
   gap: 11px;
@@ -1435,16 +1439,8 @@
   margin: 0 0 19px;
 }
 
-.focus-experience .focus-kicker {
-  display: inline-block;
-  color: #8095a7;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .14em;
-}
-
 .focus-experience .focus-heading h1 {
-  margin: 7px 0 0;
+  margin: 0;
   color: #1e3554;
   font-size: clamp(24px, 3.2vw, 31px);
   font-weight: 700;

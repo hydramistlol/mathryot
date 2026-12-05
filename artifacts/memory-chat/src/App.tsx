@@ -1833,9 +1833,15 @@ function ArithmeticPage() {
         </nav>
         <span className="login-label" data-testid="text-login">Войти</span>
       </header>
-      {!started && (
+      {(!started || settingsOpen) && (
         <section className="control-strip" aria-label="Управление тренировкой">
-          <button className="icon-button" onClick={toggleSettings} aria-label="Настройки" data-testid="button-settings">
+          <button
+            className="icon-button"
+            onClick={toggleSettings}
+            aria-label={settingsOpen ? "Закрыть настройки" : "Настройки"}
+            aria-expanded={settingsOpen}
+            data-testid="button-settings"
+          >
             <Settings size={19} strokeWidth={2.5} />
           </button>
         </section>
@@ -1843,7 +1849,7 @@ function ArithmeticPage() {
 
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
-        <section className="settings-stage" data-testid="panel-settings">
+        <section className="settings-stage" id="panel-settings" data-testid="panel-settings">
           <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
             {tabs.map((tab) => (
               <button
@@ -2489,7 +2495,6 @@ function ArithmeticPage() {
         <section className="focus-content" data-testid="panel-start" aria-label="Подготовка к занятию">
           <div className="focus-heading">
             <div>
-              <span className="focus-kicker">MASIKOV / АРИФМЕТИКА</span>
               <h1>Арифметика</h1>
             </div>
             <span className="focus-mode-count" role="status">
