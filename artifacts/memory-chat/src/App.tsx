@@ -2287,9 +2287,6 @@ function ArithmeticPage() {
           <div className="quiet-shell">
             <div className="quiet-heading">
               <div>
-                <p className="quiet-eyebrow">
-                  <span aria-hidden="true" /> АРИФМЕТИКА <i>/</i> {operationNames[problem.operation].toUpperCase()}
-                </p>
                 <h1>Тренировка</h1>
               </div>
               <div
