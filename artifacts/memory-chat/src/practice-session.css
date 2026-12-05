@@ -478,6 +478,11 @@
   transition: opacity .2s ease;
 }
 
+/* Контейнер упражнения не является управляющим элементом; убирает системную рамку вокруг паузы. */
+.quiet-exercise:focus {
+  outline: none;
+}
+
 .quiet-countdown {
   width: min(100%, 374px);
   margin: 0 auto 30px;
