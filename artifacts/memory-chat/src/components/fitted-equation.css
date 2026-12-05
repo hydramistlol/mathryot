@@ -1,0 +1,27 @@
+/* Контейнер измеряет доступную ширину, строка сохраняет естественный размер до масштабирования. */
+.fitted-equation {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+.fitted-equation-content {
+  position: relative;
+  left: 50%;
+  width: max-content;
+  transform-origin: top center;
+}
+
+/* Одинаковое поведение для настроек, разминки и текущего задания, включая поле ответа. */
+.fitted-equation > .fitted-equation-content > :is(.addition-example-equation, .preview-equation, .quiet-equation),
+.fitted-equation > .fitted-equation-content > .is-addition-equation {
+  width: max-content;
+  max-width: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.fitted-equation-content .quiet-answer {
+  flex-shrink: 0;
+}

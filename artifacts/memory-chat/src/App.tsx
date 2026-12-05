@@ -6,6 +6,7 @@ import HomePage from "./pages/home";
 import MathCategoriesPage from "./pages/math-categories";
 import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
+import FittedEquation from "./components/fitted-equation";
 import "./settings-redesign.css";
 import "./practice-session.css";
 
@@ -2040,6 +2041,7 @@ function ArithmeticPage() {
                         : `${settings.addition.addends} слагаемых · пропуск`}
                   </small>
                 </div>
+                <FittedEquation>
                 <div
                   className="addition-example-equation"
                   aria-label={`Пример: ${getProblemExpression(additionPreviewProblem)}`}
@@ -2047,6 +2049,7 @@ function ArithmeticPage() {
                 >
                   <AdditionEquation problem={additionPreviewProblem} />
                 </div>
+                </FittedEquation>
               </div>
             </section>
           )}
@@ -2296,6 +2299,7 @@ function ArithmeticPage() {
                 )}
 
                 <form className="quiet-answer-form" onSubmit={submitAnswer}>
+                  <FittedEquation>
                   <div
                     className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${problem.operation === "addition" ? "is-addition-equation" : ""}`}
                     aria-label={problem.operation === "addition" ? `Пример ${problemExpression}` : undefined}
@@ -2311,6 +2315,7 @@ function ArithmeticPage() {
                       </>
                     )}
                   </div>
+                  </FittedEquation>
                   <p
                     className={`quiet-feedback ${answerFeedback ? `is-${answerFeedback}` : ""}`}
                     id="answer-behavior-hint"
@@ -2439,6 +2444,7 @@ function ArithmeticPage() {
                 <span className="board-preview-tag">Образец</span>
               </div>
               <div className="preview-equation-card">
+                <FittedEquation>
                 <div
                   className={`preview-equation ${previewExpression.length > 10 ? "long-expression" : ""} ${previewProblem.operation === "addition" ? "is-addition-equation" : ""}`}
                   aria-label={`Пример: ${previewExpression}${previewProblem.operation === "addition" && previewProblem.missingAddendIndex === undefined ? " = ?" : ""}`}
@@ -2453,6 +2459,7 @@ function ArithmeticPage() {
                     </>
                   )}
                 </div>
+                </FittedEquation>
                 <div className="preview-flow" aria-hidden="true">
                   <span className="preview-flow-node">выражение</span>
                   <span className="preview-flow-line" />
