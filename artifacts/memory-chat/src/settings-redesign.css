@@ -384,10 +384,14 @@
   transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
 }
 
-.masikov-refined .practice-card:hover,
-.masikov-refined .practice-card:focus-within {
+.masikov-refined .practice-card:hover {
   border-color: #a7c8e5;
   background: #f8fbfe;
+}
+
+.masikov-refined .practice-card:has(input:focus-visible) {
+  outline: 2px solid rgba(71, 143, 210, .55);
+  outline-offset: 2px;
 }
 
 .masikov-refined .practice-card:has(input:checked) {
@@ -502,22 +506,31 @@
 .masikov-refined .select-trigger.open {
   border-color: #9dbfe0;
   background: #f1f7fd;
-  box-shadow: 0 0 0 3px rgba(71, 143, 210, .09);
+  box-shadow: none;
 }
 
 .masikov-refined .select-trigger.open.down {
-  border-radius: 8px 8px 0 0;
-  border-bottom-color: #d5e3f0;
+  border-radius: 8px;
 }
 
 .masikov-refined .select-trigger.open.up {
-  border-radius: 0 0 8px 8px;
-  border-top-color: #d5e3f0;
+  border-radius: 8px;
 }
 
 .masikov-refined .select-menu {
-  border-color: #dce6f0;
+  border: 1px solid #dce6f0;
+  border-radius: 8px;
   box-shadow: 0 14px 30px rgba(28, 57, 91, .15);
+}
+
+.masikov-refined .select-menu.down {
+  top: calc(100% + 2px);
+  border-top: 1px solid #dce6f0;
+}
+
+.masikov-refined .select-menu.up {
+  bottom: calc(100% + 2px);
+  border-bottom: 1px solid #dce6f0;
 }
 
 .masikov-refined .select-menu-header {
@@ -914,12 +927,6 @@
   color: #247bd1;
 }
 
-.focus-experience .ready-step-symbol {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -2px;
-}
-
 .focus-experience .ready-step-copy {
   display: flex;
   min-width: 0;
@@ -929,7 +936,7 @@
 
 .focus-experience .ready-step-copy > span:first-child {
   color: #71869a;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
 }
 
@@ -942,7 +949,7 @@
 
 .focus-experience .ready-step-copy > small {
   color: #8b9cac;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.25;
 }
 
@@ -1194,9 +1201,9 @@
   }
 
   .masikov-refined .setting-band {
-    align-items: flex-start;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    align-items: center;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
   .masikov-refined .setting-band > .save-state {
@@ -1234,8 +1241,8 @@
     min-width: 0;
     flex: 1 1 auto;
     margin-top: 0;
-    font-size: 10px;
-    line-height: 1.25;
+    font-size: 12px;
+    line-height: 1.35;
     white-space: nowrap;
   }
 

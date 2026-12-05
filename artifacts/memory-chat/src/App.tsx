@@ -1,6 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronUp, CircleHelp, Clock3, Pause, Play, Settings, Sparkles, Timer, X } from "lucide-react";
+import {
+  ArrowRight,
+  Calculator,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CircleHelp,
+  Clock3,
+  Pause,
+  Play,
+  Settings,
+  Sparkles,
+  Timer,
+  X,
+} from "lucide-react";
 import { Link, Route, Switch } from "wouter";
 import HomePage from "./pages/home";
 import MathCategoriesPage from "./pages/math-categories";
@@ -1401,12 +1415,12 @@ function ArithmeticPage() {
         ? "Без лимита"
         : `${enabledAnswerTimes[0]} сек`;
   const launchAnswerTimeHint = !hasEnabledOperation
-    ? "Включите режим в настройках"
+    ? "Включите режим"
     : hasDifferentAnswerTimes
-      ? "Меняется для разных режимов"
+      ? "Отдельно для каждого режима"
       : enabledAnswerTimes[0] === null
-        ? "Можно решать в своём темпе"
-        : "На решение каждого примера";
+        ? "Без ограничения"
+        : "На один пример";
   const previewExpression = getProblemExpression(previewProblem);
   const problemExpression = getProblemExpression(problem);
   const hasLongEquation = problemExpression.length > 10 || String(Math.abs(problem.answer)).length > 4;
@@ -2189,9 +2203,9 @@ function ArithmeticPage() {
           </div>
           <div className="timer-row">
             <div className="timer-copy">
-                <span className="timer-title">Таймер</span>
+              <span className="timer-title">Таймер</span>
               <div className="timer-note">
-                  У каждого режима свой таймер.
+                У каждого режима свой таймер.
               </div>
             </div>
             <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>
@@ -2530,9 +2544,9 @@ function ArithmeticPage() {
                   <span className="ready-step-index">01</span>
                   <span className="ready-step-icon" aria-hidden="true"><Clock3 size={16} /></span>
                   <span className="ready-step-copy">
-                    <span>Секундомер занятия</span>
+                    <span>Секундомер</span>
                     <strong>{formatClock(elapsed)}</strong>
-                    <small>Начнёт отсчёт после старта</small>
+                    <small>После начала занятия</small>
                   </span>
                 </li>
                 <li className="ready-step">
@@ -2546,11 +2560,11 @@ function ArithmeticPage() {
                 </li>
                 <li className="ready-step ready-step-modes">
                   <span className="ready-step-index">03</span>
-                  <span className="ready-step-icon ready-step-symbol" aria-hidden="true">+−</span>
+                  <span className="ready-step-icon" aria-hidden="true"><Calculator size={16} /></span>
                   <span className="ready-step-copy">
                     <span>Режимы тренировки</span>
                     <strong>{enabledOperationCount} {enabledOperationCount === 1 ? "режим" : "режима"}</strong>
-                    <small>Примеры будут из этих режимов</small>
+                    <small>Примеры из выбранных режимов</small>
                     <span className="ready-operations" aria-label={`Включённые режимы: ${enabledOperations.map((operation) => operationNames[operation]).join(", ")}`}>
                       {enabledOperations.map((operation) => (
                         <span key={operation} title={operationNames[operation]}>{operationSymbols[operation]}</span>
