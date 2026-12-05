@@ -2741,6 +2741,7 @@
 
 .addition-digit-expression {
   display: flex;
+  min-height: 33px;
   align-items: center;
   justify-content: center;
   gap: 7px;
