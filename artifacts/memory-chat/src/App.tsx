@@ -18,7 +18,7 @@ type Operation = "addition" | "subtraction" | "multiplication" | "division";
 type RangeKey = "1-9" | "10-99" | "100-999" | "1000-9999" | "off";
 type MultiplicationMethodId = "two-digit-by-11" | "two-digit-ending-in-1";
 type MultiplicationSettings = { methods: MultiplicationMethodId[]; multipliers: number[]; tables: number[] };
-type AdditionPracticeMode = "mixed" | "simple" | "custom";
+type AdditionPracticeMode = "mixed" | "custom";
 type AdditionCarryMode = "any" | "no" | "yes";
 type AdditionTaskKind = "sum" | "missing";
 type AdditionSettings = {
@@ -267,6 +267,8 @@ function readSettings(): SettingsState {
     };
     const savedMultiplication = parsed.multiplication ?? initialSettings.multiplication;
     const savedAddition: Partial<AdditionSettings> = parsed.addition ?? {};
+    const savedAdditionMode = (parsed.addition as { mode?: string } | undefined)?.mode;
+    const wasSimplePreset = savedAdditionMode === "simple";
     const legacyAnswerTime = normalizeAnswerTime(parsed.answerTime, 30);
     return {
       enabled: { ...initialSettings.enabled, ...parsed.enabled },
@@ -289,14 +291,13 @@ function readSettings(): SettingsState {
           : [],
       },
       addition: {
-        mode: savedAddition.mode === "simple" || savedAddition.mode === "custom"
-          ? savedAddition.mode
-          : "mixed",
+        // Переводит удалённый пресет в эквивалентные ручные настройки без смены поведения.
+        mode: savedAdditionMode === "custom" || wasSimplePreset ? "custom" : "mixed",
         carry: savedAddition.carry === "no" || savedAddition.carry === "yes" ? savedAddition.carry : "any",
-        taskKind: savedAddition.mode === "simple"
+        taskKind: wasSimplePreset
           ? "sum"
           : savedAddition.taskKind === "missing" ? "missing" : "sum",
-        addends: savedAddition.mode === "simple" ? 2 : savedAddition.addends === 3 ? 3 : 2,
+        addends: wasSimplePreset ? 2 : savedAddition.addends === 3 ? 3 : 2,
       },
     };
   } catch {
@@ -440,9 +441,7 @@ function takeAdditionVariant(
   settings: AdditionSettings,
   history?: ProblemHistory,
 ): { taskKind: AdditionTaskKind; carry: Exclude<AdditionCarryMode, "any"> } {
-  const taskKinds: AdditionTaskKind[] = settings.mode === "mixed"
-    ? ["sum", "missing"]
-    : [settings.mode === "simple" ? "sum" : settings.taskKind];
+  const taskKinds: AdditionTaskKind[] = settings.mode === "mixed" ? ["sum", "missing"] : [settings.taskKind];
   const carryModes: Array<Exclude<AdditionCarryMode, "any">> =
     settings.mode === "mixed" || settings.carry === "any"
       ? ["no", "yes"]
@@ -538,7 +537,7 @@ function makeAdditionProblem(
   history?: ProblemHistory,
 ): Problem {
   const variant = takeAdditionVariant(settings, history);
-  const addendCount = settings.mode === "custom" ? settings.addends : 2;
+  const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
   const bucket = takeDigitBucket(range, history);
   const terms = createAdditionOperands(bucket.digits, addendCount, variant.carry);
   const missingAddendIndex = variant.taskKind === "missing" ? randomInt(0, terms.length - 1) : undefined;
@@ -890,10 +889,8 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
     "1000-9999": { noCarry: [1124, 2213, 1132], carry: [2728, 1877, 1616] },
     off: { noCarry: [24, 13, 12], carry: [27, 18, 16] },
   };
-  const taskKind = settings.mode === "mixed"
-    ? "missing"
-    : settings.mode === "simple" ? "sum" : settings.taskKind;
-  const addendCount = settings.mode === "custom" ? settings.addends : 2;
+  const taskKind = settings.mode === "mixed" ? "missing" : settings.taskKind;
+  const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
   const carryKey = settings.mode === "mixed" || settings.carry !== "yes" ? "noCarry" : "carry";
   const terms = samplesByRange[rangeKey][carryKey].slice(0, addendCount);
   const total = terms.reduce((sum, term) => sum + term, 0);
@@ -1930,7 +1927,7 @@ function ArithmeticPage() {
               <div className="addition-practice-heading">
                 <div>
                   <h2 className="addition-practice-title" id="addition-practice-title">Формат примеров</h2>
-                  <p className="addition-practice-subtitle">Обычная сумма, смешанные задания или точная настройка.</p>
+                  <p className="addition-practice-subtitle">Смешанный режим или настройка состава примеров.</p>
                 </div>
               </div>
               <div className="addition-mode-options" role="radiogroup" aria-label="Тип примеров">
@@ -1949,25 +1946,6 @@ function ArithmeticPage() {
                     <small>Суммы и пропущенное число; с переносом и без</small>
                   </span>
                 </label>
-                <label className="addition-mode-option" data-active={settings.addition.mode === "simple"}>
-                  <input
-                    type="radio"
-                    name="addition-practice-mode"
-                    value="simple"
-                    checked={settings.addition.mode === "simple"}
-                    onChange={() => updateAdditionSettings({
-                      mode: "simple",
-                      taskKind: "sum",
-                      addends: 2,
-                    })}
-                    data-testid="radio-addition-simple"
-                  />
-                  <span className="addition-mode-radio" aria-hidden="true" />
-                  <span className="addition-mode-copy">
-                    <strong>Только сумма</strong>
-                    <small>Два слагаемых, без пропущенных чисел</small>
-                  </span>
-                </label>
                 <label className="addition-mode-option" data-active={settings.addition.mode === "custom"}>
                   <input
                     type="radio"
@@ -1984,7 +1962,7 @@ function ArithmeticPage() {
                   </span>
                 </label>
               </div>
-              {settings.addition.mode !== "mixed" && (
+              {settings.addition.mode === "custom" && (
                 <div className="addition-custom-settings" data-testid="addition-custom-settings">
                   <div className="addition-control">
                     <span className="addition-control-label">Перенос через разряд</span>
