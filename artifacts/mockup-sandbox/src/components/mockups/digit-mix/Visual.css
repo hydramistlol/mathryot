@@ -1,0 +1,123 @@
+.digit-preview .digit-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.digit-preview .digit-mode .addition-control-options {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.digit-preview .digit-width-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.digit-preview .digit-width-label {
+  color: #334d70;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.digit-preview .digit-cards {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.digit-preview .digit-card {
+  width: 66px;
+  min-height: 78px;
+  justify-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+}
+
+.digit-preview .digit-card .digit-check {
+  width: 12px;
+  height: 12px;
+}
+
+.digit-preview .digit-card strong {
+  font-size: 16px;
+  letter-spacing: -.2px;
+}
+
+.digit-preview .digit-card small {
+  font-size: 9px;
+}
+
+.digit-preview .digit-result {
+  margin-top: 16px;
+}
+
+@media (max-width: 440px) {
+  .digit-preview .digit-mode {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .digit-preview .digit-mode .addition-control-label {
+    max-width: 105px;
+    padding-top: 10px;
+    line-height: 1.3;
+  }
+
+  .digit-preview .digit-mode .addition-control-options {
+    gap: 5px;
+  }
+
+  .digit-preview .digit-mode .addition-option-button {
+    min-height: 34px;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+
+  .digit-preview .digit-width-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .digit-preview .digit-cards {
+    gap: 4px;
+  }
+
+  .digit-preview .digit-card {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 0;
+    min-height: 73px;
+    padding: 6px 2px;
+  }
+
+  .digit-preview .digit-card strong {
+    font-size: 15px;
+  }
+
+  .digit-preview .digit-card small {
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 350px) {
+  .digit-preview .digit-mode {
+    flex-direction: column;
+  }
+
+  .digit-preview .digit-mode .addition-control-label {
+    max-width: none;
+    padding-top: 0;
+  }
+
+  .digit-preview .digit-width-row {
+    grid-template-columns: 1fr;
+  }
+
+  .digit-preview .digit-cards {
+    width: 100%;
+  }
+}

@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { Check, Shuffle } from "lucide-react";
 import "./_group.css";
 import "./_preview.css";
+import "./Visual.css";
 
 // Isolated design prototype. No storage or changes to the live arithmetic app.
 export function Visual() {
@@ -40,15 +41,18 @@ export function Visual() {
           </div>
         </div>
         {different ? <>
-          <div className="digit-cards" role="group" aria-label="Доступные разрядности">
-            {[1, 2, 3, 4].map(value => {
-              const selected = digits.includes(value);
-              return <button className="digit-card" type="button" key={value} aria-pressed={selected} disabled={selected && digits.length <= 2} onClick={() => setDigits(selected ? digits.filter(digit => digit !== value) : [...digits, value])}>
-                <span className="digit-check">{selected && <Check size={11} />}</span>
-                <strong>{({ 1: "7", 2: "24", 3: "437", 4: "2741" })[value as 1 | 2 | 3 | 4]}</strong>
-                <small>{value} {value === 1 ? "разряд" : "разряда"}</small>
-              </button>;
-            })}
+          <div className="digit-width-row">
+            <span className="digit-width-label">Сложение</span>
+            <div className="digit-cards" role="group" aria-label="Доступные разрядности">
+              {[1, 2, 3, 4].map(value => {
+                const selected = digits.includes(value);
+                return <button className="digit-card" type="button" key={value} aria-pressed={selected} disabled={selected && digits.length <= 2} onClick={() => setDigits(selected ? digits.filter(digit => digit !== value) : [...digits, value])}>
+                  <span className="digit-check">{selected && <Check size={11} />}</span>
+                  <strong>{({ 1: "7", 2: "24", 3: "437", 4: "2741" })[value as 1 | 2 | 3 | 4]}</strong>
+                  <small>{value} {value === 1 ? "разряд" : "разряда"}</small>
+                </button>;
+              })}
+            </div>
           </div>
           <div className="digit-result">
             <div className="digit-result-heading">
