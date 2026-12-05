@@ -145,43 +145,6 @@
   border-bottom-color: #e9eef4;
 }
 
-.masikov-refined .settings-tabs-row {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-
-.masikov-refined .settings-tabs-row .tabs {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.masikov-refined .settings-session-close {
-  display: inline-flex;
-  min-height: 34px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
-  border: 1px solid #dfe9ef;
-  border-radius: 8px;
-  background: #fff;
-  color: #71869a;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background .16s ease, border-color .16s ease, color .16s ease;
-}
-
-.masikov-refined .settings-session-close:hover {
-  border-color: #cbdce9;
-  background: #f3f8fc;
-  color: #3979af;
-}
-
 .masikov-refined .tab {
   height: 100%;
   padding: 0 1px 13px;
@@ -1291,15 +1254,6 @@
     justify-content: flex-start;
     overflow-x: auto;
     scrollbar-width: none;
-  }
-
-  .masikov-refined .settings-tabs-row {
-    gap: 8px;
-  }
-
-  .masikov-refined .settings-session-close {
-    gap: 5px;
-    padding: 0 8px;
   }
 
   .masikov-refined .tabs::-webkit-scrollbar {

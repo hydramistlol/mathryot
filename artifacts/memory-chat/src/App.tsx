@@ -1851,43 +1851,29 @@ function ArithmeticPage() {
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
         <section className="settings-stage" id="panel-settings" data-testid="panel-settings">
-          <div className="settings-tabs-row">
-            <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  aria-selected={selectedTab === tab.id}
-                  className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
-                  onClick={() => {
-                    cancelNumberRangeScrollWait();
-                    setSelectedTab(tab.id);
-                    setOpenRange(false);
-                    setOpenTimer(false);
-                  }}
-                  data-testid={`tab-${tab.id}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-              <span
-                className="tab-indicator"
-                aria-hidden="true"
-                style={{ width: tabIndicator.width, transform: `translateX(${tabIndicator.left}px)` }}
-              />
-            </div>
-            {started && (
+          <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
+            {tabs.map((tab) => (
               <button
-                className="settings-session-close"
-                type="button"
-                onClick={toggleSettings}
-                aria-label="Закрыть настройки и вернуться к тренировке"
-                data-testid="button-close-session-settings"
+                key={tab.id}
+                role="tab"
+                aria-selected={selectedTab === tab.id}
+                className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
+                onClick={() => {
+                  cancelNumberRangeScrollWait();
+                  setSelectedTab(tab.id);
+                  setOpenRange(false);
+                  setOpenTimer(false);
+                }}
+                data-testid={`tab-${tab.id}`}
               >
-                <X size={16} aria-hidden="true" />
-                <span>Закрыть</span>
+                {tab.label}
               </button>
-            )}
+            ))}
+            <span
+              className="tab-indicator"
+              aria-hidden="true"
+              style={{ width: tabIndicator.width, transform: `translateX(${tabIndicator.left}px)` }}
+            />
           </div>
           <div className="setting-band">
             <div className="setting-band-copy">
