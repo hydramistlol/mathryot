@@ -1,2 +1,3 @@
 - [Live practice settings](live-practice-settings.md) — settings opened mid-session pause the clock and apply problem changes immediately when closed.
 - [Practice example previews](practice-example-previews.md) — setup examples stay deterministic for the selected settings; live practice prompts remain randomized.
+- [Range setting navigation](range-setting-navigation.md) — show the range highlight only after smooth scrolling has actually settled.

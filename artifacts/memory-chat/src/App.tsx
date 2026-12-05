@@ -1125,6 +1125,7 @@ function ArithmeticPage() {
   const saveStatusTimersRef = useRef<Partial<Record<SaveSection, number>>>({});
   const numberRangeHighlightTimerRef = useRef<number | undefined>(undefined);
   const numberRangeHighlightStartTimerRef = useRef<number | undefined>(undefined);
+  const numberRangeScrollCleanupRef = useRef<(() => void) | null>(null);
 
   // Синхронизирует актуальные настройки для отложенных обработчиков.
   useLayoutEffect(() => {
@@ -1253,6 +1254,8 @@ function ArithmeticPage() {
     });
     if (numberRangeHighlightTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightTimerRef.current);
     if (numberRangeHighlightStartTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+    numberRangeScrollCleanupRef.current?.();
+    numberRangeScrollCleanupRef.current = null;
     if (answerAdvanceTimerRef.current !== undefined) window.clearTimeout(answerAdvanceTimerRef.current);
   }, []);
 
@@ -1419,10 +1422,12 @@ function ArithmeticPage() {
 
   /** Открывает настройки с паузой или применяет изменения и возвращает к занятию. */
   function toggleSettings() {
-    if (numberRangeHighlightStartTimerRef.current !== undefined) {
-      window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-      numberRangeHighlightStartTimerRef.current = undefined;
+    cancelNumberRangeScrollWait();
+    if (numberRangeHighlightTimerRef.current !== undefined) {
+      window.clearTimeout(numberRangeHighlightTimerRef.current);
+      numberRangeHighlightTimerRef.current = undefined;
     }
+    setNumberRangeHighlighted(false);
     if (!settingsOpen) {
       resumeAfterSettingsRef.current = started && !paused;
       problemSettingsAtOpenRef.current = problemSettingsKey(settings);
@@ -1589,27 +1594,67 @@ function ArithmeticPage() {
     showRangeMenu();
   }
 
-  /** Переводит фокус к настройке разрядности и кратко выделяет её для пользователя. */
-  function navigateToNumberSettings() {
-    if (numberRangeHighlightTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightTimerRef.current);
-    if (numberRangeHighlightStartTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+  /** Останавливает ожидание завершения прокрутки и снимает её обработчики. */
+  function cancelNumberRangeScrollWait() {
+    if (numberRangeHighlightStartTimerRef.current !== undefined) {
+      window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+      numberRangeHighlightStartTimerRef.current = undefined;
+    }
+    numberRangeScrollCleanupRef.current?.();
+    numberRangeScrollCleanupRef.current = null;
+  }
 
+  /** Показывает подсветку после остановки прокрутки и переносит фокус без нового скролла. */
+  function showNumberRangeHighlight() {
+    cancelNumberRangeScrollWait();
+    rangeButtonRef.current?.focus({ preventScroll: true });
+    setNumberRangeHighlighted(true);
+    numberRangeHighlightTimerRef.current = window.setTimeout(() => {
+      setNumberRangeHighlighted(false);
+      numberRangeHighlightTimerRef.current = undefined;
+    }, 1600);
+  }
+
+  /** Прокручивает к диапазону и ждёт scrollend либо короткую паузу прокрутки перед подсветкой. */
+  function navigateToNumberSettings() {
+    cancelNumberRangeScrollWait();
+    if (numberRangeHighlightTimerRef.current !== undefined) {
+      window.clearTimeout(numberRangeHighlightTimerRef.current);
+      numberRangeHighlightTimerRef.current = undefined;
+    }
     setNumberRangeHighlighted(false);
 
+    const caption = numberRangeCaptionRef.current;
+    if (!caption) return;
+
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    numberRangeCaptionRef.current?.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "center",
-    });
+    if (reduceMotion) {
+      caption.scrollIntoView({ behavior: "auto", block: "center" });
+      showNumberRangeHighlight();
+      return;
+    }
+
+    let scrollObserved = false;
+    const finishOnScrollEnd = () => showNumberRangeHighlight();
+    const finishAfterScrollPause = () => {
+      scrollObserved = true;
+      if (numberRangeHighlightStartTimerRef.current !== undefined) {
+        window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+      }
+      numberRangeHighlightStartTimerRef.current = window.setTimeout(showNumberRangeHighlight, 180);
+    };
+    const removeScrollListeners = () => {
+      document.removeEventListener("scrollend", finishOnScrollEnd);
+      window.removeEventListener("scroll", finishAfterScrollPause);
+    };
+
+    document.addEventListener("scrollend", finishOnScrollEnd, { once: true });
+    window.addEventListener("scroll", finishAfterScrollPause, { passive: true });
+    numberRangeScrollCleanupRef.current = removeScrollListeners;
     numberRangeHighlightStartTimerRef.current = window.setTimeout(() => {
-      rangeButtonRef.current?.focus({ preventScroll: true });
-      numberRangeHighlightStartTimerRef.current = undefined;
-      setNumberRangeHighlighted(true);
-      numberRangeHighlightTimerRef.current = window.setTimeout(() => {
-        setNumberRangeHighlighted(false);
-        numberRangeHighlightTimerRef.current = undefined;
-      }, 1600);
-    }, reduceMotion ? 0 : 400);
+      if (!scrollObserved) showNumberRangeHighlight();
+    }, 300);
+    caption.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   /** Открывает или закрывает список времени ответа с учётом свободного места на экране. */
@@ -1793,10 +1838,7 @@ function ArithmeticPage() {
                 aria-selected={selectedTab === tab.id}
                 className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
                 onClick={() => {
-                  if (numberRangeHighlightStartTimerRef.current !== undefined) {
-                    window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-                    numberRangeHighlightStartTimerRef.current = undefined;
-                  }
+                  cancelNumberRangeScrollWait();
                   setSelectedTab(tab.id);
                   setOpenRange(false);
                   setOpenTimer(false);
@@ -2067,11 +2109,11 @@ function ArithmeticPage() {
             className={`section-caption number-range-caption ${numberRangeHighlighted ? "is-highlighted" : ""}`}
           >
             <div className="section-caption-copy">
-              <span className="number-range-title">Настройка чисел</span>
+        <span className="number-range-title">Числа для примеров</span>
               <span className="section-caption-note">
                 {selectedTab === "multiplication"
                   ? multiplicationRangeHint
-                  : "Выберите диапазон чисел для примеров"}
+            : "Выберите диапазон"}
               </span>
             </div>
             <SaveNotice section="numbers" status={saveStatuses.numbers} />
