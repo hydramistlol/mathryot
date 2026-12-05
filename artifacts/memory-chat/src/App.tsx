@@ -77,6 +77,7 @@ type StoredPracticeSession = {
   version: 1;
   started: true;
   paused: boolean;
+  resumeAfterSettings?: boolean;
   problem: Problem;
   answer: string;
   elapsed: number;
@@ -87,6 +88,23 @@ type StoredPracticeSession = {
 
 // Ключ отделяет текущую сессию от других данных в sessionStorage.
 const practiceSessionStorageKey = "masikov-active-practice";
+const settingsPanelQueryKey = "panel";
+
+/** Восстанавливает открытое состояние панели настроек после перезагрузки страницы. */
+function hasSettingsPanelQuery() {
+  return new URLSearchParams(window.location.search).get(settingsPanelQueryKey) === "settings";
+}
+
+/** Обновляет адрес панели без добавления лишней записи в историю браузера. */
+function syncSettingsPanelQuery(open: boolean) {
+  const url = new URL(window.location.href);
+  if (open) {
+    url.searchParams.set(settingsPanelQueryKey, "settings");
+  } else {
+    url.searchParams.delete(settingsPanelQueryKey);
+  }
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
 
 /**
  * Проверяет обязательные числовые поля сохранённого примера.
@@ -117,6 +135,7 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
       candidate.version !== 1 ||
       candidate.started !== true ||
       typeof candidate.paused !== "boolean" ||
+      (candidate.resumeAfterSettings !== undefined && typeof candidate.resumeAfterSettings !== "boolean") ||
       !isStoredProblem(candidate.problem) ||
       typeof candidate.answer !== "string" ||
       !Number.isFinite(candidate.elapsed) ||
@@ -1198,10 +1217,11 @@ function SaveNotice({ section, status }: { section: SaveSection; status?: SaveSt
 function ArithmeticPage() {
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
   const [restoredPracticeSession] = useState(readStoredPracticeSession);
+  const shouldRestoreSettingsOpen = hasSettingsPanelQuery();
   const [settings, setSettings] = useState<SettingsState>(readSettings);
   const settingsRef = useRef(settings);
   const [saveStatuses, setSaveStatuses] = useState<SaveStatusBySection>({});
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(shouldRestoreSettingsOpen);
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
@@ -1257,7 +1277,9 @@ function ArithmeticPage() {
   }
   const [problem, setProblem] = useState<Problem>(() => restoredPracticeSession?.problem ?? makeProblem(initialSettings));
   const [answer, setAnswer] = useState(() => restoredPracticeSession?.answer ?? "");
-  const resumeAfterSettingsRef = useRef(false);
+  const resumeAfterSettingsRef = useRef(
+    shouldRestoreSettingsOpen ? restoredPracticeSession?.resumeAfterSettings ?? false : false,
+  );
   const problemSettingsAtOpenRef = useRef<string | null>(null);
   const answerTimesAtOpenRef = useRef<AnswerTimes | null>(null);
 
@@ -1345,6 +1367,7 @@ function ArithmeticPage() {
       version: 1,
       started: true,
       paused,
+      resumeAfterSettings: settingsOpen && resumeAfterSettingsRef.current,
       problem,
       answer,
       elapsed,
@@ -1357,7 +1380,7 @@ function ArithmeticPage() {
     } catch {
       // Тренировка продолжает работать, даже если браузер запретил хранилище.
     }
-  }, [started, paused, problem, answer, elapsed, remaining, correct, incorrect, answerFeedback]);
+  }, [started, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect, answerFeedback]);
 
   // Очищает снимок сессии при окончательном уходе со страницы тренировки.
   useEffect(() => () => clearStoredPracticeSession(), []);
@@ -1587,6 +1610,7 @@ function ArithmeticPage() {
       problemSettingsAtOpenRef.current = problemSettingsKey(settings);
       answerTimesAtOpenRef.current = { ...settings.answerTimes };
       if (started && !paused) setPaused(true);
+      syncSettingsPanelQuery(true);
       setSettingsOpen(true);
     } else {
       const practiceSettingsChanged = problemSettingsAtOpenRef.current !== problemSettingsKey(settings);
@@ -1602,6 +1626,7 @@ function ArithmeticPage() {
       }
       problemSettingsAtOpenRef.current = null;
       answerTimesAtOpenRef.current = null;
+      syncSettingsPanelQuery(false);
       setSettingsOpen(false);
       if (resumeAfterSettingsRef.current) setPaused(false);
       resumeAfterSettingsRef.current = false;
