@@ -1211,24 +1211,28 @@
   .masikov-refined .timer-row {
     display: grid;
     min-height: 90px;
-    grid-template-columns: minmax(0, 1fr) 136px;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     gap: 6px 10px;
     padding: 12px 11px;
   }
 
   .masikov-refined .timer-copy {
-    display: contents;
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 8px;
   }
 
   .masikov-refined .timer-title {
+    flex: 0 0 auto;
     grid-column: 1;
     grid-row: 1;
   }
 
   .masikov-refined .timer-note {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    min-width: 0;
+    flex: 1 1 auto;
     margin-top: 0;
     font-size: 10px;
     line-height: 1.25;
@@ -1241,9 +1245,10 @@
   }
 
   .masikov-refined .settings-timer {
-    grid-column: 2;
-    grid-row: 1;
-    width: 100%;
+    grid-column: 1;
+    grid-row: 2;
+    width: 136px;
+    justify-self: end;
     margin-left: 0;
     flex: none;
   }
@@ -1276,7 +1281,11 @@
   }
 
   .masikov-refined .timer-row {
-    grid-template-columns: minmax(0, 1fr) 120px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .masikov-refined .settings-timer {
+    width: 120px;
   }
 }
 

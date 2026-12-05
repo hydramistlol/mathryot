@@ -1921,8 +1921,8 @@ function ArithmeticPage() {
             <section className="addition-practice-settings" aria-labelledby="addition-practice-title" data-testid="addition-practice-settings">
               <div className="addition-practice-heading">
                 <div>
-                  <h2 className="addition-practice-title" id="addition-practice-title">Какие примеры решать</h2>
-                  <p className="addition-practice-subtitle">Можно оставить смешанный вариант или выбрать свой</p>
+                  <h2 className="addition-practice-title" id="addition-practice-title">Формат примеров</h2>
+                  <p className="addition-practice-subtitle">Выберите смешанный режим или настройте задания.</p>
                 </div>
               </div>
               <div className="addition-mode-options" role="radiogroup" aria-label="Тип примеров">
