@@ -254,7 +254,7 @@ const initialSettings: SettingsState = {
   ranges: { addition: "1-9", subtraction: "1-9", multiplication: "1-9", division: "1-9" },
   answerTimes: { addition: 30, subtraction: 30, multiplication: 30, division: 30 },
   multiplication: { methods: [], multipliers: [], tables: [] },
-  addition: { mode: "mixed", carry: "any", taskKind: "sum", addends: 2 },
+  addition: { mode: "custom", carry: "any", taskKind: "sum", addends: 2 },
 };
 
 /**
