@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   Settings,
+  Shuffle,
   Sparkles,
   Timer,
   X,
@@ -585,6 +586,30 @@ function getStaticMixedDigitLengths(allowedLengths: number[], count: number) {
   const available = order.length >= 2 ? order : [3, 2, 4, 1];
   return Array.from({ length: count }, (_, index) => available[index % available.length]);
 }
+
+/** Возвращает два стабильных порядка разрядностей для наглядного примера. */
+function getMixedDigitPatterns(allowedLengths: number[], count: number) {
+  const ordered = [...allowedLengths].sort((left, right) => right - left);
+  if (count === 2) {
+    const pair = ordered.slice(0, 2);
+    return [pair, [...pair].reverse()];
+  }
+  if (ordered.length === 2) {
+    return [
+      [ordered[0], ordered[1], ordered[0]],
+      [ordered[1], ordered[0], ordered[1]],
+    ];
+  }
+  const triple = ordered.slice(0, 3);
+  return [triple, [...triple].reverse()];
+}
+
+const mixedDigitSampleNumbers: Record<number, number[]> = {
+  1: [7, 5, 2],
+  2: [24, 31, 12],
+  3: [437, 258, 124],
+  4: [2741, 4162, 1324],
+};
 
 /** Создаёт неизменный образец с разными разрядностями и выбранным переносом. */
 function createStaticAdditionOperands(digitLengths: number[], carryMode: "no" | "yes") {
@@ -1176,6 +1201,20 @@ function ArithmeticPage() {
   const additionPreviewProblem = useMemo(
     () => createStaticAdditionPreview(settings.ranges.addition, settings.addition),
     [settings.addition, settings.ranges.addition],
+  );
+  const additionDigitPatterns = useMemo(
+    () => settings.addition.digitLengthMode === "different"
+      ? getMixedDigitPatterns(
+          settings.addition.digitLengths,
+          settings.addition.mode === "mixed" ? 2 : settings.addition.addends,
+        )
+      : [],
+    [
+      settings.addition.addends,
+      settings.addition.digitLengthMode,
+      settings.addition.digitLengths,
+      settings.addition.mode,
+    ],
   );
   const previewProblem = useMemo(
     () => createStaticPreviewProblem(settings, selectedTab),
@@ -2287,15 +2326,20 @@ function ArithmeticPage() {
                   const selected = settings.addition.digitLengths.includes(digits);
                   return (
                     <button
-                      className="addition-option-button"
+                      className="addition-digit-card"
                       type="button"
                       key={digits}
                       aria-pressed={selected}
                       disabled={selected && settings.addition.digitLengths.length <= 2}
                       onClick={() => toggleAdditionDigitLength(digits)}
                       data-testid={`addition-digit-length-${digits}`}
+                      aria-label={`${digits} ${digits === 1 ? "разряд" : "разряда"}`}
                     >
-                      {digits} {digits === 1 ? "разряд" : "разряда"}
+                      <span className="addition-digit-check" aria-hidden="true">
+                        {selected && <Check size={11} />}
+                      </span>
+                      <strong>{formatMathNumber(mixedDigitSampleNumbers[digits][0])}</strong>
+                      <small>{digits} {digits === 1 ? "разряд" : "разряда"}</small>
                     </button>
                   );
                 })}
@@ -2360,6 +2404,36 @@ function ArithmeticPage() {
             </div>
             )}
           </div>
+          {selectedTab === "addition" && settings.addition.digitLengthMode === "different" && (
+            <div className="addition-digit-result">
+              <div className="addition-digit-result-heading">
+                <span>Образец задания</span>
+                <span><Shuffle size={12} aria-hidden="true" /> Порядок случайный</span>
+              </div>
+              <div className="addition-digit-result-list">
+                {additionDigitPatterns.map((pattern, rowIndex) => (
+                  <div
+                    key={rowIndex}
+                    className={`addition-digit-expression ${pattern.length === 3 ? "is-three" : ""}`}
+                  >
+                    {pattern.map((digits, index) => {
+                      const occurrence = pattern.slice(0, index).filter((value) => value === digits).length;
+                      const samples = mixedDigitSampleNumbers[digits];
+                      return (
+                        <span className="addition-digit-part" key={`${digits}-${index}`}>
+                          {index > 0 && <i aria-hidden="true">+</i>}
+                          <span className="addition-digit-term" data-digits={digits}>
+                            {formatMathNumber(samples[occurrence % samples.length])}
+                          </span>
+                        </span>
+                      );
+                    })}
+                    <i aria-hidden="true">= ?</i>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="section-caption answer-time-caption">
             <div className="section-caption-copy">
               <span>Время на ответ</span>
