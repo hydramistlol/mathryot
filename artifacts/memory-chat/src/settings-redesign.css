@@ -2600,6 +2600,11 @@
   padding: 0 15px;
 }
 
+.addition-digit-mode-content {
+  display: flow-root;
+  min-width: 0;
+}
+
 .addition-digit-length-control .addition-control-options {
   justify-content: flex-end;
 }

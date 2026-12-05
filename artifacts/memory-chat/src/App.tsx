@@ -1287,6 +1287,10 @@ function ArithmeticPage() {
   const tabsRef = useRef<HTMLDivElement>(null);
   const rangeButtonRef = useRef<HTMLButtonElement>(null);
   const numberRangeCaptionRef = useRef<HTMLDivElement>(null);
+  const additionDigitLengthControlRef = useRef<HTMLDivElement>(null);
+  const additionDigitModeContentRef = useRef<HTMLDivElement>(null);
+  const pendingDigitLengthScrollRef = useRef<{ top: number; contentHeight: number } | null>(null);
+  const digitLengthTransitionCleanupRef = useRef<(() => void) | null>(null);
   const rangeControlRef = useRef<HTMLDivElement>(null);
   const rangeMenuRef = useRef<HTMLDivElement>(null);
   const timerButtonRef = useRef<HTMLButtonElement>(null);
@@ -1307,6 +1311,78 @@ function ArithmeticPage() {
   useLayoutEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  // Сохраняет положение переключателя разрядности после изменения высоты страницы.
+  useLayoutEffect(() => {
+    const pendingPosition = pendingDigitLengthScrollRef.current;
+    if (!pendingPosition) return;
+    pendingDigitLengthScrollRef.current = null;
+
+    const control = additionDigitLengthControlRef.current;
+    const content = additionDigitModeContentRef.current;
+    if (!control || !content) return;
+
+    const nextHeight = content.getBoundingClientRect().height;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shouldAnimate = !reduceMotion && Math.abs(nextHeight - pendingPosition.contentHeight) > 1;
+
+    if (shouldAnimate) {
+      content.style.transition = "none";
+      content.style.overflow = "hidden";
+      content.style.height = `${pendingPosition.contentHeight}px`;
+      void content.offsetHeight;
+    }
+
+    const currentTop = control.getBoundingClientRect().top;
+    const scrollAdjustment = currentTop - pendingPosition.top;
+    if (Math.abs(scrollAdjustment) > 1) {
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const targetScroll = Math.max(0, Math.min(maxScroll, window.scrollY + scrollAdjustment));
+      window.scrollTo({ top: targetScroll, behavior: "auto" });
+    }
+
+    if (shouldAnimate) {
+      let timeoutId: number | undefined;
+      let frameId: number | undefined;
+      const cleanup = () => {
+        if (frameId !== undefined) window.cancelAnimationFrame(frameId);
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        content.removeEventListener("transitionend", finish);
+      };
+      const finish = () => {
+        cleanup();
+        content.style.height = "";
+        content.style.overflow = "";
+        content.style.transition = "";
+        if (digitLengthTransitionCleanupRef.current === cleanup) {
+          digitLengthTransitionCleanupRef.current = null;
+        }
+
+        const finalRect = control.getBoundingClientRect();
+        if (finalRect.top < 0 || finalRect.bottom > window.innerHeight) {
+          control.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest",
+          });
+        }
+      };
+      content.addEventListener("transitionend", finish);
+      digitLengthTransitionCleanupRef.current = cleanup;
+      frameId = window.requestAnimationFrame(() => {
+        content.style.transition = "height 220ms ease";
+        content.style.height = `${nextHeight}px`;
+      });
+      timeoutId = window.setTimeout(finish, 300);
+    } else {
+      const adjustedRect = control.getBoundingClientRect();
+      if (adjustedRect.top < 0 || adjustedRect.bottom > window.innerHeight) {
+        control.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "nearest",
+        });
+      }
+    }
+  }, [settings.addition.digitLengthMode]);
 
   // Определяет сенсорный экран и компактную альбомную ориентацию для клавиатуры ответа.
   useEffect(() => {
@@ -1426,6 +1502,8 @@ function ArithmeticPage() {
 
   // Удаляет отложенные таймеры при размонтировании, чтобы не обновлять закрытый экран.
   useEffect(() => () => {
+    digitLengthTransitionCleanupRef.current?.();
+    digitLengthTransitionCleanupRef.current = null;
     Object.values(saveStatusTimersRef.current).forEach((timer) => {
       if (timer !== undefined) window.clearTimeout(timer);
     });
@@ -1712,6 +1790,29 @@ function ArithmeticPage() {
   /** Объединяет новые параметры сложения с текущими и сохраняет их как настройки режима. */
   function updateAdditionSettings(addition: Partial<AdditionSettings>, section: SaveSection = "mode") {
     updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, section);
+  }
+
+  /** Меняет режим разрядности, сохраняя положение его переключателя на экране. */
+  function setAdditionDigitLengthMode(mode: AdditionDigitLengthMode) {
+    if (settings.addition.digitLengthMode === mode) return;
+    const content = additionDigitModeContentRef.current;
+    if (content && digitLengthTransitionCleanupRef.current) {
+      const currentHeight = content.getBoundingClientRect().height;
+      digitLengthTransitionCleanupRef.current();
+      digitLengthTransitionCleanupRef.current = null;
+      content.style.transition = "none";
+      content.style.height = `${currentHeight}px`;
+      content.style.overflow = "hidden";
+      void content.offsetHeight;
+    }
+
+    const control = additionDigitLengthControlRef.current;
+    const contentHeight = content?.getBoundingClientRect().height ?? 0;
+    pendingDigitLengthScrollRef.current = control
+      ? { top: control.getBoundingClientRect().top, contentHeight }
+      : null;
+    setOpenRange(false);
+    updateAdditionSettings({ digitLengthMode: mode }, "numbers");
   }
 
   /** Добавляет или убирает допустимую разрядность, сохраняя минимум две для смешанного примера. */
@@ -2315,17 +2416,14 @@ function ArithmeticPage() {
             <SaveNotice section="numbers" status={saveStatuses.numbers} />
           </div>
           {selectedTab === "addition" && (
-            <div className="addition-digit-length-control">
+            <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
               <span className="addition-control-label">Разрядность в примере</span>
               <div className="addition-control-options" role="group" aria-label="Разрядность в примере">
                 <button
                   className="addition-option-button"
                   type="button"
                   aria-pressed={settings.addition.digitLengthMode === "same"}
-                  onClick={() => {
-                    setOpenRange(false);
-                    updateAdditionSettings({ digitLengthMode: "same" }, "numbers");
-                  }}
+                  onClick={() => setAdditionDigitLengthMode("same")}
                   data-testid="addition-digit-length-same"
                 >
                   Одинаковая
@@ -2334,10 +2432,7 @@ function ArithmeticPage() {
                   className="addition-option-button"
                   type="button"
                   aria-pressed={settings.addition.digitLengthMode === "different"}
-                  onClick={() => {
-                    setOpenRange(false);
-                    updateAdditionSettings({ digitLengthMode: "different" }, "numbers");
-                  }}
+                  onClick={() => setAdditionDigitLengthMode("different")}
                   data-testid="addition-digit-length-different"
                 >
                   Разная
@@ -2345,6 +2440,7 @@ function ArithmeticPage() {
               </div>
             </div>
           )}
+          <div className="addition-digit-mode-content" ref={additionDigitModeContentRef}>
           <div className={`setting-row ${selectedTab === "addition" && settings.addition.digitLengthMode === "different" ? "addition-mixed-digit-row" : ""}`}>
             <div className="range-setting-copy">
               <span>{operationNames[selectedTab]}</span>
@@ -2466,6 +2562,7 @@ function ArithmeticPage() {
               </div>
             </div>
           )}
+          </div>
           <div className="section-caption answer-time-caption">
             <div className="section-caption-copy">
               <span>Время на ответ</span>
