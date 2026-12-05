@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronUp, CircleHelp, Clock3, Pause, Play, Settings, Sparkles, Timer, X } from "lucide-react";
 import { Link, Route, Switch } from "wouter";
@@ -24,7 +24,7 @@ type AdditionSettings = {
   mode: AdditionPracticeMode;
   carry: AdditionCarryMode;
   taskKind: AdditionTaskKind;
-  addends: 2 | 3 | 4;
+  addends: 2 | 3;
 };
 type AnswerTimes = Record<Operation, number | null>;
 type SettingsState = {
@@ -291,7 +291,7 @@ function readSettings(): SettingsState {
         mode: savedAddition.mode === "custom" ? "custom" : "mixed",
         carry: savedAddition.carry === "no" || savedAddition.carry === "yes" ? savedAddition.carry : "any",
         taskKind: savedAddition.taskKind === "missing" ? "missing" : "sum",
-        addends: savedAddition.addends === 3 || savedAddition.addends === 4 ? savedAddition.addends : 2,
+        addends: savedAddition.addends === 3 ? 3 : 2,
       },
     };
   } catch {
@@ -873,6 +873,88 @@ function makeProblem(settings: SettingsState, history?: ProblemHistory): Problem
   return { ...problem, operationOrderKey: scheduledOperation.operationOrderKey };
 }
 
+/**
+ * Возвращает неизменный образец сложения для выбранных настроек.
+ * Принимает диапазон и режим; возвращает пример для предпросмотра без случайной генерации.
+ */
+function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSettings): Problem {
+  const samplesByRange: Record<RangeKey, { noCarry: number[]; carry: number[] }> = {
+    "1-9": { noCarry: [2, 3, 1], carry: [7, 8, 6] },
+    "10-99": { noCarry: [24, 13, 12], carry: [27, 18, 16] },
+    "100-999": { noCarry: [124, 213, 112], carry: [278, 187, 116] },
+    "1000-9999": { noCarry: [1124, 2213, 1132], carry: [2728, 1877, 1616] },
+    off: { noCarry: [24, 13, 12], carry: [27, 18, 16] },
+  };
+  const taskKind = settings.mode === "mixed" ? "missing" : settings.taskKind;
+  const addendCount = taskKind === "missing" ? 2 : settings.addends;
+  const carryKey = settings.mode === "mixed" || settings.carry !== "yes" ? "noCarry" : "carry";
+  const terms = samplesByRange[rangeKey][carryKey].slice(0, addendCount);
+  const total = terms.reduce((sum, term) => sum + term, 0);
+  const missingAddendIndex = taskKind === "missing" ? 1 : undefined;
+
+  return {
+    left: terms[0],
+    right: terms[1],
+    operation: "addition",
+    answer: missingAddendIndex === undefined ? total : terms[missingAddendIndex],
+    terms,
+    missingAddendIndex,
+  };
+}
+
+/**
+ * Строит предсказуемый образец для стартового экрана по активному режиму.
+ * Принимает настройки и открытую вкладку; возвращает фиксированный пример, не влияющий на задания тренировки.
+ */
+function createStaticPreviewProblem(settings: SettingsState, preferredOperation: Operation): Problem {
+  const operation = settings.enabled[preferredOperation]
+    ? preferredOperation
+    : operations.find((candidate) => settings.enabled[candidate]) ?? "addition";
+  const range = rangeOptions.find((option) => option.id === settings.ranges[operation]) ?? rangeOptions[0];
+
+  if (operation === "addition") {
+    return createStaticAdditionPreview(range.id, settings.addition);
+  }
+
+  const samplesByRange: Record<RangeKey, {
+    subtraction: [number, number];
+    multiplication: [number, number];
+    division: [number, number];
+  }> = {
+    "1-9": { subtraction: [8, 3], multiplication: [6, 7], division: [8, 2] },
+    "10-99": { subtraction: [64, 27], multiplication: [24, 13], division: [84, 7] },
+    "100-999": { subtraction: [684, 257], multiplication: [124, 13], division: [672, 8] },
+    "1000-9999": { subtraction: [6841, 2759], multiplication: [1124, 13], division: [6720, 8] },
+    off: { subtraction: [64, 27], multiplication: [24, 13], division: [84, 7] },
+  };
+  let [left, right] = samplesByRange[range.id][operation];
+
+  if (operation === "multiplication") {
+    const selectedMethod = settings.multiplication.methods[0];
+    if (selectedMethod === "two-digit-by-11") {
+      [left, right] = [24, 11];
+    } else if (selectedMethod === "two-digit-ending-in-1") {
+      [left, right] = [21, 31];
+    } else if (settings.multiplication.multipliers.length > 0) {
+      right = settings.multiplication.multipliers[0];
+    } else if (settings.multiplication.tables.length > 0) {
+      left = 7;
+      right = settings.multiplication.tables[0];
+    }
+  }
+
+  return {
+    left,
+    right,
+    operation,
+    answer: operation === "subtraction"
+      ? left - right
+      : operation === "division"
+        ? left / right
+        : left * right,
+  };
+}
+
 /** Создаёт ключ примера для поиска повторов; принимает Problem и возвращает строковый ключ. */
 function problemKey(problem: Problem) {
   const terms = problem.terms?.join(",") ?? `${problem.left},${problem.right}`;
@@ -974,15 +1056,19 @@ function ArithmeticPage() {
   const [restoredPracticeSession] = useState(readStoredPracticeSession);
   const [settings, setSettings] = useState<SettingsState>(readSettings);
   const settingsRef = useRef(settings);
-  const [additionPreviewProblem, setAdditionPreviewProblem] = useState<Problem>(() => {
-    const range = rangeOptions.find((option) => option.id === settings.ranges.addition) ?? rangeOptions[0];
-    return makeAdditionProblem(range, settings.addition);
-  });
   const [saveStatuses, setSaveStatuses] = useState<SaveStatusBySection>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
+  const additionPreviewProblem = useMemo(
+    () => createStaticAdditionPreview(settings.ranges.addition, settings.addition),
+    [settings.addition, settings.ranges.addition],
+  );
+  const previewProblem = useMemo(
+    () => createStaticPreviewProblem(settings, selectedTab),
+    [selectedTab, settings],
+  );
   const [tabIndicator, setTabIndicator] = useState({ left: 0, width: 0 });
   const [openRange, setOpenRange] = useState(false);
   const [menuDirection, setMenuDirection] = useState<"up" | "down">("down");
@@ -1012,7 +1098,6 @@ function ArithmeticPage() {
     restoredProblemSeededRef.current = true;
   }
   const [problem, setProblem] = useState<Problem>(() => restoredPracticeSession?.problem ?? makeProblem(initialSettings));
-  const [previewProblem, setPreviewProblem] = useState<Problem>(() => makeProblem(initialSettings));
   const [answer, setAnswer] = useState(() => restoredPracticeSession?.answer ?? "");
   const resumeAfterSettingsRef = useRef(false);
   const problemSettingsAtOpenRef = useRef<string | null>(null);
@@ -1318,18 +1403,6 @@ function ArithmeticPage() {
   const previewExpression = getProblemExpression(previewProblem);
   const problemExpression = getProblemExpression(problem);
   const hasLongEquation = problemExpression.length > 10 || String(Math.abs(problem.answer)).length > 4;
-
-  // Обновляет пример разминки при изменении настроек до начала занятия.
-  useEffect(() => {
-    if (started || !hasEnabledOperation) return;
-    setPreviewProblem(makeProblem(settings));
-  }, [settings, started, hasEnabledOperation]);
-
-  // Синхронизирует демонстрационный пример сложения с его настройками.
-  useEffect(() => {
-    const range = rangeOptions.find((option) => option.id === settings.ranges.addition) ?? rangeOptions[0];
-    setAdditionPreviewProblem(makeAdditionProblem(range, settings.addition));
-  }, [settings.addition, settings.ranges.addition]);
 
   // При открытии списка чисел показывает выбранную строку.
   useEffect(() => {
@@ -1917,7 +1990,7 @@ function ArithmeticPage() {
                   </div>
                   <div className="addition-control">
                     <span className="addition-control-label">Что найти</span>
-                    <div className="addition-control-options" role="group" aria-label="Что найти в примере">
+                    <div className="addition-control-options addition-task-options" role="group" aria-label="Что найти в примере">
                       <button
                         className="addition-option-button"
                         type="button"
@@ -1938,31 +2011,37 @@ function ArithmeticPage() {
                       </button>
                     </div>
                   </div>
-                  {settings.addition.taskKind === "sum" && (
-                    <div className="addition-control">
-                      <span className="addition-control-label">Сколько чисел складывать</span>
-                      <div className="addition-control-options" role="group" aria-label="Количество слагаемых">
-                        {([2, 3, 4] as const).map((count) => (
-                          <button
-                            className="addition-option-button"
-                            type="button"
-                            key={count}
-                            aria-pressed={settings.addition.addends === count}
-                            onClick={() => updateAdditionSettings({ addends: count })}
-                            data-testid={`addition-addends-${count}`}
-                          >
-                            {count} слагаемых
-                          </button>
-                        ))}
-                      </div>
+                  <div className={`addition-control ${settings.addition.taskKind !== "sum" ? "is-disabled" : ""}`}>
+                    <span className="addition-control-label">Сколько чисел складывать</span>
+                    <div className="addition-control-options" role="group" aria-label="Количество слагаемых">
+                      {([2, 3] as const).map((count) => (
+                        <button
+                          className="addition-option-button"
+                          type="button"
+                          key={count}
+                          disabled={settings.addition.taskKind !== "sum"}
+                          aria-pressed={settings.addition.addends === count}
+                          onClick={() => updateAdditionSettings({ addends: count })}
+                          data-testid={`addition-addends-${count}`}
+                        >
+                          {count} слагаемых
+                        </button>
+                      ))}
                     </div>
-                  )}
+                    <p className="addition-control-hint">Используется для примеров на сумму.</p>
+                  </div>
                 </div>
               )}
               <div className="addition-example-card" data-testid="addition-example-card">
                 <div className="addition-example-heading">
-                  <span>Пример для решения</span>
-                  <small>Ответ — вместо ?</small>
+                  <span>Образец задания</span>
+                  <small>
+                    {settings.addition.mode === "mixed"
+                      ? "Сумма или пропуск"
+                      : settings.addition.taskKind === "sum"
+                        ? `${settings.addition.addends} слагаемых`
+                        : "Найди слагаемое"}
+                  </small>
                 </div>
                 <div
                   className="addition-example-equation"
@@ -2059,9 +2138,9 @@ function ArithmeticPage() {
           </div>
           <div className="timer-row">
             <div className="timer-copy">
-              Таймер
+                <span className="timer-title">Таймер</span>
               <div className="timer-note">
-                У каждой вкладки своё время. При выключенном таймере в этой категории отсчёта нет; в другой применяется её настройка.
+                  У каждого режима свой таймер.
               </div>
             </div>
             <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>

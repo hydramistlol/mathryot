@@ -1209,9 +1209,30 @@
   }
 
   .masikov-refined .timer-row {
-    min-height: 106px;
-    padding: 14px 11px;
-    gap: 40px;
+    display: grid;
+    min-height: 90px;
+    grid-template-columns: minmax(0, 1fr) 136px;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 11px;
+  }
+
+  .masikov-refined .timer-copy {
+    display: contents;
+  }
+
+  .masikov-refined .timer-title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .masikov-refined .timer-note {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 0;
+    font-size: 10px;
+    line-height: 1.25;
+    white-space: nowrap;
   }
 
   .masikov-refined .range-control,
@@ -1219,14 +1240,18 @@
     flex-basis: 136px;
   }
 
+  .masikov-refined .settings-timer {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    margin-left: 0;
+    flex: none;
+  }
+
   .masikov-refined .select-trigger {
     height: 42px;
     padding: 0 10px;
     font-size: 13px;
-  }
-
-  .masikov-refined .timer-note {
-    font-size: 11px;
   }
 
   .masikov-refined .answer-countdown {
@@ -1248,6 +1273,10 @@
   .masikov-refined .range-control,
   .masikov-refined .settings-timer {
     flex-basis: 120px;
+  }
+
+  .masikov-refined .timer-row {
+    grid-template-columns: minmax(0, 1fr) 120px;
   }
 }
 
@@ -2488,6 +2517,20 @@
   overflow-wrap: anywhere;
 }
 
+.addition-control.is-disabled .addition-option-button {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.addition-task-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.addition-task-options .addition-option-button {
+  min-width: 0;
+}
+
 .addition-example-card {
   display: grid;
   min-width: 0;
@@ -2560,7 +2603,7 @@
 }
 
 .addition-practice-settings button:focus-visible,
-.addition-mode-option:focus-within {
+.addition-mode-option:has(input:focus-visible) {
   outline: 2px solid rgba(71, 143, 210, .45);
   outline-offset: 2px;
 }
@@ -2599,7 +2642,8 @@
   }
 
   .addition-example-heading small {
-    max-width: 98px;
+    max-width: none;
     line-height: 1.35;
+    white-space: nowrap;
   }
 }
