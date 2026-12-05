@@ -1836,13 +1836,14 @@ function ArithmeticPage() {
       {(!started || settingsOpen) && (
         <section className="control-strip" aria-label="Управление тренировкой">
           <button
-            className="icon-button"
+            className="icon-button settings-entry-button"
             onClick={toggleSettings}
             aria-label={settingsOpen ? "Закрыть настройки" : "Настройки"}
             aria-expanded={settingsOpen}
             data-testid="button-settings"
           >
-            <Settings size={19} strokeWidth={2.5} />
+          <Settings size={17} aria-hidden="true" />
+          <span>Настройки</span>
           </button>
         </section>
       )}

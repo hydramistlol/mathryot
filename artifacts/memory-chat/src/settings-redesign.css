@@ -80,6 +80,31 @@
   color: var(--refined-blue);
 }
 
+.masikov-refined .control-strip:has(.settings-entry-button) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.masikov-refined .settings-entry-button {
+  display: inline-flex;
+  width: max-content;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: #8397ab;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .18s ease, color .18s ease;
+}
+
+.masikov-refined .settings-entry-button:hover,
+.masikov-refined .settings-entry-button[aria-expanded="true"] {
+  background: #eef5fa;
+  color: #3979af;
+}
+
 .masikov-refined .icon-button[aria-expanded="true"] {
   color: var(--refined-blue);
 }
