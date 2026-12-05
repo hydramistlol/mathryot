@@ -35,11 +35,14 @@ type MultiplicationSettings = { methods: MultiplicationMethodId[]; multipliers: 
 type AdditionPracticeMode = "mixed" | "custom";
 type AdditionCarryMode = "any" | "no" | "yes";
 type AdditionTaskKind = "sum" | "missing";
+type AdditionDigitLengthMode = "same" | "different";
 type AdditionSettings = {
   mode: AdditionPracticeMode;
   carry: AdditionCarryMode;
   taskKind: AdditionTaskKind;
   addends: 2 | 3;
+  digitLengthMode: AdditionDigitLengthMode;
+  digitLengths: number[];
 };
 type AnswerTimes = Record<Operation, number | null>;
 type SettingsState = {
@@ -254,7 +257,14 @@ const initialSettings: SettingsState = {
   ranges: { addition: "1-9", subtraction: "1-9", multiplication: "1-9", division: "1-9" },
   answerTimes: { addition: 30, subtraction: 30, multiplication: 30, division: 30 },
   multiplication: { methods: [], multipliers: [], tables: [] },
-  addition: { mode: "custom", carry: "any", taskKind: "sum", addends: 2 },
+  addition: {
+    mode: "custom",
+    carry: "any",
+    taskKind: "sum",
+    addends: 2,
+    digitLengthMode: "same",
+    digitLengths: [1, 2, 3, 4],
+  },
 };
 
 /**
@@ -283,6 +293,11 @@ function readSettings(): SettingsState {
     const savedAddition: Partial<AdditionSettings> = parsed.addition ?? {};
     const savedAdditionMode = (parsed.addition as { mode?: string } | undefined)?.mode;
     const wasSimplePreset = savedAdditionMode === "simple";
+    const savedDigitLengths = Array.isArray(savedAddition.digitLengths)
+      ? [...new Set(savedAddition.digitLengths.filter(
+          (digits): digits is number => Number.isInteger(digits) && digits >= 1 && digits <= 4,
+        ))]
+      : initialSettings.addition.digitLengths;
     const legacyAnswerTime = normalizeAnswerTime(parsed.answerTime, 30);
     return {
       enabled: { ...initialSettings.enabled, ...parsed.enabled },
@@ -312,6 +327,10 @@ function readSettings(): SettingsState {
           ? "sum"
           : savedAddition.taskKind === "missing" ? "missing" : "sum",
         addends: wasSimplePreset ? 2 : savedAddition.addends === 3 ? 3 : 2,
+        digitLengthMode: savedAddition.digitLengthMode === "different" ? "different" : "same",
+        digitLengths: savedDigitLengths.length >= 2
+          ? savedDigitLengths
+          : initialSettings.addition.digitLengths,
       },
     };
   } catch {
@@ -489,23 +508,30 @@ function takeAdditionVariant(
 }
 
 /**
- * Создаёт слагаемые выбранной разрядности с переносом или без него.
- * Принимает число разрядов, количество слагаемых и режим переноса; возвращает массив чисел.
+ * Создаёт слагаемые заданной разрядности с переносом или без него.
+ * Принимает разрядность каждого слагаемого и режим переноса; возвращает числа.
  */
-function createAdditionOperands(digitLength: number, count: number, carryMode: "no" | "yes") {
-  const digitsByTerm = Array.from({ length: count }, () =>
+function createAdditionOperands(digitLengths: number[], carryMode: "no" | "yes") {
+  const digitsByTerm = digitLengths.map((digitLength) =>
     Array.from({ length: digitLength }, (_, position) =>
       position === digitLength - 1 ? randomInt(1, 9) : randomInt(0, 9),
     ),
   );
 
   if (carryMode === "no") {
-    for (let position = 0; position < digitLength; position += 1) {
-      const minimumDigit = position === digitLength - 1 ? 1 : 0;
-      let remainingExtra = 9 - minimumDigit * count;
-      for (let termIndex = 0; termIndex < count; termIndex += 1) {
+    const maximumLength = Math.max(...digitLengths);
+    for (let position = 0; position < maximumLength; position += 1) {
+      const termIndexes = digitLengths
+        .map((digitLength, index) => (digitLength > position ? index : -1))
+        .filter((index) => index >= 0);
+      const minimumDigits = termIndexes.map((index) =>
+        position === digitLengths[index] - 1 ? 1 : 0,
+      );
+      let remainingExtra = 9 - minimumDigits.reduce((sum, digit) => sum + digit, 0);
+      for (let offset = 0; offset < termIndexes.length; offset += 1) {
+        const minimumDigit = minimumDigits[offset];
         const extra = randomInt(0, Math.min(9 - minimumDigit, remainingExtra));
-        digitsByTerm[termIndex][position] = minimumDigit + extra;
+        digitsByTerm[termIndexes[offset]][position] = minimumDigit + extra;
         remainingExtra -= extra;
       }
     }
@@ -540,6 +566,63 @@ function additionHasCarry(terms: number[]) {
   return false;
 }
 
+/** Выбирает для каждого слагаемого разрядность так, чтобы в примере были разные длины. */
+function chooseMixedDigitLengths(allowedLengths: number[], count: number) {
+  const available = allowedLengths.length >= 2 ? allowedLengths : [1, 2, 3, 4];
+  const selected = shuffled(available).slice(0, Math.min(count, available.length));
+  while (selected.length < count) {
+    selected.push(available[randomInt(0, available.length - 1)]);
+  }
+  if (count > 1 && selected.every((digits) => digits === selected[0])) {
+    selected[1] = available.find((digits) => digits !== selected[0])!;
+  }
+  return selected;
+}
+
+/** Выбирает стабильные разрядности для образца; одинаковые настройки дают один пример. */
+function getStaticMixedDigitLengths(allowedLengths: number[], count: number) {
+  const order = [3, 2, 4, 1].filter((digits) => allowedLengths.includes(digits));
+  const available = order.length >= 2 ? order : [3, 2, 4, 1];
+  return Array.from({ length: count }, (_, index) => available[index % available.length]);
+}
+
+/** Создаёт неизменный образец с разными разрядностями и выбранным переносом. */
+function createStaticAdditionOperands(digitLengths: number[], carryMode: "no" | "yes") {
+  const digitsByTerm = digitLengths.map((digitLength, termIndex) =>
+    Array.from({ length: digitLength }, (_, position) =>
+      position === digitLength - 1 ? 1 + (termIndex % 3) : 0,
+    ),
+  );
+
+  if (carryMode === "yes") {
+    digitsByTerm.forEach((digits, termIndex) => {
+      digits[0] = termIndex === 0 ? 9 : 1;
+      for (let position = 1; position < digits.length - 1; position += 1) {
+        digits[position] = 2 + ((termIndex + position) % 5);
+      }
+    });
+  } else {
+    const maximumLength = Math.max(...digitLengths);
+    for (let position = 0; position < maximumLength; position += 1) {
+      const termIndexes = digitLengths
+        .map((digitLength, index) => (digitLength > position ? index : -1))
+        .filter((index) => index >= 0);
+      const minimumDigits = termIndexes.map((index) =>
+        position === digitLengths[index] - 1 ? 1 : 0,
+      );
+      let remainingExtra = 9 - minimumDigits.reduce((sum, digit) => sum + digit, 0);
+      termIndexes.forEach((termIndex, offset) => {
+        const minimumDigit = minimumDigits[offset];
+        const extra = Math.min((termIndex + position + 2) % 4, remainingExtra);
+        digitsByTerm[termIndex][position] = minimumDigit + extra;
+        remainingExtra -= extra;
+      });
+    }
+  }
+
+  return digitsByTerm.map((digits) => Number([...digits].reverse().join("")));
+}
+
 /**
  * Формирует задание на сложение по активным настройкам.
  * Принимает диапазон, настройки и необязательную историю; возвращает Problem с суммой
@@ -552,8 +635,12 @@ function makeAdditionProblem(
 ): Problem {
   const variant = takeAdditionVariant(settings, history);
   const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
-  const bucket = takeDigitBucket(range, history);
-  const terms = createAdditionOperands(bucket.digits, addendCount, variant.carry);
+  const mixedDigitLengths = settings.digitLengthMode === "different";
+  const bucket = mixedDigitLengths ? undefined : takeDigitBucket(range, history);
+  const digitLengths = mixedDigitLengths
+    ? chooseMixedDigitLengths(settings.digitLengths, addendCount)
+    : Array.from({ length: addendCount }, () => bucket!.digits);
+  const terms = createAdditionOperands(digitLengths, variant.carry);
   const missingAddendIndex = variant.taskKind === "missing" ? randomInt(0, terms.length - 1) : undefined;
   const total = terms.reduce((sum, term) => sum + term, 0);
 
@@ -564,10 +651,12 @@ function makeAdditionProblem(
     answer: missingAddendIndex === undefined ? total : terms[missingAddendIndex],
     terms,
     missingAddendIndex,
-    poolKey: `addition:${range.id}:${variant.taskKind}:${variant.carry}:${addendCount}`,
-    digitRangeKey: range.id,
-    digitLength: bucket.digits,
-    digitScheduleKey: bucket.scheduleKey,
+    poolKey: `addition:${range.id}:${variant.taskKind}:${variant.carry}:${addendCount}:${digitLengths.join("-")}`,
+    ...(!mixedDigitLengths && bucket ? {
+      digitRangeKey: range.id,
+      digitLength: bucket.digits,
+      digitScheduleKey: bucket.scheduleKey,
+    } : {}),
   };
 }
 
@@ -906,7 +995,12 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
   const taskKind = settings.mode === "mixed" ? "missing" : settings.taskKind;
   const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
   const carryKey = settings.mode === "mixed" || settings.carry !== "yes" ? "noCarry" : "carry";
-  const terms = samplesByRange[rangeKey][carryKey].slice(0, addendCount);
+  const terms = settings.digitLengthMode === "different"
+    ? createStaticAdditionOperands(
+        getStaticMixedDigitLengths(settings.digitLengths, addendCount),
+        carryKey === "carry" ? "yes" : "no",
+      )
+    : samplesByRange[rangeKey][carryKey].slice(0, addendCount);
   const total = terms.reduce((sum, term) => sum + term, 0);
   const missingAddendIndex = taskKind === "missing" ? 1 : undefined;
 
@@ -1545,8 +1639,18 @@ function ArithmeticPage() {
   }
 
   /** Объединяет новые параметры сложения с текущими и сохраняет их как настройки режима. */
-  function updateAdditionSettings(addition: Partial<AdditionSettings>) {
-    updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, "mode");
+  function updateAdditionSettings(addition: Partial<AdditionSettings>, section: SaveSection = "mode") {
+    updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, section);
+  }
+
+  /** Добавляет или убирает допустимую разрядность, сохраняя минимум две для смешанного примера. */
+  function toggleAdditionDigitLength(digits: number) {
+    const selected = settings.addition.digitLengths.includes(digits);
+    if (selected && settings.addition.digitLengths.length <= 2) return;
+    const digitLengths = selected
+      ? settings.addition.digitLengths.filter((value) => value !== digits)
+      : [...settings.addition.digitLengths, digits].sort((left, right) => left - right);
+    updateAdditionSettings({ digitLengths }, "numbers");
   }
 
   /** Добавляет или убирает специальный приём умножения в настройках. */
@@ -2139,13 +2243,64 @@ function ArithmeticPage() {
             </div>
             <SaveNotice section="numbers" status={saveStatuses.numbers} />
           </div>
-          <div className="setting-row">
+          {selectedTab === "addition" && (
+            <div className="addition-digit-length-control">
+              <span className="addition-control-label">Разрядность в примере</span>
+              <div className="addition-control-options" role="group" aria-label="Разрядность в примере">
+                <button
+                  className="addition-option-button"
+                  type="button"
+                  aria-pressed={settings.addition.digitLengthMode === "same"}
+                  onClick={() => {
+                    setOpenRange(false);
+                    updateAdditionSettings({ digitLengthMode: "same" }, "numbers");
+                  }}
+                  data-testid="addition-digit-length-same"
+                >
+                  Одинаковая
+                </button>
+                <button
+                  className="addition-option-button"
+                  type="button"
+                  aria-pressed={settings.addition.digitLengthMode === "different"}
+                  onClick={() => {
+                    setOpenRange(false);
+                    updateAdditionSettings({ digitLengthMode: "different" }, "numbers");
+                  }}
+                  data-testid="addition-digit-length-different"
+                >
+                  Разная
+                </button>
+              </div>
+            </div>
+          )}
+          <div className={`setting-row ${selectedTab === "addition" && settings.addition.digitLengthMode === "different" ? "addition-mixed-digit-row" : ""}`}>
             <div className="range-setting-copy">
               <span>{operationNames[selectedTab]}</span>
               {selectedTab === "subtraction" && (
                 <span className="range-setting-note">Из большего числа вычитается меньшее</span>
               )}
             </div>
+            {selectedTab === "addition" && settings.addition.digitLengthMode === "different" ? (
+              <div className="addition-control-options addition-digit-length-options" role="group" aria-label="Доступные разрядности">
+                {[1, 2, 3, 4].map((digits) => {
+                  const selected = settings.addition.digitLengths.includes(digits);
+                  return (
+                    <button
+                      className="addition-option-button"
+                      type="button"
+                      key={digits}
+                      aria-pressed={selected}
+                      disabled={selected && settings.addition.digitLengths.length <= 2}
+                      onClick={() => toggleAdditionDigitLength(digits)}
+                      data-testid={`addition-digit-length-${digits}`}
+                    >
+                      {digits} {digits === 1 ? "разряд" : "разряда"}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
             <div className={`range-control ${openRange ? "menu-open" : ""}`} ref={rangeControlRef}>
               <button
                 ref={rangeButtonRef}
@@ -2203,6 +2358,7 @@ function ArithmeticPage() {
                 </div>
               )}
             </div>
+            )}
           </div>
           <div className="section-caption answer-time-caption">
             <div className="section-caption-copy">

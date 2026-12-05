@@ -508,12 +508,21 @@
   min-width: 54px;
 }
 
-.masikov-refined .setting-row:has(.range-control) {
+.masikov-refined .setting-row:has(.range-control),
+.masikov-refined .setting-row:has(.addition-digit-length-options) {
   min-height: 76px;
   margin-top: 8px;
   border: 1px solid var(--refined-border);
   border-radius: 9px;
   background: #fff;
+}
+
+.masikov-refined .addition-mixed-digit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 15px;
 }
 
 .masikov-refined .range-control,
@@ -1299,9 +1308,21 @@
     margin-top: 1px;
   }
 
-  .masikov-refined .setting-row:has(.range-control) {
+  .masikov-refined .setting-row:has(.range-control),
+  .masikov-refined .setting-row:has(.addition-digit-length-options) {
     min-height: 70px;
     gap: 10px;
+  }
+
+  .masikov-refined .addition-digit-length-control {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 0 11px;
+  }
+
+  .masikov-refined .addition-mixed-digit-row {
+    min-height: 0;
+    padding: 12px 11px;
   }
 
   .masikov-refined .timer-row {
@@ -2569,6 +2590,16 @@
   font-weight: 600;
 }
 
+.addition-digit-length-control {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 0 15px;
+}
+
 .addition-control-options {
   display: flex;
   min-width: 0;
@@ -2600,6 +2631,21 @@
   background: #eaf4fc;
   color: #2f6c9d;
   font-weight: 600;
+}
+
+.addition-option-button:disabled {
+  cursor: default;
+  opacity: .72;
+}
+
+.addition-digit-length-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.addition-digit-length-options .addition-option-button {
+  min-width: 0;
+  padding: 0 5px;
 }
 
 .addition-control-hint {
