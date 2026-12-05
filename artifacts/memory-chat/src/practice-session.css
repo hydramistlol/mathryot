@@ -940,7 +940,7 @@
 }
 
 /* Адаптивная компоновка занятия и клавиатуры на мобильных экранах. */
-@media (max-width: 680px) {
+@media (max-width: 680px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .quiet-shell {
     width: calc(100% - 36px);
     padding-top: 31px;
@@ -1000,10 +1000,25 @@
   }
 
   .quiet-dock {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 12px;
-    padding: 15px 14px;
+    /* Перемещает существующую панель наверх без дублирования таймера и кнопок.
+       Sticky сохраняет её доступной при прокрутке, не перекрывая клавиатуру снизу. */
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    order: -1;
+    display: flex;
+    min-height: 66px;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 0;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 10px;
+    border-top: 0;
+    box-shadow: 0 4px 10px rgba(42, 77, 108, .05);
+  }
+
+  .quiet-main {
+    display: flex;
+    flex-direction: column;
   }
 
   .quiet-dock-session {
@@ -1016,24 +1031,51 @@
 
   .quiet-pause-button {
     display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+    border-color: #c4dced;
+    border-radius: 12px;
+    background: #e7f2fb;
+    color: #3479b1;
+  }
+
+  .quiet-pause-button svg {
+    width: 18px;
+    height: 18px;
   }
 
   .quiet-dock-rule {
-    justify-self: center;
+    display: none;
   }
 
   .quiet-score {
     justify-content: flex-end;
-    gap: 13px;
+    gap: 14px;
   }
 
   .quiet-score-item {
-    gap: 5px;
-    font-size: 10px;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .quiet-score-dot {
+    display: none;
+  }
+
+  .quiet-score-item:has(.is-correct) > strong {
+    color: #4c8e70;
+  }
+
+  .quiet-score-item:has(.is-incorrect) > strong {
+    color: #ad7474;
   }
 
   .quiet-score-item strong {
-    font-size: 14px;
+    margin-left: 0;
+    font-size: 16px;
   }
 
   .quiet-dock-note {
@@ -1049,21 +1091,6 @@
 
   .quiet-tools {
     gap: 2px;
-  }
-
-  .quiet-dock {
-    grid-template-columns: 1fr auto;
-  }
-
-  .quiet-dock-rule {
-    display: none;
-  }
-
-  .quiet-score {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    padding-top: 10px;
-    border-top: 1px solid #e4edf4;
   }
 
 }
