@@ -2517,11 +2517,6 @@
   overflow-wrap: anywhere;
 }
 
-.addition-control.is-disabled .addition-option-button {
-  cursor: not-allowed;
-  opacity: .55;
-}
-
 .addition-task-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

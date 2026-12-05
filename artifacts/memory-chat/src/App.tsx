@@ -531,9 +531,7 @@ function makeAdditionProblem(
   history?: ProblemHistory,
 ): Problem {
   const variant = takeAdditionVariant(settings, history);
-  const addendCount = variant.taskKind === "missing"
-    ? 2
-    : settings.mode === "mixed" ? 2 : settings.addends;
+  const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
   const bucket = takeDigitBucket(range, history);
   const terms = createAdditionOperands(bucket.digits, addendCount, variant.carry);
   const missingAddendIndex = variant.taskKind === "missing" ? randomInt(0, terms.length - 1) : undefined;
@@ -886,7 +884,7 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
     off: { noCarry: [24, 13, 12], carry: [27, 18, 16] },
   };
   const taskKind = settings.mode === "mixed" ? "missing" : settings.taskKind;
-  const addendCount = taskKind === "missing" ? 2 : settings.addends;
+  const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
   const carryKey = settings.mode === "mixed" || settings.carry !== "yes" ? "noCarry" : "carry";
   const terms = samplesByRange[rangeKey][carryKey].slice(0, addendCount);
   const total = terms.reduce((sum, term) => sum + term, 0);
@@ -2011,7 +2009,7 @@ function ArithmeticPage() {
                       </button>
                     </div>
                   </div>
-                  <div className={`addition-control ${settings.addition.taskKind !== "sum" ? "is-disabled" : ""}`}>
+                  <div className="addition-control">
                     <span className="addition-control-label">Сколько чисел складывать</span>
                     <div className="addition-control-options" role="group" aria-label="Количество слагаемых">
                       {([2, 3] as const).map((count) => (
@@ -2019,7 +2017,6 @@ function ArithmeticPage() {
                           className="addition-option-button"
                           type="button"
                           key={count}
-                          disabled={settings.addition.taskKind !== "sum"}
                           aria-pressed={settings.addition.addends === count}
                           onClick={() => updateAdditionSettings({ addends: count })}
                           data-testid={`addition-addends-${count}`}
@@ -2028,7 +2025,7 @@ function ArithmeticPage() {
                         </button>
                       ))}
                     </div>
-                    <p className="addition-control-hint">Используется для примеров на сумму.</p>
+                    <p className="addition-control-hint">Настройка действует и для суммы, и для пропуска.</p>
                   </div>
                 </div>
               )}
@@ -2040,7 +2037,7 @@ function ArithmeticPage() {
                       ? "Сумма или пропуск"
                       : settings.addition.taskKind === "sum"
                         ? `${settings.addition.addends} слагаемых`
-                        : "Найди слагаемое"}
+                        : `${settings.addition.addends} слагаемых · пропуск`}
                   </small>
                 </div>
                 <div
