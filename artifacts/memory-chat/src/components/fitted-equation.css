@@ -7,10 +7,11 @@
 }
 
 .fitted-equation-content {
-  position: relative;
+  position: absolute;
+  top: 50%;
   left: 50%;
   width: max-content;
-  transform-origin: top center;
+  transform-origin: center;
 }
 
 /* Одинаковое поведение для настроек, разминки и текущего задания, включая поле ответа. */
@@ -24,4 +25,9 @@
 
 .fitted-equation-content .quiet-answer {
   flex-shrink: 0;
+}
+
+/* Центр строки остаётся неподвижным при смене длины выражения и позиции пропуска. */
+.fitted-equation > .fitted-equation-content > .quiet-equation {
+  align-items: center;
 }

@@ -22,7 +22,8 @@ export default function FittedEquation({ children }: { children: ReactNode }) {
       if (!width || !container.clientWidth) return;
       // Небольшой запас по краям сохраняет видимыми контур фокуса и крайние цифры.
       const scale = Math.min(1, Math.max(1, container.clientWidth - 8) / width);
-      const height = Math.ceil(content.offsetHeight * scale);
+      // Высота строки не зависит от масштаба: новое задание не сдвигает соседние блоки.
+      const height = content.offsetHeight;
       setLayout((previous) =>
         previous.scale === scale && previous.height === height
           ? previous
@@ -46,7 +47,7 @@ export default function FittedEquation({ children }: { children: ReactNode }) {
       <div
         className="fitted-equation-content"
         ref={contentRef}
-        style={{ transform: `translateX(-50%) scale(${layout.scale})` }}
+        style={{ transform: `translate(-50%, -50%) scale(${layout.scale})` }}
       >
         {children}
       </div>
