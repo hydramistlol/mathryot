@@ -529,13 +529,23 @@
 .quiet-equation.is-addition-equation {
   max-width: 100%;
   flex-wrap: wrap;
+  align-items: center;
   column-gap: clamp(8px, 1.4vw, 16px);
   row-gap: 7px;
 }
 
 .quiet-equation.is-addition-equation .addition-equation-term,
 .quiet-equation.is-addition-equation .addition-equation-part {
+  align-items: center;
   gap: clamp(5px, 1vw, 9px);
+}
+
+.quiet-equation.is-addition-equation .addition-equation-operator {
+  display: inline-flex;
+  height: 1em;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .quiet-equation.is-addition-equation .addition-equation-term .quiet-answer {
