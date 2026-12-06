@@ -741,6 +741,31 @@ function makeAdditionProblem(
     );
   }
 
+  const unseenAnswers = availableOutcomes.filter((candidate) => !answerCounts?.has(candidate.answer));
+  if (unseenAnswers.length > 0) {
+    availableOutcomes = unseenAnswers;
+  } else if (answerCounts && answerCounts.size > 0) {
+    const leastUsedCount = Math.min(...availableOutcomes.map((candidate) => answerCounts.get(candidate.answer) ?? 0));
+    availableOutcomes = availableOutcomes.filter((candidate) =>
+      (answerCounts.get(candidate.answer) ?? 0) === leastUsedCount,
+    );
+  }
+
+  // Сначала выбирает самый далёкий ответ, чтобы примеры не шли соседями вниз или вверх.
+  if (previousAnswer !== undefined && availableOutcomes.length > 1) {
+    const farthestDistance = Math.max(...availableOutcomes.map((candidate) => Math.abs(candidate.answer - previousAnswer)));
+    availableOutcomes = availableOutcomes.filter((candidate) =>
+      Math.abs(candidate.answer - previousAnswer) === farthestDistance,
+    );
+  }
+
+  if (previousResult !== undefined && availableOutcomes.length > 1) {
+    const farthestDistance = Math.max(...availableOutcomes.map((candidate) => Math.abs(candidate.total - previousResult)));
+    availableOutcomes = availableOutcomes.filter((candidate) =>
+      Math.abs(candidate.total - previousResult) === farthestDistance,
+    );
+  }
+
   const leadingDigitCounts = history?.additionLeadingDigitCounts.get(answerScheduleKey);
   const lastDigitCounts = history?.additionLastDigitCounts.get(answerScheduleKey);
   const answerLeadingDigitCounts = history?.additionAnswerLeadingDigitCounts.get(answerScheduleKey);
@@ -760,30 +785,6 @@ function makeAdditionProblem(
     };
     const leastUsedDigitCount = Math.min(...availableOutcomes.map(digitUseCount));
     availableOutcomes = availableOutcomes.filter((candidate) => digitUseCount(candidate) === leastUsedDigitCount);
-  }
-
-  const unseenAnswers = availableOutcomes.filter((candidate) => !answerCounts?.has(candidate.answer));
-  if (unseenAnswers.length > 0) {
-    availableOutcomes = unseenAnswers;
-  } else if (answerCounts && answerCounts.size > 0) {
-    const leastUsedCount = Math.min(...availableOutcomes.map((candidate) => answerCounts.get(candidate.answer) ?? 0));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      (answerCounts.get(candidate.answer) ?? 0) === leastUsedCount,
-    );
-  }
-
-  if (previousResult !== undefined && availableOutcomes.length > 1) {
-    const closestDistance = Math.min(...availableOutcomes.map((candidate) => Math.abs(candidate.total - previousResult)));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      Math.abs(candidate.total - previousResult) === closestDistance,
-    );
-  }
-
-  if (previousAnswer !== undefined && availableOutcomes.length > 1) {
-    const closestDistance = Math.min(...availableOutcomes.map((candidate) => Math.abs(candidate.answer - previousAnswer)));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      Math.abs(candidate.answer - previousAnswer) === closestDistance,
-    );
   }
 
   const selectedOutcome = availableOutcomes[randomInt(0, availableOutcomes.length - 1)];
