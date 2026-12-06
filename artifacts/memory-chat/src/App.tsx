@@ -1283,7 +1283,9 @@ function ArithmeticPage() {
   const numberRangeCaptionRef = useRef<HTMLDivElement>(null);
   const additionDigitLengthControlRef = useRef<HTMLDivElement>(null);
   const additionDigitModeContentRef = useRef<HTMLDivElement>(null);
+  const additionExampleCardRef = useRef<HTMLDivElement>(null);
   const pendingDigitLengthScrollRef = useRef<{ top: number; contentHeight: number } | null>(null);
+  const pendingAdditionModeAnchorRef = useRef<number | null>(null);
   const digitLengthTransitionCleanupRef = useRef<(() => void) | null>(null);
   const rangeControlRef = useRef<HTMLDivElement>(null);
   const rangeMenuRef = useRef<HTMLDivElement>(null);
@@ -1381,6 +1383,23 @@ function ArithmeticPage() {
       }
     }
   }, [settings.addition.digitLengthMode]);
+
+  // При сворачивании настроек состава сохраняет видимое положение образца без анимации.
+  useLayoutEffect(() => {
+    const previousTop = pendingAdditionModeAnchorRef.current;
+    pendingAdditionModeAnchorRef.current = null;
+    if (previousTop === null) return;
+
+    const exampleCard = additionExampleCardRef.current;
+    if (!exampleCard) return;
+
+    const scrollAdjustment = exampleCard.getBoundingClientRect().top - previousTop;
+    if (Math.abs(scrollAdjustment) <= 1) return;
+
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targetScroll = Math.max(0, Math.min(maxScroll, window.scrollY + scrollAdjustment));
+    window.scrollTo({ top: targetScroll, behavior: "auto" });
+  }, [settings.addition.mode]);
 
   // Определяет сенсорный экран и компактную альбомную ориентацию для клавиатуры ответа.
   useEffect(() => {
@@ -1788,6 +1807,21 @@ function ArithmeticPage() {
   /** Объединяет новые параметры сложения с текущими и сохраняет их как настройки режима. */
   function updateAdditionSettings(addition: Partial<AdditionSettings>, section: SaveSection = "mode") {
     updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, section);
+  }
+
+  /** При сворачивании пользовательских параметров удерживает видимый образец на месте. */
+  function setAdditionPracticeMode(mode: AdditionSettings["mode"]) {
+    if (settings.addition.mode === mode) return;
+
+    const isCollapsingCustomSettings = settings.addition.mode === "custom" && mode === "mixed";
+    const exampleCard = isCollapsingCustomSettings ? additionExampleCardRef.current : null;
+    const exampleRect = exampleCard?.getBoundingClientRect();
+    pendingAdditionModeAnchorRef.current =
+      exampleRect && exampleRect.bottom > 0 && exampleRect.top < window.innerHeight
+        ? exampleRect.top
+        : null;
+
+    updateAdditionSettings({ mode });
   }
 
   /** Меняет режим разрядности, сохраняя положение его переключателя на экране. */
@@ -2260,7 +2294,7 @@ function ArithmeticPage() {
                     name="addition-practice-mode"
                     value="mixed"
                     checked={settings.addition.mode === "mixed"}
-                    onChange={() => updateAdditionSettings({ mode: "mixed" })}
+                    onChange={() => setAdditionPracticeMode("mixed")}
                     data-testid="radio-addition-mixed"
                   />
                   <span className="addition-mode-radio" aria-hidden="true" />
@@ -2275,7 +2309,7 @@ function ArithmeticPage() {
                     name="addition-practice-mode"
                     value="custom"
                     checked={settings.addition.mode === "custom"}
-                    onChange={() => updateAdditionSettings({ mode: "custom" })}
+                    onChange={() => setAdditionPracticeMode("custom")}
                     data-testid="radio-addition-custom"
                   />
                   <span className="addition-mode-radio" aria-hidden="true" />
@@ -2362,7 +2396,7 @@ function ArithmeticPage() {
                   )}
                 </div>
               )}
-              <div className="addition-example-card" data-testid="addition-example-card">
+              <div className="addition-example-card" ref={additionExampleCardRef} data-testid="addition-example-card">
                 <div className="addition-example-heading">
                   <span>Образец задания</span>
                   <small>{additionPreviewAddendCount} слагаемых</small>
