@@ -1318,7 +1318,11 @@ function ArithmeticPage() {
 
     const nextHeight = content.getBoundingClientRect().height;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const shouldAnimate = !reduceMotion && Math.abs(nextHeight - pendingPosition.contentHeight) > 1;
+    const touchOptimizedViewport = window.matchMedia("(max-width: 680px), (pointer: coarse)").matches;
+    const shouldAnimate =
+      !reduceMotion &&
+      !touchOptimizedViewport &&
+      Math.abs(nextHeight - pendingPosition.contentHeight) > 1;
 
     if (shouldAnimate) {
       content.style.transition = "none";
