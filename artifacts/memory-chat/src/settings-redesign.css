@@ -1493,6 +1493,14 @@
   letter-spacing: -.9px;
 }
 
+.focus-experience .focus-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .focus-experience .focus-mode-count,
 .focus-experience .focus-heading-note {
   display: inline-flex;
@@ -1507,6 +1515,22 @@
   font-size: 11px;
   font-weight: 550;
   white-space: nowrap;
+}
+
+.focus-experience button.focus-settings-button {
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+
+.focus-experience button.focus-settings-button:hover {
+  border-color: #cbdbe8;
+  background: #eef5fa;
+  color: #3979af;
+}
+
+.focus-experience button.focus-settings-button:focus-visible {
+  outline: 2px solid rgba(71, 143, 210, .45);
+  outline-offset: 2px;
 }
 
 .focus-experience .focus-mode-count svg {

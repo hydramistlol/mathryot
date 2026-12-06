@@ -2,3 +2,4 @@
 - [Practice example previews](practice-example-previews.md) — setup examples stay deterministic for the selected settings; live practice prompts remain randomized.
 - [Range setting navigation](range-setting-navigation.md) — show the range highlight only after smooth scrolling has actually settled.
 - [Mobile session controls](mobile-session-controls.md) — keep elapsed time, pause, and scores at the top on phones, without changing desktop placement.
+- [Settings button placement](settings-button-placement.md) — keep the prep-screen settings action beside the enabled-mode count, not in a separate top strip.

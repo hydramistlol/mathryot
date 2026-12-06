@@ -2103,20 +2103,6 @@ function ArithmeticPage() {
         </nav>
         <span className="login-label" data-testid="text-login">Войти</span>
       </header>
-      {!started && (
-        <section className="control-strip" aria-label="Управление тренировкой">
-          <button
-            className="icon-button settings-entry-button"
-            onClick={toggleSettings}
-            aria-label={settingsOpen ? "Закрыть настройки" : "Настройки"}
-            aria-expanded={settingsOpen}
-            data-testid="button-settings"
-          >
-            <Settings size={17} aria-hidden="true" />
-            <span>Настройки</span>
-          </button>
-        </section>
-      )}
 
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
@@ -2812,10 +2798,23 @@ function ArithmeticPage() {
             <div>
               <h1>Арифметика</h1>
             </div>
-            <span className="focus-mode-count" role="status">
-              <Check size={14} aria-hidden="true" />
-              Включено режимов: {enabledOperationCount}
-            </span>
+            <div className="focus-heading-actions">
+              <span className="focus-mode-count" role="status">
+                <Check size={14} aria-hidden="true" />
+                Включено режимов: {enabledOperationCount}
+              </span>
+              <button
+                className="focus-mode-count focus-settings-button"
+                type="button"
+                onClick={toggleSettings}
+                aria-label="Настройки"
+                aria-expanded={settingsOpen}
+                data-testid="button-settings"
+              >
+                <Settings size={14} aria-hidden="true" />
+                <span>Настройки</span>
+              </button>
+            </div>
           </div>
 
           <div className="focus-board is-ready">
