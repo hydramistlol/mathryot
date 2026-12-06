@@ -2741,63 +2741,54 @@
 
 .addition-digit-result-list {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 8px;
 }
 
-.addition-digit-expression {
-  display: flex;
-  min-height: 33px;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
+.addition-digit-sample-card {
+  display: grid;
+  min-width: 0;
+  min-height: 57px;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 3px;
+  border: 1px solid #e1e8f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.addition-digit-sample-card strong {
+  max-width: 100%;
+  color: #366e9b;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.25px;
   white-space: nowrap;
 }
 
-.addition-digit-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.addition-digit-sample-card small {
+  color: #8293a5;
+  font-size: 9px;
+  white-space: nowrap;
 }
 
-.addition-digit-expression > i,
-.addition-digit-part > i {
-  color: #8fa3b7;
-  font-size: 19px;
-  font-style: normal;
+.addition-digit-sample-card[data-digits="1"] {
+  border-color: #d6e9e4;
+  background: #fbfefd;
 }
 
-.addition-digit-term {
-  padding: 2px 1px 3px;
-  border: 0;
-  border-bottom: 2px solid #a3c6e6;
-  border-radius: 0;
-  background: transparent;
-  color: #366e9b;
-  font-size: 23px;
-  font-weight: 650;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.addition-digit-term[data-digits="1"] {
-  border-color: #a8cfc6;
+.addition-digit-sample-card[data-digits="1"] strong {
   color: #487b72;
 }
 
-.addition-digit-term[data-digits="2"] {
-  border-color: #b0c3e5;
+.addition-digit-sample-card[data-digits="2"] strong {
   color: #657eac;
 }
 
-.addition-digit-term[data-digits="4"] {
-  border-color: #c5b9de;
+.addition-digit-sample-card[data-digits="4"] strong {
   color: #7b6b9c;
-}
-
-.addition-digit-expression.is-three .addition-digit-term {
-  padding: 2px 1px 3px;
-  font-size: clamp(15px, 4.2vw, 21px);
-  letter-spacing: -.5px;
 }
 
 .addition-control-hint {
@@ -2943,8 +2934,8 @@
     gap: 6px;
   }
 
-  .addition-digit-term {
-    font-size: 22px;
+  .addition-digit-sample-card strong {
+    font-size: clamp(12px, 4vw, 15px);
   }
 
   .addition-example-card {

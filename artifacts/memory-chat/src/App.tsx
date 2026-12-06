@@ -11,7 +11,6 @@ import {
   Pause,
   Play,
   Settings,
-  Shuffle,
   Sparkles,
   Timer,
   X,
@@ -610,26 +609,6 @@ function getStaticMixedDigitLengths(allowedLengths: number[], count: number) {
   return Array.from({ length: count }, (_, index) => available[index % available.length]);
 }
 
-/** Возвращает два образца, согласованных с тем же порядком разрядностей, что и верхний пример. */
-function getMixedDigitPatterns(allowedLengths: number[], count: number) {
-  const ordered = getOrderedMixedDigitLengths(allowedLengths);
-  const firstPattern = getStaticMixedDigitLengths(allowedLengths, count);
-  let secondPattern: number[];
-
-  if (ordered.length === 2 && count === 3) {
-    secondPattern = [ordered[1], ordered[0], ordered[1]];
-  } else if (ordered.length <= count) {
-    secondPattern = [...firstPattern].reverse();
-  } else {
-    secondPattern = Array.from(
-      { length: count },
-      (_, index) => ordered[(count + index) % ordered.length],
-    );
-  }
-
-  return [firstPattern, secondPattern];
-}
-
 const mixedDigitSampleNumbers: Record<number, number[]> = {
   1: [7, 5, 2],
   2: [24, 31, 12],
@@ -1065,6 +1044,19 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
   };
 }
 
+/** Создаёт фиксированный образец, который показывает только количество слагаемых. */
+function createStaticAdditionCountPreview(addendCount: 2 | 3): Problem {
+  const terms = [24, 13, 12].slice(0, addendCount);
+
+  return {
+    left: terms[0],
+    right: terms[1],
+    operation: "addition",
+    answer: terms.reduce((sum, term) => sum + term, 0),
+    terms,
+  };
+}
+
 /**
  * Строит предсказуемый образец для стартового экрана по активному режиму.
  * Принимает настройки и открытую вкладку; возвращает фиксированный пример, не влияющий на задания тренировки.
@@ -1225,23 +1217,14 @@ function ArithmeticPage() {
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
+  const additionPreviewAddendCount = settings.addition.mode === "mixed" ? 2 : settings.addition.addends;
   const additionPreviewProblem = useMemo(
-    () => createStaticAdditionPreview(settings.ranges.addition, settings.addition),
-    [settings.addition, settings.ranges.addition],
+    () => createStaticAdditionCountPreview(additionPreviewAddendCount),
+    [additionPreviewAddendCount],
   );
-  const additionDigitPatterns = useMemo(
-    () => settings.addition.digitLengthMode === "different"
-      ? getMixedDigitPatterns(
-          settings.addition.digitLengths,
-          settings.addition.mode === "mixed" ? 2 : settings.addition.addends,
-        )
-      : [],
-    [
-      settings.addition.addends,
-      settings.addition.digitLengthMode,
-      settings.addition.digitLengths,
-      settings.addition.mode,
-    ],
+  const additionDigitSamples = useMemo(
+    () => [1, 2, 3, 4].filter((digits) => settings.addition.digitLengths.includes(digits)),
+    [settings.addition.digitLengths],
   );
   const previewProblem = useMemo(
     () => createStaticPreviewProblem(settings, selectedTab),
@@ -2381,13 +2364,7 @@ function ArithmeticPage() {
               <div className="addition-example-card" data-testid="addition-example-card">
                 <div className="addition-example-heading">
                   <span>Образец задания</span>
-                  <small>
-                    {settings.addition.mode === "mixed"
-                      ? "Сумма или пропуск"
-                      : settings.addition.taskKind === "sum"
-                        ? `${settings.addition.addends} слагаемых`
-                        : `${settings.addition.addends} слагаемых · пропуск`}
-                  </small>
+                  <small>{additionPreviewAddendCount} слагаемых</small>
                 </div>
                 <FittedEquation>
                 <div
@@ -2535,28 +2512,19 @@ function ArithmeticPage() {
           {selectedTab === "addition" && settings.addition.digitLengthMode === "different" && (
             <div className="addition-digit-result">
               <div className="addition-digit-result-heading">
-                <span>Образец задания</span>
-                <span><Shuffle size={12} aria-hidden="true" /> Порядок случайный</span>
+                <span>Выбранные разрядности</span>
+                <span>Примеры чисел</span>
               </div>
-              <div className="addition-digit-result-list">
-                {additionDigitPatterns.map((pattern, rowIndex) => (
+              <div className="addition-digit-result-list" data-testid="addition-digit-samples">
+                {additionDigitSamples.map((digits) => (
                   <div
-                    key={rowIndex}
-                    className={`addition-digit-expression ${pattern.length === 3 ? "is-three" : ""}`}
+                    key={digits}
+                    className="addition-digit-sample-card"
+                    data-testid={`addition-digit-sample-${digits}`}
+                    data-digits={digits}
                   >
-                    {pattern.map((digits, index) => {
-                      const occurrence = pattern.slice(0, index).filter((value) => value === digits).length;
-                      const samples = mixedDigitSampleNumbers[digits];
-                      return (
-                        <span className="addition-digit-part" key={`${digits}-${index}`}>
-                          {index > 0 && <i aria-hidden="true">+</i>}
-                          <span className="addition-digit-term" data-digits={digits}>
-                            {formatMathNumber(samples[occurrence % samples.length])}
-                          </span>
-                        </span>
-                      );
-                    })}
-                    <i aria-hidden="true">= ?</i>
+                    <strong>{formatMathNumber(mixedDigitSampleNumbers[digits][0])}</strong>
+                    <small>{digits} {digits === 1 ? "разряд" : "разряда"}</small>
                   </div>
                 ))}
               </div>
