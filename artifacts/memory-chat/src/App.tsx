@@ -219,6 +219,10 @@ type ProblemHistory = {
   additionAnswerLastDigitCounts: Map<string, Map<number, number>>;
   additionResultBandCounts: Map<string, Map<number, number>>;
   recentAdditionResultBands: Map<string, number[]>;
+  additionOperandCounts: Map<string, Map<number, number>>;
+  additionTensDigitCounts: Map<string, Map<number, number>>;
+  additionOnesDigitCounts: Map<string, Map<number, number>>;
+  recentAdditionOperands: Map<string, number[]>;
 };
 
 // Названия, символы и варианты настроек, используемые генератором и экраном.
@@ -412,6 +416,10 @@ function createProblemHistory(): ProblemHistory {
     additionAnswerLastDigitCounts: new Map(),
     additionResultBandCounts: new Map(),
     recentAdditionResultBands: new Map(),
+    additionOperandCounts: new Map(),
+    additionTensDigitCounts: new Map(),
+    additionOnesDigitCounts: new Map(),
+    recentAdditionOperands: new Map(),
   };
 }
 
@@ -823,6 +831,17 @@ function makeAdditionProblem(
     }
   }
 
+  const recentOperandSet = new Set(
+    isStratifiedRange ? history?.recentAdditionOperands.get(answerScheduleKey) ?? [] : [],
+  );
+  if (isStratifiedRange && history) {
+    const freshOutcomes = availableOutcomes.filter((candidate) => {
+      const candidates = candidatesByOutcome.get(`${candidate.total}:${candidate.answer}`) ?? [candidate];
+      return candidates.some((option) => option.terms.every((term) => !recentOperandSet.has(term)));
+    });
+    if (freshOutcomes.length > 0) availableOutcomes = freshOutcomes;
+  }
+
   const leadingDigitCounts = history?.additionLeadingDigitCounts.get(answerScheduleKey);
   const lastDigitCounts = history?.additionLastDigitCounts.get(answerScheduleKey);
   const answerLeadingDigitCounts = history?.additionAnswerLeadingDigitCounts.get(answerScheduleKey);
@@ -844,9 +863,39 @@ function makeAdditionProblem(
     availableOutcomes = availableOutcomes.filter((candidate) => digitUseCount(candidate) === leastUsedDigitCount);
   }
 
+  const operandCounts = isStratifiedRange ? history?.additionOperandCounts.get(answerScheduleKey) : undefined;
+  const tensDigitCounts = isStratifiedRange ? history?.additionTensDigitCounts.get(answerScheduleKey) : undefined;
+  const onesDigitCounts = isStratifiedRange ? history?.additionOnesDigitCounts.get(answerScheduleKey) : undefined;
+  const operandVarietyScore = (candidate: AdditionCandidate) => candidate.terms.reduce((score, term) => {
+    const absoluteTerm = Math.abs(term);
+    const tensDigit = Math.floor(absoluteTerm / 10) % 10;
+    const onesDigit = absoluteTerm % 10;
+    return score
+      + (operandCounts?.get(term) ?? 0) * 4
+      + (recentOperandSet.has(term) ? 8 : 0)
+      + (tensDigitCounts?.get(tensDigit) ?? 0)
+      + (onesDigitCounts?.get(onesDigit) ?? 0);
+  }, 0);
+  if (isStratifiedRange && availableOutcomes.length > 0) {
+    const outcomeVarietyScore = (candidate: AdditionCandidate) => {
+      const candidates = candidatesByOutcome.get(`${candidate.total}:${candidate.answer}`) ?? [candidate];
+      return Math.min(...candidates.map(operandVarietyScore));
+    };
+    const leastUsedOperands = Math.min(...availableOutcomes.map(outcomeVarietyScore));
+    availableOutcomes = availableOutcomes.filter((candidate) => outcomeVarietyScore(candidate) === leastUsedOperands);
+  }
+
   const selectedOutcome = availableOutcomes[randomInt(0, availableOutcomes.length - 1)];
   const answer = selectedOutcome.answer;
-  const selectedCandidates = candidatesByOutcome.get(`${selectedOutcome.total}:${selectedOutcome.answer}`)!;
+  let selectedCandidates = candidatesByOutcome.get(`${selectedOutcome.total}:${selectedOutcome.answer}`)!;
+  if (isStratifiedRange && history) {
+    const freshCandidates = selectedCandidates.filter((candidate) =>
+      candidate.terms.every((term) => !recentOperandSet.has(term)),
+    );
+    if (freshCandidates.length > 0) selectedCandidates = freshCandidates;
+    const leastUsedOperands = Math.min(...selectedCandidates.map(operandVarietyScore));
+    selectedCandidates = selectedCandidates.filter((candidate) => operandVarietyScore(candidate) === leastUsedOperands);
+  }
   const selectedCandidate = selectedCandidates[randomInt(0, selectedCandidates.length - 1)];
   const { terms, missingAddendIndex } = selectedCandidate;
 
@@ -1342,6 +1391,27 @@ function rememberProblem(problem: Problem, history: ProblemHistory) {
       recentBands.push(problem.additionResultBand);
       if (recentBands.length > 2) recentBands.shift();
       history.recentAdditionResultBands.set(problem.additionAnswerScheduleKey, recentBands);
+    }
+    if (problem.additionAnswerScheduleKey.startsWith("addition-answer:10-99:")) {
+      const operands = getProblemOperands(problem);
+      const operandCounts = history.additionOperandCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
+      const tensDigitCounts = history.additionTensDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
+      const onesDigitCounts = history.additionOnesDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
+      for (const term of operands) {
+        const absoluteTerm = Math.abs(term);
+        const tensDigit = Math.floor(absoluteTerm / 10) % 10;
+        const onesDigit = absoluteTerm % 10;
+        operandCounts.set(term, (operandCounts.get(term) ?? 0) + 1);
+        tensDigitCounts.set(tensDigit, (tensDigitCounts.get(tensDigit) ?? 0) + 1);
+        onesDigitCounts.set(onesDigit, (onesDigitCounts.get(onesDigit) ?? 0) + 1);
+      }
+      history.additionOperandCounts.set(problem.additionAnswerScheduleKey, operandCounts);
+      history.additionTensDigitCounts.set(problem.additionAnswerScheduleKey, tensDigitCounts);
+      history.additionOnesDigitCounts.set(problem.additionAnswerScheduleKey, onesDigitCounts);
+      const recentOperands = history.recentAdditionOperands.get(problem.additionAnswerScheduleKey) ?? [];
+      recentOperands.push(...operands);
+      if (recentOperands.length > 8) recentOperands.splice(0, recentOperands.length - 8);
+      history.recentAdditionOperands.set(problem.additionAnswerScheduleKey, recentOperands);
     }
   }
   history.recentKeys.push(key);
