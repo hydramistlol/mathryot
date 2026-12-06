@@ -2562,11 +2562,12 @@
 }
 
 .addition-mode-radio {
-  display: grid;
+  position: relative;
+  display: block;
+  box-sizing: border-box;
   width: 17px;
   height: 17px;
   flex: 0 0 17px;
-  place-items: center;
   border: 1.5px solid #bdcbd9;
   border-radius: 50%;
   background: #fff;
@@ -2577,6 +2578,9 @@
 }
 
 .addition-mode-option[data-active="true"] .addition-mode-radio::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 8px;
   height: 8px;
   border-radius: 50%;
