@@ -1501,7 +1501,21 @@
   flex-wrap: wrap;
 }
 
-.focus-experience .focus-mode-count,
+.focus-experience .focus-mode-count {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #eef5fa;
+  color: #3979af;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .focus-experience .focus-heading-note {
   display: inline-flex;
   min-height: 32px;
@@ -1523,9 +1537,7 @@
 }
 
 .focus-experience button.focus-settings-button:hover {
-  border-color: #cbdbe8;
-  background: #eef5fa;
-  color: #3979af;
+  background: #e5f0f8;
 }
 
 .focus-experience button.focus-settings-button:focus-visible {
@@ -1534,7 +1546,7 @@
 }
 
 .focus-experience .focus-mode-count svg {
-  color: #5b9c8c;
+  color: #3979af;
 }
 
 .focus-experience .focus-board {
