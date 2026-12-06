@@ -595,16 +595,17 @@ function createAdditionOperands(digitLengths: number[], carryMode: "no" | "yes")
       const minimumDigits = termIndexes.map((index) =>
         position === digitLengths[index] - 1 ? 1 : 0,
       );
-      let remainingTotal = randomInt(minimumDigits.reduce((sum, digit) => sum + digit, 0), 9);
-      for (let offset = 0; offset < termIndexes.length; offset += 1) {
-        const minimumRemaining = minimumDigits
-          .slice(offset + 1)
-          .reduce((sum, digit) => sum + digit, 0);
-        const digit = offset === termIndexes.length - 1
-          ? remainingTotal
-          : randomInt(minimumDigits[offset], Math.min(9, remainingTotal - minimumRemaining));
-        digitsByTerm[termIndexes[offset]][position] = digit;
-        remainingTotal -= digit;
+      const minimumTotal = minimumDigits.reduce((sum, digit) => sum + digit, 0);
+      const columnTotal = randomInt(Math.max(minimumTotal, 1), 9);
+      let remainingTotal = columnTotal - minimumTotal;
+      termIndexes.forEach((termIndex, offset) => {
+        digitsByTerm[termIndex][position] = minimumDigits[offset];
+      });
+      while (remainingTotal > 0) {
+        const availableIndexes = termIndexes.filter((termIndex) => digitsByTerm[termIndex][position] < 9);
+        const selectedIndex = availableIndexes[randomInt(0, availableIndexes.length - 1)];
+        digitsByTerm[selectedIndex][position] += 1;
+        remainingTotal -= 1;
       }
     }
   }
@@ -618,6 +619,25 @@ function createAdditionOperands(digitLengths: number[], carryMode: "no" | "yes")
     return digitsByTerm.map((digits) => Number([...digits].reverse().join("")));
   }
   return terms;
+}
+
+/** Отбрасывает повторяющиеся многозначные и слишком простые слагаемые. */
+function hasVariedAdditionOperands(terms: number[], digitLengths: number[]) {
+  const hasRepeatedMultiDigitTerm = terms.some((term, index) =>
+    digitLengths[index] > 1 && terms.slice(0, index).includes(term),
+  );
+  if (hasRepeatedMultiDigitTerm) return false;
+  return terms.every((term, index) => {
+    const digits = String(term);
+    const nonZeroCount = [...digits].filter((digit) => digit !== "0").length;
+    const distinctDigitCount = new Set(digits).size;
+    const minimumNonZeroCount = digits.length === 1 ? 1 : Math.max(2, digits.length - 1);
+    const minimumDistinctDigitCount = Math.min(3, digits.length);
+    return digits.length === digitLengths[index]
+      && (digits.length === 1 || !digits.endsWith("0"))
+      && nonZeroCount >= minimumNonZeroCount
+      && distinctDigitCount >= minimumDistinctDigitCount;
+  });
 }
 
 /**
@@ -746,11 +766,12 @@ function makeAdditionProblem(
   );
   const candidatesByOutcome = new Map<string, AdditionCandidate[]>();
   const batches = history ? 3 : 1;
+  const candidatesInBatch = history ? 128 : 32;
 
   for (let batch = 0; batch < batches; batch += 1) {
-    const candidatesInBatch = history ? 128 : 1;
     for (let index = 0; index < candidatesInBatch; index += 1) {
       const terms = createAdditionOperands(digitLengths, variant.carry);
+      if (!hasVariedAdditionOperands(terms, digitLengths)) continue;
       const missingAddendIndex = variant.taskKind === "missing"
         ? randomInt(0, terms.length - 1)
         : undefined;
