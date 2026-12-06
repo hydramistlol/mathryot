@@ -71,6 +71,13 @@
   border-bottom: 1px solid var(--quiet-line);
 }
 
+.quiet-status-group {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 13px;
+}
+
 .quiet-live {
   display: inline-flex;
   align-items: center;
@@ -78,6 +85,14 @@
   color: #6786a2;
   font-size: 12px;
   font-weight: 600;
+}
+
+.quiet-correct-answer {
+  color: #1e355d;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .quiet-live i {
