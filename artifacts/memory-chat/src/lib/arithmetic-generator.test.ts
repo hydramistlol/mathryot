@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import { performance } from "node:perf_hooks";
+import test from "node:test";
+import {
+  additionHasCarry, createGeneratorHistory, exerciseKey, nextProblem,
+  operands, operandQuality, restoreGenerator, snapshotGenerator,
+} from "./arithmetic-generator.ts";
+import type { GeneratorSettings, Operation, Problem, RangeKey } from "./arithmetic-generator.ts";
+
+function seeded(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = seed + 0x6d2b79f5 | 0;
+    let value = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    value = value + Math.imul(value ^ value >>> 7, 61 | value) ^ value;
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function settings(operation: Operation, range: RangeKey = "1000-9999"): GeneratorSettings {
+  return {
+    enabled: { addition: operation === "addition", subtraction: operation === "subtraction",
+      multiplication: operation === "multiplication", division: operation === "division" },
+    ranges: { addition: range, subtraction: range, multiplication: range, division: range },
+    multiplication: { methods: [], multipliers: [], tables: [] },
+    addition: { mode: "custom", carry: "any", taskKind: "sum", addends: 2,
+      digitLengthMode: "same", digitLengths: [1, 2, 3, 4] },
+  };
+}
+
+function validate(problem: Problem, config: GeneratorSettings) {
+  assert.ok(config.enabled[problem.operation]);
+  const terms = operands(problem);
+  assert.ok(terms.every((term) => Number.isFinite(term) && term > 0));
+  assert.ok(Number.isFinite(problem.answer) && problem.answer > 0);
+  switch (problem.operation) {
+    case "addition": {
+      const sum = terms.reduce((a, b) => a + b, 0);
+      assert.equal(problem.answer, problem.missingAddendIndex === undefined ? sum : terms[problem.missingAddendIndex]);
+      const a = config.addition;
+      assert.equal(terms.length, a.mode === "mixed" ? 2 : a.addends);
+      if (a.mode === "custom" && a.carry !== "any") assert.equal(additionHasCarry(terms), a.carry === "yes");
+      if (a.mode === "custom") assert.equal(problem.missingAddendIndex !== undefined, a.taskKind === "missing");
+      if (a.digitLengthMode === "different") {
+        assert.ok(terms.every((term) => a.digitLengths.includes(String(term).length)));
+        assert.equal(new Set(terms.map((term) => String(term).length)).size, Math.min(terms.length, a.digitLengths.length));
+      } else assert.equal(new Set(terms.map((term) => String(term).length)).size, 1);
+      break;
+    }
+    case "subtraction": assert.equal(problem.answer, problem.left - problem.right); break;
+    case "multiplication": assert.equal(problem.answer, Math.round(problem.left * problem.right * 100) / 100); break;
+    case "division":
+      assert.equal(problem.left % problem.right, 0);
+      assert.equal(problem.answer, problem.left / problem.right);
+      assert.ok(problem.right > 1);
+      break;
+  }
+  const customMultiplication = problem.operation === "multiplication"
+    && (config.multiplication.methods.length || config.multiplication.tables.length || config.multiplication.multipliers.length);
+  const different = problem.operation === "addition" && config.addition.digitLengthMode === "different";
+  const range = config.ranges[problem.operation];
+  if (!customMultiplication && !different && range !== "off") {
+    const digits = range === "1-9" ? 1 : range === "10-99" ? 2 : range === "100-999" ? 3 : 4;
+    assert.ok(terms.every((term) => String(term).length === digits), JSON.stringify(problem));
+  }
+  const specialEndingOne = problem.poolKey?.includes("two-digit-ending-in-1");
+  if (!specialEndingOne) {
+    terms.forEach((term, index) => {
+      if (index === 1 && problem.fixedRight) return;
+      const digits = String(Math.trunc(Math.abs(term)));
+      assert.equal(new Set(digits).size, digits.length, `repeated digit in ${JSON.stringify(problem)}`);
+    });
+  }
+  if (problem.operation === "addition" && terms.length === 3 && Math.max(...terms) >= 10) {
+    for (let place = 1; place <= Math.max(...terms); place *= 10) {
+      const active = terms.filter((term) => term >= place);
+      if (active.length === 3) assert.ok(new Set(active.map((term) => Math.floor(term / place) % 10)).size > 1,
+        `all three column digits equal: ${JSON.stringify(problem)}`);
+    }
+  }
+}
+
+const ranges: RangeKey[] = ["1-9", "10-99", "100-999", "1000-9999", "off"];
+
+test("all addition ranges × carry × count × task: valid and no premature repeats", () => {
+  let checked = 0;
+  for (const range of ranges) for (const carry of ["any", "no", "yes"] as const) {
+    for (const addends of [2, 3] as const) for (const taskKind of ["sum", "missing"] as const) {
+      const config = settings("addition", range);
+      Object.assign(config.addition, { carry, addends, taskKind });
+      const history = createGeneratorHistory(seeded(150 + checked));
+      const seenByPool = new Map<string, Set<string>>();
+      for (let i = 0; i < 35; i += 1) {
+        const problem = nextProblem(config, history);
+        validate(problem, config);
+        const seen = seenByPool.get(problem.poolKey!) ?? new Set();
+        const pool = history.pools.get(problem.poolKey!)!;
+        // A finite domain is allowed to restart only after its complete cycle.
+        if (pool.seen.size === 1) seen.clear();
+        assert.ok(!seen.has(exerciseKey(problem)), `premature repeat ${problem.poolKey}: ${exerciseKey(problem)}`);
+        seen.add(exerciseKey(problem));
+        seenByPool.set(problem.poolKey!, seen);
+        checked += 1;
+      }
+    }
+  }
+  console.log(`Addition matrix: ${checked} exercises`);
+});
+
+test("all mixed digit selections, both counts/carry/task settings", () => {
+  let checked = 0;
+  for (let mask = 1; mask < 16; mask += 1) {
+    const digitLengths = [1, 2, 3, 4].filter((_, i) => mask & (1 << i));
+    if (digitLengths.length < 2) continue;
+    for (const carry of ["no", "yes", "any"] as const) {
+      for (const addends of [2, 3] as const) for (const taskKind of ["sum", "missing"] as const) {
+        const config = settings("addition", "off");
+        Object.assign(config.addition, { digitLengthMode: "different", digitLengths, carry, addends, taskKind });
+        const history = createGeneratorHistory(seeded(4000 + checked));
+        for (let i = 0; i < 12; i += 1) {
+          validate(nextProblem(config, history), config);
+          checked += 1;
+        }
+      }
+    }
+  }
+  console.log(`Mixed-digit matrix: ${checked} exercises`);
+});
+
+test("subtraction, multiplication and exact division in all ranges", () => {
+  let checked = 0;
+  for (const operation of ["subtraction", "multiplication", "division"] as const) for (const range of ranges) {
+    const config = settings(operation, range);
+    const history = createGeneratorHistory(seeded(6000 + checked));
+    let previous: number | undefined;
+    for (let i = 0; i < 70; i += 1) {
+      const problem = nextProblem(config, history);
+      validate(problem, config);
+      if (operation !== "division" || range !== "1-9") {
+        assert.notEqual(problem.answer, previous, `${operation}/${range}: adjacent answers ${problem.answer}`);
+      }
+      previous = problem.answer;
+      checked += 1;
+    }
+  }
+  console.log(`Other operations: ${checked} exercises`);
+});
+
+test("all fixed multipliers, special methods and multiplication tables", () => {
+  let checked = 0;
+  for (const range of ranges) {
+    for (const multiplier of [0.2, 0.25, 0.5, 2, 3, 4, 5, 6, 7, 8, 9, 50, 75, 99]) {
+      const config = settings("multiplication", range);
+      config.multiplication.multipliers = [multiplier];
+      const history = createGeneratorHistory(seeded(9000 + checked));
+      for (let i = 0; i < 12; i += 1) {
+        const problem = nextProblem(config, history);
+        validate(problem, config);
+        assert.equal(problem.right, multiplier);
+        if (range !== "off") assert.equal(String(problem.left).length, range === "1-9" ? 1 : range === "10-99" ? 2 : range === "100-999" ? 3 : 4);
+        checked += 1;
+      }
+    }
+  }
+  for (const method of ["two-digit-by-11", "two-digit-ending-in-1"] as const) {
+    const config = settings("multiplication");
+    config.multiplication.methods = [method];
+    const history = createGeneratorHistory(seeded(18));
+    for (let i = 0; i < 35; i += 1) {
+      const p = nextProblem(config, history);
+      validate(p, config);
+      assert.ok(p.left >= 10 && p.left <= 99);
+      if (method === "two-digit-by-11") assert.equal(p.right, 11);
+      else { assert.equal(p.left % 10, 1); assert.equal(p.right % 10, 1); }
+      checked += 1;
+    }
+  }
+  for (let table = 2; table <= 9; table += 1) {
+    const config = settings("multiplication");
+    config.multiplication.tables = [table];
+    const history = createGeneratorHistory(seeded(table));
+    const seen = new Set<number>();
+    for (let i = 0; i < 8; i += 1) {
+      const p = nextProblem(config, history);
+      validate(p, config);
+      assert.equal(p.right, table);
+      assert.ok(!seen.has(p.left));
+      seen.add(p.left);
+    }
+    assert.equal(seen.size, 8);
+    checked += 8;
+  }
+  console.log(`Special multiplication: ${checked} exercises`);
+});
+
+test("four digit three-addend exercises are not zero/one-heavy or duplicate operands", () => {
+  for (const carry of ["no", "yes"] as const) {
+    const config = settings("addition");
+    Object.assign(config.addition, { addends: 3, carry });
+    const history = createGeneratorHistory(seeded(100));
+    let repeatedDigits = 0;
+    let repeatedColumns = 0;
+    let nearRound = 0;
+    let previous: number | undefined;
+    const samples: string[] = [];
+    for (let i = 0; i < 150; i += 1) {
+      const problem = nextProblem(config, history);
+      const terms = operands(problem);
+      validate(problem, config);
+      assert.equal(new Set(terms).size, 3);
+      assert.notEqual(problem.answer, previous);
+      previous = problem.answer;
+      for (const term of terms) {
+        const digits = String(term);
+        repeatedDigits += digits.length - new Set(digits).size;
+        nearRound += /00|^(\d)\1{3}$/.test(digits) ? 1 : 0;
+      }
+      for (let place = 1; place <= 1000; place *= 10) {
+        const digits = terms.map((n) => Math.floor(n / place) % 10);
+        if (new Set(digits).size === 1) repeatedColumns += 1;
+      }
+      assert.ok(operandQuality(problem) < 18, JSON.stringify(problem));
+      if (i < 8) samples.push(`${terms.join(" + ")} = ${problem.answer}`);
+    }
+    assert.ok(repeatedDigits < 45, `repeated digits ${carry}: ${repeatedDigits}`);
+    assert.equal(nearRound, 0);
+    assert.ok(repeatedColumns < 10, `identical columns ${carry}: ${repeatedColumns}`);
+    console.log(`${carry === "no" ? "No carry" : "Carry"} samples: ${samples.join("; ")}`);
+  }
+});
+
+test("balanced operations, digit ranges, mixed formats and selected multiplication modes", () => {
+  const config = settings("addition", "off");
+  config.enabled = { addition: true, subtraction: true, multiplication: true, division: true };
+  config.addition.mode = "mixed";
+  config.multiplication = { methods: ["two-digit-by-11"], tables: [3, 7], multipliers: [0.25, 75] };
+  const history = createGeneratorHistory(seeded(4));
+  const counts = new Map<string, number>();
+  for (let i = 0; i < 160; i += 1) {
+    const p = nextProblem(config, history);
+    validate(p, config);
+    counts.set(p.operation, (counts.get(p.operation) ?? 0) + 1);
+  }
+  assert.deepEqual([...counts.values()], [40, 40, 40, 40]);
+  assert.throws(() => nextProblem({ ...config, enabled: { addition: false, subtraction: false, multiplication: false, division: false } }, history));
+});
+
+test("session history survives reload and excludes earlier commutative exercises", () => {
+  const config = settings("addition", "100-999");
+  const history = createGeneratorHistory(seeded(22));
+  const seen = new Set<string>();
+  for (let i = 0; i < 80; i += 1) seen.add(exerciseKey(nextProblem(config, history)));
+  const restored = restoreGenerator(JSON.parse(JSON.stringify(snapshotGenerator(history))));
+  restored.random = seeded(33);
+  for (let i = 0; i < 80; i += 1) assert.ok(!seen.has(exerciseKey(nextProblem(config, restored))));
+  assert.deepEqual(snapshotGenerator(restoreGenerator({ version: 1, pools: [{ key: 4, seen: [] }] })).pools, []);
+  assert.equal(exerciseKey({ operation: "multiplication", left: 23, right: 45, answer: 1035 }),
+    exerciseKey({ operation: "multiplication", left: 45, right: 23, answer: 1035 }));
+});
+
+test("open tabs survive additive hot updates to the generator history shape", () => {
+  const config = settings("addition", "100-999");
+  const history = createGeneratorHistory(seeded(112));
+  const first = nextProblem(config, history);
+  Reflect.deleteProperty(history, "seenKeys");
+  Reflect.deleteProperty(history, "operationAnswers");
+  const snapshot = snapshotGenerator(history);
+  assert.ok(snapshot.seenKeys?.includes(exerciseKey(first)));
+  validate(nextProblem(config, history), config);
+});
+
+test("changing sum/missing settings cannot resurrect an already shown exercise", () => {
+  const config = settings("addition", "100-999");
+  config.addition.carry = "no";
+  const history = createGeneratorHistory(seeded(181));
+  const seen = new Set<string>();
+  for (let i = 0; i < 600; i += 1) seen.add(exerciseKey(nextProblem(config, history)));
+  config.addition.taskKind = "missing";
+  const restored = restoreGenerator(snapshotGenerator(history));
+  restored.random = seeded(182);
+  for (let i = 0; i < 80; i += 1) {
+    const p = nextProblem(config, restored);
+    assert.ok(!seen.has(exerciseKey(p)));
+    seen.add(exerciseKey(p));
+  }
+});
+
+test("mixed carry does not lock training into a permanent low/high alternation", () => {
+  const config = settings("addition", "10-99");
+  const history = createGeneratorHistory(seeded(212));
+  const carry: boolean[] = [];
+  for (let i = 0; i < 40; i += 1) carry.push(additionHasCarry(operands(nextProblem(config, history))));
+  assert.equal(carry.filter(Boolean).length, 20);
+  assert.ok(carry.some((value, i) => i > 0 && value === carry[i - 1]));
+});
+
+test("large domains do not repeat a task during a 1000-exercise session", () => {
+  for (const operation of ["addition", "subtraction", "multiplication", "division"] as const) {
+    const config = settings(operation);
+    config.addition.carry = "no";
+    const history = createGeneratorHistory(seeded(4242));
+    const seen = new Set<string>();
+    const started = performance.now();
+    for (let i = 0; i < 1000; i += 1) {
+      const p = nextProblem(config, history);
+      validate(p, config);
+      assert.ok(!seen.has(exerciseKey(p)), `${operation}: ${exerciseKey(p)}`);
+      seen.add(exerciseKey(p));
+    }
+    const duration = performance.now() - started;
+    console.log(`${operation}: 1000 unique exercises, ${(duration / 1000).toFixed(2)} ms/exercise`);
+    assert.ok(duration < 30000, `Generation too slow: ${duration}ms`);
+  }
+});

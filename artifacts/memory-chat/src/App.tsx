@@ -21,6 +21,17 @@ import MathCategoriesPage from "./pages/math-categories";
 import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
 import FittedEquation from "./components/fitted-equation";
+import {
+  createGeneratorHistory,
+  nextProblem as makeNextExercise,
+  rememberGeneratedProblem,
+  restoreGenerator,
+  snapshotGenerator,
+} from "./lib/arithmetic-generator";
+import type {
+  AdditionSettings, GeneratorHistory, MultiplicationMethodId, MultiplicationSettings,
+  Operation, Problem, RangeKey, StoredGeneratorHistory,
+} from "./lib/arithmetic-generator";
 import "./settings-redesign.css";
 import "./practice-session.css";
 
@@ -28,22 +39,10 @@ import "./practice-session.css";
  * Основные типы тренировки: действия, настройки, задания и обратная связь.
  * Нужны, чтобы связать конфигурацию, генератор примеров и интерфейс едиными типами.
  */
-type Operation = "addition" | "subtraction" | "multiplication" | "division";
-type RangeKey = "1-9" | "10-99" | "100-999" | "1000-9999" | "off";
-type MultiplicationMethodId = "two-digit-by-11" | "two-digit-ending-in-1";
-type MultiplicationSettings = { methods: MultiplicationMethodId[]; multipliers: number[]; tables: number[] };
 type AdditionPracticeMode = "mixed" | "custom";
 type AdditionCarryMode = "any" | "no" | "yes";
 type AdditionTaskKind = "sum" | "missing";
 type AdditionDigitLengthMode = "same" | "different";
-type AdditionSettings = {
-  mode: AdditionPracticeMode;
-  carry: AdditionCarryMode;
-  taskKind: AdditionTaskKind;
-  addends: 2 | 3;
-  digitLengthMode: AdditionDigitLengthMode;
-  digitLengths: number[];
-};
 type AnswerTimes = Record<Operation, number | null>;
 type SettingsState = {
   enabled: Record<Operation, boolean>;
@@ -55,22 +54,6 @@ type SettingsState = {
 type SaveSection = "mode" | "numbers" | "timer";
 type SaveStatus = "saved" | "error";
 type SaveStatusBySection = Partial<Record<SaveSection, SaveStatus>>;
-type Problem = {
-  left: number;
-  right: number;
-  operation: Operation;
-  answer: number;
-  terms?: number[];
-  missingAddendIndex?: number;
-  poolKey?: string;
-  finitePool?: boolean;
-  operationOrderKey?: string;
-  digitRangeKey?: RangeKey;
-  digitLength?: number;
-  digitScheduleKey?: string;
-  additionAnswerScheduleKey?: string;
-  additionResultBand?: number;
-};
 type AnswerFeedback = "correct" | "incorrect" | "skipped" | null;
 
 /** Снимок сессии в sessionStorage, позволяющий продолжить тренировку после обновления вкладки. */
@@ -85,6 +68,7 @@ type StoredPracticeSession = {
   remaining: number;
   correct: number;
   incorrect: number;
+  generatorHistory?: StoredGeneratorHistory;
 };
 
 // Ключ отделяет текущую сессию от других данных в sessionStorage.
@@ -184,43 +168,6 @@ function sanitizeAnswerInput(value: string) {
   if (separatorIndex === -1) return sanitized;
   return `${sanitized.slice(0, separatorIndex + 1)}${sanitized.slice(separatorIndex + 1).replace(/[.,]/g, "")}`;
 }
-
-/** Диапазон конкретной разрядности, доступной генератору для выбранной настройки. */
-type DigitBucket = { digits: number; min: number; max: number; scheduleKey?: string };
-type AdditionCandidate = {
-  terms: number[];
-  missingAddendIndex?: number;
-  answer: number;
-  total: number;
-};
-
-/** Хранит историю генерации, чтобы реже повторять примеры и чередовать варианты. */
-type ProblemHistory = {
-  operationOrderBags: Map<string, Operation[]>;
-  lastOperation: Operation | null;
-  recentKeys: string[];
-  recentKeySet: Set<string>;
-  ordinaryPairBags: Map<string, Array<[number, number]>>;
-  multiplicationOperandBags: Map<string, number[]>;
-  fixedMultiplierOperandBags: Map<string, Map<number, number[]>>;
-  multiplicationPairBags: Map<string, Array<[number, number]>>;
-  digitLengthBags: Map<string, DigitBucket[]>;
-  lastDigitLengths: Map<RangeKey, number>;
-  recentPoolKeys: Map<string, string | null>;
-  additionVariantBags: Map<string, Array<{ taskKind: AdditionTaskKind; carry: Exclude<AdditionCarryMode, "any"> }>>;
-  lastAdditionVariants: Map<string, string>;
-  additionAnswerCounts: Map<string, Map<number, number>>;
-  lastAdditionAnswers: Map<string, number>;
-  additionResultCounts: Map<string, Map<number, number>>;
-  lastAdditionResults: Map<string, number>;
-  additionResultDigitCounts: Map<string, Map<string, number>>;
-  additionAnswerDigitCounts: Map<string, Map<string, number>>;
-  additionResultBandCounts: Map<string, Map<number, number>>;
-  recentAdditionResultBands: Map<string, number[]>;
-  additionOperandCounts: Map<string, Map<number, number>>;
-  additionOperandDigitCounts: Map<string, Map<string, number>>;
-  recentAdditionOperands: Map<string, number[]>;
-};
 
 // Названия, символы и варианты настроек, используемые генератором и экраном.
 const operationNames: Record<Operation, string> = {
@@ -376,301 +323,6 @@ function readSettings(): SettingsState {
   }
 }
 
-/**
- * Возвращает случайное целое число в заданном включительном диапазоне.
- * Принимает минимальную и максимальную границы; возвращает целое значение между ними.
- */
-function randomInt(min: number, max: number) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-/** Считает частоты цифр по разрядам числа, начиная с единиц. */
-function recordDigitPlaceCounts(counts: Map<string, number>, value: number) {
-  const digits = String(Math.abs(value));
-  for (let index = 0; index < digits.length; index += 1) {
-    const place = digits.length - index - 1;
-    const key = `${place}:${digits[index]}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-}
-
-/** Оценивает, насколько часто использовались цифры числа в соответствующих разрядах. */
-function getDigitPlaceUseCount(value: number, counts?: Map<string, number>) {
-  const digits = String(Math.abs(value));
-  return [...digits].reduce((score, digit, index) => {
-    const place = digits.length - index - 1;
-    return score + (counts?.get(`${place}:${digit}`) ?? 0);
-  }, 0);
-}
-
-/**
- * Создаёт пустую историю для планирования следующих заданий.
- * Аргументы не нужны; возвращает карты и наборы без предыдущих примеров.
- */
-function createProblemHistory(): ProblemHistory {
-  return {
-    operationOrderBags: new Map(),
-    lastOperation: null,
-    recentKeys: [],
-    recentKeySet: new Set(),
-    ordinaryPairBags: new Map(),
-    multiplicationOperandBags: new Map(),
-    fixedMultiplierOperandBags: new Map(),
-    multiplicationPairBags: new Map(),
-    digitLengthBags: new Map(),
-    lastDigitLengths: new Map(),
-    recentPoolKeys: new Map(),
-    additionVariantBags: new Map(),
-    lastAdditionVariants: new Map(),
-    additionAnswerCounts: new Map(),
-    lastAdditionAnswers: new Map(),
-    additionResultCounts: new Map(),
-    lastAdditionResults: new Map(),
-    additionResultDigitCounts: new Map(),
-    additionAnswerDigitCounts: new Map(),
-    additionResultBandCounts: new Map(),
-    recentAdditionResultBands: new Map(),
-    additionOperandCounts: new Map(),
-    additionOperandDigitCounts: new Map(),
-    recentAdditionOperands: new Map(),
-  };
-}
-
-/**
- * Перемешивает копию списка алгоритмом Фишера — Йетса.
- * Принимает массив элементов; возвращает перемешанную копию без изменения исходного массива.
- */
-function shuffled<T>(items: T[]) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = randomInt(0, index);
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
-
-/**
- * Берёт следующий элемент из перемешанного набора без повторов до его исчерпания.
- * Принимает карту наборов, ключ и функцию наполнения; возвращает один элемент.
- */
-function takeFromBag<T>(bags: Map<string, T[]>, key: string, createItems: () => T[]): T {
-  let bag = bags.get(key);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(createItems());
-    bags.set(key, bag);
-  }
-  return bag.pop()!;
-}
-
-/**
- * Выбирает действие и чередует его с предыдущим, если вариантов несколько.
- * Принимает доступные действия и историю; возвращает действие с ключом расписания.
- */
-function takeOperation(
-  available: Operation[],
-  history?: ProblemHistory,
-): { operation: Operation; operationOrderKey?: string } {
-  if (available.length === 1) return { operation: available[0] };
-  if (!history) return { operation: available[randomInt(0, available.length - 1)] };
-
-  const operationOrderKey = available.join(",");
-  let bag = history.operationOrderBags.get(operationOrderKey);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(available);
-    history.operationOrderBags.set(operationOrderKey, bag);
-  }
-
-  const lastIndex = bag.length - 1;
-  if (bag.length > 1 && bag[lastIndex] === history.lastOperation) {
-    const alternativeIndex = bag.findIndex((operation) => operation !== history.lastOperation);
-    if (alternativeIndex >= 0) {
-      [bag[lastIndex], bag[alternativeIndex]] = [bag[alternativeIndex], bag[lastIndex]];
-    }
-  }
-  return { operation: bag.pop()!, operationOrderKey };
-}
-
-/**
- * Разбивает числовой диапазон на доступные разрядности.
- * Принимает диапазон настройки; возвращает непустые корзины разрядов с их границами.
- */
-function getDigitBuckets(range: (typeof rangeOptions)[number]): DigitBucket[] {
-  return [1, 2, 3, 4]
-    .map((digits) => ({
-      digits,
-      min: Math.max(range.min, digits === 1 ? 1 : 10 ** (digits - 1)),
-      max: Math.min(range.max, 10 ** digits - 1),
-    }))
-    .filter((bucket) => bucket.min <= bucket.max);
-}
-
-/**
- * Выбирает разрядность без повторов, пока не пройдены доступные варианты.
- * Принимает диапазон, историю и необязательный список корзин; возвращает выбранную корзину.
- */
-function takeDigitBucket(
-  range: (typeof rangeOptions)[number],
-  history: ProblemHistory | undefined,
-  availableBuckets = getDigitBuckets(range),
-): DigitBucket {
-  if (availableBuckets.length === 1) return availableBuckets[0];
-  if (!history) return availableBuckets[randomInt(0, availableBuckets.length - 1)];
-
-  const scheduleKey = `${range.id}:${availableBuckets.map((bucket) => bucket.digits).join(",")}`;
-  let bag = history.digitLengthBags.get(scheduleKey);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(availableBuckets);
-    history.digitLengthBags.set(scheduleKey, bag);
-  }
-
-  const previousLength = history.lastDigitLengths.get(range.id);
-  const lastIndex = bag.length - 1;
-  if (previousLength !== undefined && bag[lastIndex]?.digits === previousLength) {
-    const alternativeIndex = bag.findIndex((bucket) => bucket.digits !== previousLength);
-    if (alternativeIndex >= 0) {
-      [bag[lastIndex], bag[alternativeIndex]] = [bag[alternativeIndex], bag[lastIndex]];
-    }
-  }
-  return { ...bag.pop()!, scheduleKey };
-}
-
-/**
- * Выбирает тип примера на сложение и наличие переноса.
- * Принимает настройки и необязательную историю; возвращает вариант задания.
- */
-function takeAdditionVariant(
-  settings: AdditionSettings,
-  history?: ProblemHistory,
-): { taskKind: AdditionTaskKind; carry: Exclude<AdditionCarryMode, "any"> } {
-  const taskKinds: AdditionTaskKind[] = settings.mode === "mixed" ? ["sum", "missing"] : [settings.taskKind];
-  const carryModes: Array<Exclude<AdditionCarryMode, "any">> =
-    settings.mode === "mixed" || settings.carry === "any"
-      ? ["no", "yes"]
-      : [settings.carry];
-  const choices = taskKinds.flatMap((taskKind) => carryModes.map((carry) => ({ taskKind, carry })));
-  if (!history) return choices[randomInt(0, choices.length - 1)];
-
-  const bagKey = `${settings.mode}:${taskKinds.join(",")}:${carryModes.join(",")}`;
-  let bag = history.additionVariantBags.get(bagKey);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(choices);
-    const previous = history.lastAdditionVariants.get(bagKey);
-    const lastIndex = bag.length - 1;
-    const previousTaskKind = previous?.split(":")[0];
-    const shouldAvoidPrevious = settings.mode === "mixed"
-      ? bag[lastIndex]?.taskKind === previousTaskKind
-      : previous !== undefined && `${bag[lastIndex]?.taskKind}:${bag[lastIndex]?.carry}` === previous;
-    if (bag.length > 1 && shouldAvoidPrevious) {
-      const alternativeIndex = bag.findIndex((choice) =>
-        settings.mode === "mixed"
-          ? choice.taskKind !== previousTaskKind
-          : `${choice.taskKind}:${choice.carry}` !== previous,
-      );
-      if (alternativeIndex >= 0) [bag[lastIndex], bag[alternativeIndex]] = [bag[alternativeIndex], bag[lastIndex]];
-    }
-    history.additionVariantBags.set(bagKey, bag);
-  }
-  const selected = bag.pop()!;
-  history.lastAdditionVariants.set(bagKey, `${selected.taskKind}:${selected.carry}`);
-  return selected;
-}
-
-/**
- * Создаёт слагаемые заданной разрядности с переносом или без него.
- * Принимает разрядность каждого слагаемого и режим переноса; возвращает числа.
- */
-function createAdditionOperands(digitLengths: number[], carryMode: "no" | "yes") {
-  const digitsByTerm = digitLengths.map((digitLength) =>
-    Array.from({ length: digitLength }, (_, position) =>
-      position === digitLength - 1 ? randomInt(1, 9) : randomInt(0, 9),
-    ),
-  );
-
-  if (carryMode === "no") {
-    const maximumLength = Math.max(...digitLengths);
-    for (let position = 0; position < maximumLength; position += 1) {
-      const termIndexes = digitLengths
-        .map((digitLength, index) => (digitLength > position ? index : -1))
-        .filter((index) => index >= 0);
-      const minimumDigits = termIndexes.map((index) =>
-        position === digitLengths[index] - 1 ? 1 : 0,
-      );
-      const minimumTotal = minimumDigits.reduce((sum, digit) => sum + digit, 0);
-      const columnTotal = randomInt(Math.max(minimumTotal, 1), 9);
-      let remainingTotal = columnTotal - minimumTotal;
-      termIndexes.forEach((termIndex, offset) => {
-        digitsByTerm[termIndex][position] = minimumDigits[offset];
-      });
-      while (remainingTotal > 0) {
-        const availableIndexes = termIndexes.filter((termIndex) => digitsByTerm[termIndex][position] < 9);
-        const selectedIndex = availableIndexes[randomInt(0, availableIndexes.length - 1)];
-        digitsByTerm[selectedIndex][position] += 1;
-        remainingTotal -= 1;
-      }
-    }
-  }
-
-  const terms = digitsByTerm.map((digits) =>
-    Number([...digits].reverse().join("")),
-  );
-  if (carryMode === "yes" && !additionHasCarry(terms)) {
-    digitsByTerm[0][0] = 9;
-    digitsByTerm[1][0] = 1;
-    return digitsByTerm.map((digits) => Number([...digits].reverse().join("")));
-  }
-  return terms;
-}
-
-/** Отбрасывает повторяющиеся многозначные и слишком простые слагаемые. */
-function hasVariedAdditionOperands(terms: number[], digitLengths: number[]) {
-  const hasRepeatedMultiDigitTerm = terms.some((term, index) =>
-    digitLengths[index] > 1 && terms.slice(0, index).includes(term),
-  );
-  if (hasRepeatedMultiDigitTerm) return false;
-  return terms.every((term, index) => {
-    const digits = String(term);
-    const nonZeroCount = [...digits].filter((digit) => digit !== "0").length;
-    const distinctDigitCount = new Set(digits).size;
-    const minimumNonZeroCount = digits.length === 1 ? 1 : Math.max(2, digits.length - 1);
-    const minimumDistinctDigitCount = Math.min(3, digits.length);
-    return digits.length === digitLengths[index]
-      && (digits.length === 1 || !digits.endsWith("0"))
-      && nonZeroCount >= minimumNonZeroCount
-      && distinctDigitCount >= minimumDistinctDigitCount;
-  });
-}
-
-/**
- * Проверяет, возникает ли перенос при сложении чисел по разрядам.
- * Принимает слагаемые; возвращает true, если хотя бы в одном разряде сумма достигает 10.
- */
-function additionHasCarry(terms: number[]) {
-  const maximumDigits = Math.max(...terms.map((term) => String(term).length));
-  let carry = 0;
-  for (let position = 0; position < maximumDigits; position += 1) {
-    const columnTotal = carry + terms.reduce(
-      (sum, term) => sum + Math.floor(term / 10 ** position) % 10,
-      0,
-    );
-    if (columnTotal >= 10) return true;
-    carry = Math.floor(columnTotal / 10);
-  }
-  return false;
-}
-
-/** Выбирает для каждого слагаемого разрядность так, чтобы в примере были разные длины. */
-function chooseMixedDigitLengths(allowedLengths: number[], count: number) {
-  const available = allowedLengths.length >= 2 ? allowedLengths : [1, 2, 3, 4];
-  const selected = shuffled(available).slice(0, Math.min(count, available.length));
-  while (selected.length < count) {
-    selected.push(available[randomInt(0, available.length - 1)]);
-  }
-  if (count > 1 && selected.every((digits) => digits === selected[0])) {
-    selected[1] = available.find((digits) => digits !== selected[0])!;
-  }
-  return selected;
-}
-
 function getOrderedMixedDigitLengths(allowedLengths: number[]) {
   const selected = [3, 2, 4, 1].filter((digits) => allowedLengths.includes(digits));
   return selected.length >= 2 ? selected : [3, 2, 4, 1];
@@ -724,343 +376,6 @@ function createStaticAdditionOperands(digitLengths: number[], carryMode: "no" | 
   }
 
   return digitsByTerm.map((digits) => Number([...digits].reverse().join("")));
-}
-
-/**
- * Формирует задание на сложение по активным настройкам.
- * Принимает диапазон, настройки и необязательную историю; возвращает Problem с суммой
- * либо с индексом пропущенного слагаемого.
- */
-function makeAdditionProblem(
-  range: (typeof rangeOptions)[number],
-  settings: AdditionSettings,
-  history?: ProblemHistory,
-): Problem {
-  const variant = takeAdditionVariant(settings, history);
-  const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
-  const mixedDigitLengths = settings.digitLengthMode === "different";
-  const bucket = mixedDigitLengths ? undefined : takeDigitBucket(range, history);
-  const digitLengths = mixedDigitLengths
-    ? chooseMixedDigitLengths(settings.digitLengths, addendCount)
-    : Array.from({ length: addendCount }, () => bucket!.digits);
-  const answerScheduleKey = `addition-answer:${range.id}:${addendCount}:${[...digitLengths]
-    .sort((left, right) => left - right)
-    .join("-")}`;
-  const answerCounts = history?.additionAnswerCounts.get(answerScheduleKey);
-  const previousAnswer = history?.lastAdditionAnswers.get(answerScheduleKey);
-  const resultCounts = history?.additionResultCounts.get(answerScheduleKey);
-  const previousResult = history?.lastAdditionResults.get(answerScheduleKey);
-  const totalMinimum = digitLengths.reduce((sum, digits) => sum + 10 ** (digits - 1), 0);
-  const totalMaximum = digitLengths.reduce((sum, digits) => sum + 10 ** digits - 1, 0);
-  const maximumDigitLength = Math.max(...digitLengths);
-  const oneDigitTermCount = digitLengths.filter((digits) => digits === 1).length;
-  const bandMinimum = variant.carry === "yes"
-    ? totalMinimum + Math.max(0, 10 - oneDigitTermCount)
-    : totalMinimum;
-  const bandMaximum = variant.carry === "no"
-    ? 10 ** maximumDigitLength - 1
-    : totalMaximum;
-  const resultBandFor = (total: number) => Math.min(
-    7,
-    Math.max(0, Math.floor(((total - bandMinimum) / (bandMaximum - bandMinimum + 1)) * 8)),
-  );
-  const candidatesByOutcome = new Map<string, AdditionCandidate[]>();
-  const batches = history ? 3 : 1;
-  const candidatesInBatch = history ? 128 : 32;
-
-  for (let batch = 0; batch < batches; batch += 1) {
-    for (let index = 0; index < candidatesInBatch; index += 1) {
-      const terms = createAdditionOperands(digitLengths, variant.carry);
-      if (!hasVariedAdditionOperands(terms, digitLengths)) continue;
-      const missingAddendIndex = variant.taskKind === "missing"
-        ? randomInt(0, terms.length - 1)
-        : undefined;
-      const total = terms.reduce((sum, term) => sum + term, 0);
-      const answer = missingAddendIndex === undefined
-        ? total
-        : terms[missingAddendIndex];
-      const outcomeKey = `${total}:${answer}`;
-      const sameOutcomeCandidates = candidatesByOutcome.get(outcomeKey) ?? [];
-      sameOutcomeCandidates.push({ terms, missingAddendIndex, answer, total });
-      candidatesByOutcome.set(outcomeKey, sameOutcomeCandidates);
-    }
-
-    if (!history) break;
-  }
-
-  let availableOutcomes = [...candidatesByOutcome.values()].map((candidates) => candidates[0]);
-  const unseenResults = availableOutcomes.filter((candidate) => !resultCounts?.has(candidate.total));
-  if (unseenResults.length > 0) {
-    availableOutcomes = unseenResults;
-  } else if (resultCounts && resultCounts.size > 0) {
-    const leastUsedCount = Math.min(...availableOutcomes.map((candidate) => resultCounts.get(candidate.total) ?? 0));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      (resultCounts.get(candidate.total) ?? 0) === leastUsedCount,
-    );
-  }
-
-  const unseenAnswers = availableOutcomes.filter((candidate) => !answerCounts?.has(candidate.answer));
-  if (unseenAnswers.length > 0) {
-    availableOutcomes = unseenAnswers;
-  } else if (answerCounts && answerCounts.size > 0) {
-    const leastUsedCount = Math.min(...availableOutcomes.map((candidate) => answerCounts.get(candidate.answer) ?? 0));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      (answerCounts.get(candidate.answer) ?? 0) === leastUsedCount,
-    );
-  }
-
-  if (previousAnswer !== undefined && availableOutcomes.length > 1) {
-    const differentAnswers = availableOutcomes.filter((candidate) => candidate.answer !== previousAnswer);
-    if (differentAnswers.length > 0) availableOutcomes = differentAnswers;
-  }
-  if (previousResult !== undefined && availableOutcomes.length > 1) {
-    const differentResults = availableOutcomes.filter((candidate) => candidate.total !== previousResult);
-    if (differentResults.length > 0) availableOutcomes = differentResults;
-  }
-
-  let selectedResultBand: number | undefined;
-  if (availableOutcomes.length > 0) {
-    const bandCounts = history?.additionResultBandCounts.get(answerScheduleKey);
-    const recentBands = history?.recentAdditionResultBands.get(answerScheduleKey) ?? [];
-    const previousBand = recentBands.at(-1);
-    const recentBandSet = new Set(recentBands.slice(-2));
-    const candidateBands = [...new Set(availableOutcomes.map((candidate) => resultBandFor(candidate.total)))];
-    const preferredBands = candidateBands.filter((band) => {
-      if (recentBandSet.has(band)) return false;
-      if (previousBand !== undefined && Math.abs(band - previousBand) <= 1) return false;
-      if (
-        previousBand !== undefined &&
-        ((previousBand <= 1 && band >= 6) || (previousBand >= 6 && band <= 1))
-      ) return false;
-      return true;
-    });
-    const fallbackBands = candidateBands.filter((band) => {
-      if (band === previousBand) return false;
-      if (previousBand !== undefined && Math.abs(band - previousBand) <= 1) return false;
-      if (
-        previousBand !== undefined &&
-        ((previousBand <= 1 && band >= 6) || (previousBand >= 6 && band <= 1))
-      ) return false;
-      return true;
-    });
-    const finalFallbackBands = candidateBands.filter((band) => band !== previousBand);
-    const usableBands = preferredBands.length > 0
-      ? preferredBands
-      : fallbackBands.length > 0
-        ? fallbackBands
-        : finalFallbackBands.length > 0
-          ? finalFallbackBands
-          : candidateBands;
-    const leastUsedBandCount = Math.min(...usableBands.map((band) => bandCounts?.get(band) ?? 0));
-    const leastUsedBands = usableBands.filter((band) => (bandCounts?.get(band) ?? 0) === leastUsedBandCount);
-    selectedResultBand = leastUsedBands[randomInt(0, leastUsedBands.length - 1)];
-    availableOutcomes = availableOutcomes.filter((candidate) => resultBandFor(candidate.total) === selectedResultBand);
-  }
-
-  const recentOperandSet = new Set(history?.recentAdditionOperands.get(answerScheduleKey) ?? []);
-  if (history) {
-    const freshOutcomes = availableOutcomes.filter((candidate) => {
-      const candidates = candidatesByOutcome.get(`${candidate.total}:${candidate.answer}`) ?? [candidate];
-      return candidates.some((option) => option.terms.every((term) => !recentOperandSet.has(term)));
-    });
-    if (freshOutcomes.length > 0) availableOutcomes = freshOutcomes;
-  }
-
-  const resultDigitCounts = history?.additionResultDigitCounts.get(answerScheduleKey);
-  const answerDigitCounts = history?.additionAnswerDigitCounts.get(answerScheduleKey);
-  if (resultDigitCounts || answerDigitCounts) {
-    const digitUseCount = (candidate: AdditionCandidate) =>
-      getDigitPlaceUseCount(candidate.total, resultDigitCounts)
-      + getDigitPlaceUseCount(candidate.answer, answerDigitCounts);
-    const leastUsedDigitCount = Math.min(...availableOutcomes.map(digitUseCount));
-    availableOutcomes = availableOutcomes.filter((candidate) => digitUseCount(candidate) === leastUsedDigitCount);
-  }
-
-  const operandCounts = history?.additionOperandCounts.get(answerScheduleKey);
-  const operandDigitCounts = history?.additionOperandDigitCounts.get(answerScheduleKey);
-  const operandVarietyScore = (candidate: AdditionCandidate) => candidate.terms.reduce((score, term) => {
-    return score
-      + (operandCounts?.get(term) ?? 0) * 4
-      + (recentOperandSet.has(term) ? 8 : 0)
-      + getDigitPlaceUseCount(term, operandDigitCounts);
-  }, 0);
-  if (availableOutcomes.length > 0) {
-    const outcomeVarietyScore = (candidate: AdditionCandidate) => {
-      const candidates = candidatesByOutcome.get(`${candidate.total}:${candidate.answer}`) ?? [candidate];
-      return Math.min(...candidates.map(operandVarietyScore));
-    };
-    const leastUsedOperands = Math.min(...availableOutcomes.map(outcomeVarietyScore));
-    availableOutcomes = availableOutcomes.filter((candidate) => outcomeVarietyScore(candidate) === leastUsedOperands);
-  }
-
-  const selectedOutcome = availableOutcomes[randomInt(0, availableOutcomes.length - 1)];
-  const answer = selectedOutcome.answer;
-  let selectedCandidates = candidatesByOutcome.get(`${selectedOutcome.total}:${selectedOutcome.answer}`)!;
-  if (history) {
-    const freshCandidates = selectedCandidates.filter((candidate) =>
-      candidate.terms.every((term) => !recentOperandSet.has(term)),
-    );
-    if (freshCandidates.length > 0) selectedCandidates = freshCandidates;
-    const leastUsedOperands = Math.min(...selectedCandidates.map(operandVarietyScore));
-    selectedCandidates = selectedCandidates.filter((candidate) => operandVarietyScore(candidate) === leastUsedOperands);
-  }
-  const selectedCandidate = selectedCandidates[randomInt(0, selectedCandidates.length - 1)];
-  const { terms, missingAddendIndex } = selectedCandidate;
-
-  return {
-    left: terms[0],
-    right: terms[1],
-    operation: "addition",
-    answer,
-    terms,
-    missingAddendIndex,
-    poolKey: `addition:${range.id}:${variant.taskKind}:${variant.carry}:${addendCount}:${digitLengths.join("-")}`,
-    additionAnswerScheduleKey: answerScheduleKey,
-    ...(!mixedDigitLengths && bucket ? {
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-      digitScheduleKey: bucket.scheduleKey,
-    } : {}),
-    ...(selectedResultBand !== undefined ? { additionResultBand: selectedResultBand } : {}),
-  };
-}
-
-/**
- * Выбирает операнд для фиксированного множителя без повторов в текущем пуле.
- * Принимает диапазон, ключ пула и историю; возвращает число, разрядность и ключ расписания.
- */
-function takeFixedMultiplierOperand(
-  range: (typeof rangeOptions)[number],
-  poolKey: string,
-  history: ProblemHistory,
-): { value: number; digitLength: number; digitScheduleKey?: string } {
-  const buckets = getDigitBuckets(range);
-  let digitPools = history.fixedMultiplierOperandBags.get(poolKey);
-  const poolIsExhausted = !digitPools || [...digitPools.values()].every((values) => values.length === 0);
-  if (poolIsExhausted) {
-    digitPools = new Map(
-      buckets.map((bucket) => [
-        bucket.digits,
-        shuffled(Array.from({ length: bucket.max - bucket.min + 1 }, (_, index) => bucket.min + index)),
-      ]),
-    );
-    history.fixedMultiplierOperandBags.set(poolKey, digitPools);
-  }
-
-  const availableBuckets = buckets.filter((bucket) => (digitPools?.get(bucket.digits)?.length ?? 0) > 0);
-  const bucket = takeDigitBucket(range, history, availableBuckets);
-  return {
-    value: digitPools!.get(bucket.digits)!.pop()!,
-    digitLength: bucket.digits,
-    digitScheduleKey: bucket.scheduleKey,
-  };
-}
-
-/**
- * Создаёт пример на умножение с выбранным приёмом, множителем или таблицей.
- * Принимает диапазон, настройки умножения и необязательную историю; возвращает Problem.
- */
-function makeMultiplicationProblem(
-  range: (typeof rangeOptions)[number],
-  multiplication: MultiplicationSettings,
-  history?: ProblemHistory,
-): Problem {
-  const choices: (
-    | { kind: "method"; id: MultiplicationMethodId }
-    | { kind: "multiplier"; value: number }
-    | { kind: "table" }
-  )[] = [
-    ...multiplication.methods.map((id) => ({ kind: "method" as const, id })),
-    ...multiplication.multipliers.map((value) => ({ kind: "multiplier" as const, value })),
-    ...(multiplication.tables.length > 0 ? [{ kind: "table" as const }] : []),
-  ];
-
-  if (choices.length === 0) {
-    const bucket = takeDigitBucket(range, history);
-    const left = randomInt(bucket.min, bucket.max);
-    const right = randomInt(bucket.min, bucket.max);
-    return {
-      left,
-      right,
-      operation: "multiplication",
-      answer: left * right,
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-    };
-  }
-
-  const choice = choices[randomInt(0, choices.length - 1)];
-  let left: number;
-  let right: number;
-
-  if (choice.kind === "method") {
-    if (choice.id === "two-digit-by-11") {
-      const poolKey = "method:two-digit-by-11";
-      left = history
-        ? takeFromBag(history.multiplicationOperandBags, poolKey, () =>
-            Array.from({ length: 90 }, (_, index) => index + 10),
-          )
-        : randomInt(10, 99);
-      right = 11;
-      const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-      return { left, right, operation: "multiplication", answer, poolKey, finitePool: true };
-    } else {
-      const poolKey = "method:two-digit-ending-in-1";
-      const [first, second] = history
-        ? takeFromBag(history.multiplicationPairBags, poolKey, () => {
-            const values = Array.from({ length: 9 }, (_, index) => (index + 1) * 10 + 1);
-            return values.flatMap((firstValue) => values.map((secondValue) => [firstValue, secondValue] as [number, number]));
-          })
-        : [randomInt(2, 9) * 10 + 1, randomInt(2, 9) * 10 + 1];
-      left = first;
-      right = second;
-      const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-      return { left, right, operation: "multiplication", answer, poolKey, finitePool: true };
-    }
-  } else if (choice.kind === "multiplier") {
-    const poolKey = `multiplier:${choice.value}:${range.id}`;
-    const selected = history
-      ? takeFixedMultiplierOperand(range, poolKey, history)
-      : (() => {
-          const bucket = takeDigitBucket(range, history);
-          return {
-            value: randomInt(bucket.min, bucket.max),
-            digitLength: bucket.digits,
-            digitScheduleKey: bucket.scheduleKey,
-          };
-        })();
-    left = selected.value;
-    right = choice.value;
-    const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-    return {
-      left,
-      right,
-      operation: "multiplication",
-      answer,
-      poolKey,
-      finitePool: true,
-      digitRangeKey: range.id,
-      digitLength: selected.digitLength,
-      digitScheduleKey: selected.digitScheduleKey,
-    };
-  } else {
-    const tableKey = [...multiplication.tables].sort((a, b) => a - b).join(",");
-    const poolKey = `tables:${tableKey}`;
-    const [tableLeft, tableRight] = history
-      ? takeFromBag(history.multiplicationPairBags, poolKey, () =>
-          multiplication.tables.flatMap((table) =>
-            Array.from({ length: 8 }, (_, index) => [index + 2, table] as [number, number]),
-          ),
-        )
-      : [randomInt(2, 9), multiplication.tables[randomInt(0, multiplication.tables.length - 1)]];
-    left = tableLeft;
-    right = tableRight;
-    const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-    return { left, right, operation: "multiplication", answer, poolKey, finitePool: true };
-  }
-
-  const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-  return { left, right, operation: "multiplication", answer, poolKey: `random-multiplication:${range.id}`, finitePool: false };
 }
 
 /** Форматирует число для русскоязычного примера; дробную точку заменяет запятой. */
@@ -1126,123 +441,6 @@ function AdditionEquation({
       </span>
     </>
   );
-}
-
-/**
- * Создаёт обычный пример выбранного арифметического действия.
- * Принимает действие, диапазон и необязательную историю; возвращает корректный Problem.
- */
-function makeOrdinaryProblem(
-  operation: Operation,
-  range: (typeof rangeOptions)[number],
-  history?: ProblemHistory,
-): Problem {
-  const rangeSize = range.max - range.min + 1;
-  if (history && rangeSize <= 100) {
-    const [left, right] = takeFromBag(history.ordinaryPairBags, `ordinary:${operation}:${range.id}`, () => {
-      if (operation === "division") {
-        const pairs: Array<[number, number]> = [];
-        for (let divisor = range.min; divisor <= range.max; divisor += 1) {
-          const quotientMax = Math.floor(range.max / divisor);
-          for (let quotient = 2; quotient <= quotientMax; quotient += 1) {
-            pairs.push([divisor * quotient, divisor]);
-          }
-        }
-        return pairs;
-      }
-      const pairs: Array<[number, number]> = [];
-      for (let first = range.min; first <= range.max; first += 1) {
-        for (let second = range.min; second <= range.max; second += 1) {
-          if (operation !== "subtraction" || first >= second) pairs.push([first, second]);
-        }
-      }
-      return pairs;
-    });
-    return {
-      left,
-      right,
-      operation,
-      answer: operation === "addition" ? left + right : operation === "subtraction" ? left - right : operation === "division" ? left / right : left * right,
-      poolKey: `ordinary:${operation}:${range.id}`,
-      finitePool: true,
-    };
-  }
-
-  const bucket = takeDigitBucket(range, history);
-  let left = randomInt(bucket.min, bucket.max);
-  let right = randomInt(bucket.min, bucket.max);
-  if (operation === "subtraction") {
-    if (right > left) [left, right] = [right, left];
-    return {
-      left,
-      right,
-      operation,
-      answer: left - right,
-      poolKey: `random:${operation}:${range.id}`,
-      finitePool: false,
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-      digitScheduleKey: bucket.scheduleKey,
-    };
-  }
-  if (operation === "division") {
-    const maxDivisor = Math.floor(bucket.max / 2);
-    right = randomInt(bucket.min, maxDivisor);
-    const quotient = randomInt(2, Math.floor(bucket.max / right));
-    left = right * quotient;
-    return {
-      left,
-      right,
-      operation,
-      answer: quotient,
-      poolKey: `random:${operation}:${range.id}`,
-      finitePool: false,
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-      digitScheduleKey: bucket.scheduleKey,
-    };
-  }
-  return {
-    left,
-    right,
-    operation,
-    answer: operation === "addition" ? left + right : left * right,
-    poolKey: `random:${operation}:${range.id}`,
-    finitePool: false,
-    digitRangeKey: range.id,
-    digitLength: bucket.digits,
-    digitScheduleKey: bucket.scheduleKey,
-  };
-}
-
-/**
- * Выбирает действие и делегирует создание примера нужному генератору.
- * Принимает настройки и необязательную историю; возвращает новый Problem
- * либо выбрасывает ошибку, если все режимы выключены.
- */
-function makeProblem(settings: SettingsState, history?: ProblemHistory): Problem {
-  const available = operations.filter((operation) => settings.enabled[operation]);
-  if (available.length === 0) {
-    throw new Error("Включите хотя бы один режим, чтобы создать пример");
-  }
-  const scheduledOperation = takeOperation(available, history);
-  const operation = scheduledOperation.operation;
-  const rangeKey = settings.ranges[operation];
-  const range = rangeOptions.find((item) => item.id === rangeKey) ?? rangeOptions[0];
-  let problem: Problem;
-  if (operation === "multiplication") {
-    const hasCustomModes = settings.multiplication.methods.length > 0 ||
-      settings.multiplication.multipliers.length > 0 ||
-      settings.multiplication.tables.length > 0;
-    problem = hasCustomModes
-      ? makeMultiplicationProblem(range, settings.multiplication, history)
-      : makeOrdinaryProblem(operation, range, history);
-  } else if (operation === "addition") {
-    problem = makeAdditionProblem(range, settings.addition, history);
-  } else {
-    problem = makeOrdinaryProblem(operation, range, history);
-  }
-  return { ...problem, operationOrderKey: scheduledOperation.operationOrderKey };
 }
 
 /**
@@ -1350,106 +548,6 @@ function createStaticPreviewProblem(settings: SettingsState, preferredOperation:
   };
 }
 
-/** Создаёт ключ примера для поиска повторов; принимает Problem и возвращает строковый ключ. */
-function problemKey(problem: Problem) {
-  const terms = problem.terms?.join(",") ?? `${problem.left},${problem.right}`;
-  return `${problem.operation}:${terms}:${problem.missingAddendIndex ?? "sum"}`;
-}
-
-/**
- * Запоминает пример и обновляет короткую историю последних заданий.
- * Принимает пример и изменяемую историю; результатом является обновлённая история.
- */
-function rememberProblem(problem: Problem, history: ProblemHistory) {
-  const key = problemKey(problem);
-  history.lastOperation = problem.operation;
-  if (problem.operation === "addition" && problem.additionAnswerScheduleKey) {
-    const answerCounts = history.additionAnswerCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
-    answerCounts.set(problem.answer, (answerCounts.get(problem.answer) ?? 0) + 1);
-    history.additionAnswerCounts.set(problem.additionAnswerScheduleKey, answerCounts);
-    history.lastAdditionAnswers.set(problem.additionAnswerScheduleKey, problem.answer);
-    const result = getProblemOperands(problem).reduce((sum, term) => sum + term, 0);
-    const resultCounts = history.additionResultCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
-    resultCounts.set(result, (resultCounts.get(result) ?? 0) + 1);
-    history.additionResultCounts.set(problem.additionAnswerScheduleKey, resultCounts);
-    history.lastAdditionResults.set(problem.additionAnswerScheduleKey, result);
-    const resultDigitCounts = history.additionResultDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<string, number>();
-    recordDigitPlaceCounts(resultDigitCounts, result);
-    history.additionResultDigitCounts.set(problem.additionAnswerScheduleKey, resultDigitCounts);
-    const answerDigitCounts = history.additionAnswerDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<string, number>();
-    recordDigitPlaceCounts(answerDigitCounts, problem.answer);
-    history.additionAnswerDigitCounts.set(problem.additionAnswerScheduleKey, answerDigitCounts);
-    if (problem.additionResultBand !== undefined) {
-      const bandCounts = history.additionResultBandCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
-      bandCounts.set(problem.additionResultBand, (bandCounts.get(problem.additionResultBand) ?? 0) + 1);
-      history.additionResultBandCounts.set(problem.additionAnswerScheduleKey, bandCounts);
-      const recentBands = history.recentAdditionResultBands.get(problem.additionAnswerScheduleKey) ?? [];
-      recentBands.push(problem.additionResultBand);
-      if (recentBands.length > 2) recentBands.shift();
-      history.recentAdditionResultBands.set(problem.additionAnswerScheduleKey, recentBands);
-    }
-    const operands = getProblemOperands(problem);
-    const operandCounts = history.additionOperandCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
-    const operandDigitCounts = history.additionOperandDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<string, number>();
-    for (const term of operands) {
-      operandCounts.set(term, (operandCounts.get(term) ?? 0) + 1);
-      recordDigitPlaceCounts(operandDigitCounts, term);
-    }
-    history.additionOperandCounts.set(problem.additionAnswerScheduleKey, operandCounts);
-    history.additionOperandDigitCounts.set(problem.additionAnswerScheduleKey, operandDigitCounts);
-    const recentOperands = history.recentAdditionOperands.get(problem.additionAnswerScheduleKey) ?? [];
-    recentOperands.push(...operands);
-    if (recentOperands.length > 8) recentOperands.splice(0, recentOperands.length - 8);
-    history.recentAdditionOperands.set(problem.additionAnswerScheduleKey, recentOperands);
-  }
-  history.recentKeys.push(key);
-  history.recentKeySet.add(key);
-  history.recentPoolKeys.set(key, problem.poolKey ?? null);
-  if (problem.digitRangeKey && problem.digitLength !== undefined) {
-    history.lastDigitLengths.set(problem.digitRangeKey, problem.digitLength);
-  }
-  if (history.recentKeys.length > 20) {
-    const oldest = history.recentKeys.shift();
-    if (oldest && !history.recentKeys.includes(oldest)) {
-      history.recentKeySet.delete(oldest);
-      history.recentPoolKeys.delete(oldest);
-    }
-  }
-}
-
-/** Возвращает выбранное действие в пул, если кандидат был отклонён как повтор. */
-function restoreOperation(problem: Problem, history: ProblemHistory) {
-  if (!problem.operationOrderKey) return;
-  const bag = history.operationOrderBags.get(problem.operationOrderKey);
-  if (bag) bag.push(problem.operation);
-}
-
-/** Возвращает корзину разрядности в пул после отклонения повторного задания. */
-function restoreDigitBucket(problem: Problem, history: ProblemHistory) {
-  if (!problem.digitScheduleKey || !problem.digitRangeKey || problem.digitLength === undefined) return;
-  const range = rangeOptions.find((option) => option.id === problem.digitRangeKey);
-  const bucket = range && getDigitBuckets(range).find((item) => item.digits === problem.digitLength);
-  const bag = history.digitLengthBags.get(problem.digitScheduleKey);
-  if (bucket && bag) bag.push(bucket);
-}
-
-/**
- * Генерирует следующий пример и пытается избежать недавних повторов.
- * Принимает текущие настройки и историю; возвращает новый запомненный Problem.
- */
-function makeNextProblem(settings: SettingsState, history: ProblemHistory) {
-  let candidate = makeProblem(settings, history);
-  for (let attempt = 0; attempt < 24 && history.recentKeySet.has(problemKey(candidate)); attempt += 1) {
-    const key = problemKey(candidate);
-    if (candidate.finitePool && history.recentPoolKeys.get(key) === (candidate.poolKey ?? null)) break;
-    restoreOperation(candidate, history);
-    restoreDigitBucket(candidate, history);
-    candidate = makeProblem(settings, history);
-  }
-  rememberProblem(candidate, history);
-  return candidate;
-}
-
 /** Сериализует только настройки, влияющие на генерацию; возвращает ключ для сравнения снимков. */
 function problemSettingsKey(settings: SettingsState) {
   const enabledOperations = operations.filter((operation) => settings.enabled[operation]);
@@ -1537,13 +635,23 @@ function ArithmeticPage() {
   const [correct, setCorrect] = useState(() => restoredPracticeSession?.correct ?? 0);
   const [incorrect, setIncorrect] = useState(() => restoredPracticeSession?.incorrect ?? 0);
   const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback>(null);
-  const problemHistoryRef = useRef<ProblemHistory>(createProblemHistory());
+  const problemHistoryRef = useRef<GeneratorHistory | null>(null);
+  if (!problemHistoryRef.current || !(problemHistoryRef.current.pools instanceof Map)) {
+    problemHistoryRef.current = restoreGenerator(restoredPracticeSession?.generatorHistory);
+  }
   const restoredProblemSeededRef = useRef(false);
   if (restoredPracticeSession && !restoredProblemSeededRef.current) {
-    rememberProblem(restoredPracticeSession.problem, problemHistoryRef.current);
+    if (!restoredPracticeSession.generatorHistory) {
+      rememberGeneratedProblem(restoredPracticeSession.problem, problemHistoryRef.current);
+    }
     restoredProblemSeededRef.current = true;
   }
-  const [problem, setProblem] = useState<Problem>(() => restoredPracticeSession?.problem ?? makeProblem(initialSettings));
+  const [problem, setProblem] = useState<Problem>(() =>
+    restoredPracticeSession?.problem ?? makeNextExercise(initialSettings, createGeneratorHistory()));
+  const generatorHistorySnapshot = useMemo(
+    () => snapshotGenerator(problemHistoryRef.current!),
+    [problem],
+  );
   const [answer, setAnswer] = useState(() => restoredPracticeSession?.answer ?? "");
   const resumeAfterSettingsRef = useRef(
     shouldRestoreSettingsOpen ? restoredPracticeSession?.resumeAfterSettings ?? false : false,
@@ -1806,6 +914,7 @@ function ArithmeticPage() {
       remaining,
       correct,
       incorrect,
+      generatorHistory: generatorHistorySnapshot,
     };
     try {
       sessionStorage.setItem(practiceSessionStorageKey, JSON.stringify(snapshot));
@@ -1980,7 +1089,7 @@ function ArithmeticPage() {
       if (nextRemaining <= 0) {
         setIncorrect((count) => count + 1);
         setAnswerFeedback("incorrect");
-        const nextProblem = makeNextProblem(settings, problemHistoryRef.current);
+        const nextProblem = makeNextExercise(settings, problemHistoryRef.current!);
         setProblem(nextProblem);
         setAnswer("");
         setAnswerTimeRemaining(settings.answerTimes[nextProblem.operation] ?? 30);
@@ -2067,7 +1176,7 @@ function ArithmeticPage() {
       const currentProblemTimerChanged =
         answerTimesAtOpenRef.current?.[problem.operation] !== settings.answerTimes[problem.operation];
       if (started && practiceSettingsChanged && hasEnabledOperation) {
-        const nextProblem = makeNextProblem(settings, problemHistoryRef.current);
+        const nextProblem = makeNextExercise(settings, problemHistoryRef.current!);
         setProblem(nextProblem);
         setAnswer("");
         setAnswerTimeRemaining(settings.answerTimes[nextProblem.operation] ?? 30);
@@ -2392,8 +1501,8 @@ function ArithmeticPage() {
       return;
     }
     if (!hasEnabledOperation) return;
-    problemHistoryRef.current = createProblemHistory();
-    const firstProblem = makeNextProblem(settings, problemHistoryRef.current);
+    problemHistoryRef.current = createGeneratorHistory();
+    const firstProblem = makeNextExercise(settings, problemHistoryRef.current);
     setProblem(firstProblem);
     setCorrect(0);
     setIncorrect(0);
@@ -2408,7 +1517,7 @@ function ArithmeticPage() {
   /** Генерирует следующий пример по последним настройкам и обновляет таймер ответа. */
   function advanceToNextProblem() {
     const currentSettings = settingsRef.current;
-    const nextProblem = makeNextProblem(currentSettings, problemHistoryRef.current);
+    const nextProblem = makeNextExercise(currentSettings, problemHistoryRef.current!);
     setProblem(nextProblem);
     setAnswer("");
     setAnswerTimeRemaining(currentSettings.answerTimes[nextProblem.operation] ?? 30);

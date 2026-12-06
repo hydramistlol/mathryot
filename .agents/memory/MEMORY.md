@@ -4,3 +4,4 @@
 - [Mobile session controls](mobile-session-controls.md) — keep elapsed time, pause, and scores at the top on phones, without changing desktop placement.
 - [Settings button placement](settings-button-placement.md) — keep the prep-screen settings action beside the enabled-mode count, not in a separate top strip.
 - [Fast digit-mode switching](digit-mode-switching.md) — skip height animation on narrow or touch screens while preserving the toggle position; keep desktop motion.
+- [Arithmetic exercise quality](arithmetic-exercise-quality.md) — operand quality precedes answer balance in every operation; preserve mathematical and template constraints.
