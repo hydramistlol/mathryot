@@ -214,6 +214,8 @@ type ProblemHistory = {
   lastAdditionResults: Map<string, number>;
   additionLeadingDigitCounts: Map<string, Map<number, number>>;
   additionLastDigitCounts: Map<string, Map<number, number>>;
+  additionAnswerLeadingDigitCounts: Map<string, Map<number, number>>;
+  additionAnswerLastDigitCounts: Map<string, Map<number, number>>;
 };
 
 // Названия, символы и варианты настроек, используемые генератором и экраном.
@@ -403,6 +405,8 @@ function createProblemHistory(): ProblemHistory {
     lastAdditionResults: new Map(),
     additionLeadingDigitCounts: new Map(),
     additionLastDigitCounts: new Map(),
+    additionAnswerLeadingDigitCounts: new Map(),
+    additionAnswerLastDigitCounts: new Map(),
   };
 }
 
@@ -737,29 +741,22 @@ function makeAdditionProblem(
     );
   }
 
-  if (previousResult !== undefined && availableOutcomes.length > 1) {
-    const maxPreferredDistance = Math.max(1, Math.floor(Math.abs(previousResult) * 0.1));
-    const nearbyOutcomes = availableOutcomes.filter((candidate) =>
-      Math.abs(candidate.total - previousResult) <= maxPreferredDistance,
-    );
-    if (nearbyOutcomes.length > 0) {
-      availableOutcomes = nearbyOutcomes;
-    } else {
-      const closestDistance = Math.min(...availableOutcomes.map((candidate) => Math.abs(candidate.total - previousResult)));
-      availableOutcomes = availableOutcomes.filter((candidate) =>
-        Math.abs(candidate.total - previousResult) === closestDistance,
-      );
-    }
-  }
-
   const leadingDigitCounts = history?.additionLeadingDigitCounts.get(answerScheduleKey);
   const lastDigitCounts = history?.additionLastDigitCounts.get(answerScheduleKey);
-  if (leadingDigitCounts || lastDigitCounts) {
+  const answerLeadingDigitCounts = history?.additionAnswerLeadingDigitCounts.get(answerScheduleKey);
+  const answerLastDigitCounts = history?.additionAnswerLastDigitCounts.get(answerScheduleKey);
+  if (leadingDigitCounts || lastDigitCounts || answerLeadingDigitCounts || answerLastDigitCounts) {
     const digitUseCount = (candidate: AdditionCandidate) => {
       const resultDigits = String(candidate.total);
-      const firstDigit = Number(resultDigits[0]);
-      const lastDigit = Number(resultDigits.at(-1));
-      return (leadingDigitCounts?.get(firstDigit) ?? 0) + (lastDigitCounts?.get(lastDigit) ?? 0);
+      const answerDigits = String(candidate.answer);
+      const resultFirstDigit = Number(resultDigits[0]);
+      const resultLastDigit = Number(resultDigits.at(-1));
+      const answerFirstDigit = Number(answerDigits[0]);
+      const answerLastDigit = Number(answerDigits.at(-1));
+      return (leadingDigitCounts?.get(resultFirstDigit) ?? 0)
+        + (lastDigitCounts?.get(resultLastDigit) ?? 0)
+        + (answerLeadingDigitCounts?.get(answerFirstDigit) ?? 0)
+        + (answerLastDigitCounts?.get(answerLastDigit) ?? 0);
     };
     const leastUsedDigitCount = Math.min(...availableOutcomes.map(digitUseCount));
     availableOutcomes = availableOutcomes.filter((candidate) => digitUseCount(candidate) === leastUsedDigitCount);
@@ -772,6 +769,13 @@ function makeAdditionProblem(
     const leastUsedCount = Math.min(...availableOutcomes.map((candidate) => answerCounts.get(candidate.answer) ?? 0));
     availableOutcomes = availableOutcomes.filter((candidate) =>
       (answerCounts.get(candidate.answer) ?? 0) === leastUsedCount,
+    );
+  }
+
+  if (previousResult !== undefined && availableOutcomes.length > 1) {
+    const closestDistance = Math.min(...availableOutcomes.map((candidate) => Math.abs(candidate.total - previousResult)));
+    availableOutcomes = availableOutcomes.filter((candidate) =>
+      Math.abs(candidate.total - previousResult) === closestDistance,
     );
   }
 
@@ -1262,6 +1266,15 @@ function rememberProblem(problem: Problem, history: ProblemHistory) {
     const lastDigitCounts = history.additionLastDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
     lastDigitCounts.set(lastDigit, (lastDigitCounts.get(lastDigit) ?? 0) + 1);
     history.additionLastDigitCounts.set(problem.additionAnswerScheduleKey, lastDigitCounts);
+    const answerDigits = String(problem.answer);
+    const answerFirstDigit = Number(answerDigits[0]);
+    const answerLastDigit = Number(answerDigits.at(-1));
+    const answerLeadingDigitCounts = history.additionAnswerLeadingDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
+    answerLeadingDigitCounts.set(answerFirstDigit, (answerLeadingDigitCounts.get(answerFirstDigit) ?? 0) + 1);
+    history.additionAnswerLeadingDigitCounts.set(problem.additionAnswerScheduleKey, answerLeadingDigitCounts);
+    const answerLastDigitCounts = history.additionAnswerLastDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
+    answerLastDigitCounts.set(answerLastDigit, (answerLastDigitCounts.get(answerLastDigit) ?? 0) + 1);
+    history.additionAnswerLastDigitCounts.set(problem.additionAnswerScheduleKey, answerLastDigitCounts);
   }
   history.recentKeys.push(key);
   history.recentKeySet.add(key);
