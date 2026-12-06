@@ -587,6 +587,8 @@
   letter-spacing: inherit;
   line-height: 1;
   text-align: center;
+  direction: ltr;
+  caret-color: transparent;
   -webkit-touch-callout: none;
   transition:
     background-color .18s ease,
@@ -601,6 +603,7 @@
   border-bottom-color: #438dcc;
   background: rgba(232, 243, 251, .56);
   box-shadow: 0 2px 0 rgba(67, 141, 204, .12);
+  caret-color: #347db7;
 }
 
 .quiet-answer:focus-visible {
