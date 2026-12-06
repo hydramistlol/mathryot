@@ -1015,12 +1015,30 @@ function makeProblem(settings: SettingsState, history?: ProblemHistory): Problem
  * Принимает диапазон и режим; возвращает пример для предпросмотра без случайной генерации.
  */
 function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSettings): Problem {
-  const samplesByRange: Record<RangeKey, { noCarry: number[]; carry: number[] }> = {
-    "1-9": { noCarry: [2, 3, 1], carry: [7, 8, 6] },
-    "10-99": { noCarry: [24, 13, 12], carry: [27, 18, 16] },
-    "100-999": { noCarry: [124, 213, 112], carry: [278, 187, 116] },
-    "1000-9999": { noCarry: [1124, 2213, 1132], carry: [2728, 1877, 1616] },
-    off: { noCarry: [24, 13, 12], carry: [27, 18, 16] },
+  const samplesByRange: Record<RangeKey, {
+    noCarry: Record<2 | 3, number[]>;
+    carry: Record<2 | 3, number[]>;
+  }> = {
+    "1-9": {
+      noCarry: { 2: [3, 2], 3: [3, 2, 1] },
+      carry: { 2: [7, 8], 3: [7, 8, 6] },
+    },
+    "10-99": {
+      noCarry: { 2: [32, 23], 3: [32, 23, 14] },
+      carry: { 2: [37, 28], 3: [37, 28, 16] },
+    },
+    "100-999": {
+      noCarry: { 2: [323, 233], 3: [323, 233, 141] },
+      carry: { 2: [378, 187], 3: [378, 187, 116] },
+    },
+    "1000-9999": {
+      noCarry: { 2: [3332, 2323], 3: [3332, 2223, 1414] },
+      carry: { 2: [3778, 1877], 3: [3332, 2323, 1414] },
+    },
+    off: {
+      noCarry: { 2: [32, 23], 3: [32, 23, 14] },
+      carry: { 2: [37, 28], 3: [37, 28, 16] },
+    },
   };
   const taskKind = settings.mode === "mixed" ? "missing" : settings.taskKind;
   const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
@@ -1030,7 +1048,7 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
         getStaticMixedDigitLengths(settings.digitLengths, addendCount),
         carryKey === "carry" ? "yes" : "no",
       )
-    : samplesByRange[rangeKey][carryKey].slice(0, addendCount);
+    : samplesByRange[rangeKey][carryKey][addendCount];
   const total = terms.reduce((sum, term) => sum + term, 0);
   const missingAddendIndex = taskKind === "missing" ? 1 : undefined;
 
@@ -1044,16 +1062,25 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
   };
 }
 
-/** Создаёт фиксированный образец, который показывает только количество слагаемых. */
-function createStaticAdditionCountPreview(addendCount: 2 | 3): Problem {
-  const terms = [24, 13, 12].slice(0, addendCount);
+/** Создаёт фиксированный образец количества слагаемых с выбранным переносом и типом задания. */
+function createStaticAdditionCountPreview(
+  addendCount: 2 | 3,
+  carryMode: AdditionCarryMode,
+  taskKind: AdditionTaskKind,
+): Problem {
+  const termsByCarry = carryMode === "yes" ? [27, 18, 16] : [24, 13, 12];
+  const terms = termsByCarry.slice(0, addendCount);
+  const missingAddendIndex = taskKind === "missing" ? 1 : undefined;
 
   return {
     left: terms[0],
     right: terms[1],
     operation: "addition",
-    answer: terms.reduce((sum, term) => sum + term, 0),
+    answer: missingAddendIndex === undefined
+      ? terms.reduce((sum, term) => sum + term, 0)
+      : terms[missingAddendIndex],
     terms,
+    missingAddendIndex,
   };
 }
 
@@ -1219,8 +1246,14 @@ function ArithmeticPage() {
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
   const additionPreviewAddendCount = settings.addition.mode === "mixed" ? 2 : settings.addition.addends;
   const additionPreviewProblem = useMemo(
-    () => createStaticAdditionCountPreview(additionPreviewAddendCount),
-    [additionPreviewAddendCount],
+    () => settings.addition.digitLengthMode === "same"
+      ? createStaticAdditionPreview(settings.ranges.addition, settings.addition)
+      : createStaticAdditionCountPreview(
+          additionPreviewAddendCount,
+          settings.addition.mode === "mixed" ? "no" : settings.addition.carry,
+          settings.addition.mode === "mixed" ? "missing" : settings.addition.taskKind,
+        ),
+    [additionPreviewAddendCount, settings.addition, settings.ranges.addition],
   );
   const additionDigitSamples = useMemo(
     () => [1, 2, 3, 4].filter((digits) => settings.addition.digitLengths.includes(digits)),
