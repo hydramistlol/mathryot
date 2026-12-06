@@ -958,12 +958,14 @@
   }
 
   .quiet-equation.is-addition-equation {
+    align-items: center;
     column-gap: 7px;
     row-gap: 5px;
   }
 
   .quiet-equation.is-addition-equation .addition-equation-term,
   .quiet-equation.is-addition-equation .addition-equation-part {
+    align-items: center;
     gap: 5px;
   }
 
