@@ -1586,6 +1586,7 @@ function ArithmeticPage() {
   const timerControlRef = useRef<HTMLDivElement>(null);
   const timerMenuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const enterKeyHeldRef = useRef(false);
   const hasUserFocusedAnswerRef = useRef(false);
   const wasCompactTouchLandscapeRef = useRef(false);
   const landscapeRestoreScrollRef = useRef<number | null>(null);
@@ -1916,6 +1917,22 @@ function ArithmeticPage() {
     window.addEventListener("keydown", togglePauseWithSpace);
     return () => window.removeEventListener("keydown", togglePauseWithSpace);
   }, [started, settingsOpen, practiceHelpOpen, paused]);
+
+  // Сбрасывает защёлку Enter даже если поле ответа потеряло фокус во время пропуска.
+  useEffect(() => {
+    const releaseEnter = (event: KeyboardEvent) => {
+      if (event.key === "Enter") enterKeyHeldRef.current = false;
+    };
+    const releaseAllKeys = () => {
+      enterKeyHeldRef.current = false;
+    };
+    window.addEventListener("keyup", releaseEnter);
+    window.addEventListener("blur", releaseAllKeys);
+    return () => {
+      window.removeEventListener("keyup", releaseEnter);
+      window.removeEventListener("blur", releaseAllKeys);
+    };
+  }, []);
 
   // Закрывает выпадающие меню по клику вне них или нажатию Escape.
   useEffect(() => {
@@ -2481,6 +2498,15 @@ function ArithmeticPage() {
       inputMode={hasTouchKeypad ? "none" : "decimal"}
       onFocus={() => {
         hasUserFocusedAnswerRef.current = true;
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        if (event.repeat || enterKeyHeldRef.current) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        enterKeyHeldRef.current = true;
       }}
       value={answer}
       onPaste={(event) => event.preventDefault()}
