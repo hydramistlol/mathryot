@@ -1285,7 +1285,14 @@ function ArithmeticPage() {
   const additionDigitModeContentRef = useRef<HTMLDivElement>(null);
   const additionExampleCardRef = useRef<HTMLDivElement>(null);
   const pendingDigitLengthScrollRef = useRef<{ top: number; contentHeight: number } | null>(null);
-  const pendingAdditionModeAnchorRef = useRef<number | null>(null);
+  const pendingAdditionModeScrollRef = useRef<{
+    scrollY: number;
+    maxScroll: number;
+    isAtBottom: boolean;
+    smoothOnDesktop: boolean;
+    exampleTop: number | null;
+  } | null>(null);
+  const additionModeScrollCleanupRef = useRef<(() => void) | null>(null);
   const digitLengthTransitionCleanupRef = useRef<(() => void) | null>(null);
   const rangeControlRef = useRef<HTMLDivElement>(null);
   const rangeMenuRef = useRef<HTMLDivElement>(null);
@@ -1384,21 +1391,78 @@ function ArithmeticPage() {
     }
   }, [settings.addition.digitLengthMode]);
 
-  // При сворачивании настроек состава сохраняет видимое положение образца без анимации.
+  // При сворачивании настроек состава сохраняет положение прокрутки и плавно доходит до нового конца страницы.
   useLayoutEffect(() => {
-    const previousTop = pendingAdditionModeAnchorRef.current;
-    pendingAdditionModeAnchorRef.current = null;
-    if (previousTop === null) return;
+    const pending = pendingAdditionModeScrollRef.current;
+    pendingAdditionModeScrollRef.current = null;
+    if (!pending) return undefined;
 
     const exampleCard = additionExampleCardRef.current;
-    if (!exampleCard) return;
+    const currentExampleTop = exampleCard?.getBoundingClientRect().top;
+    const collapsedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const lostScrollRange = Math.max(0, pending.maxScroll - collapsedMaxScroll);
 
-    const scrollAdjustment = exampleCard.getBoundingClientRect().top - previousTop;
-    if (Math.abs(scrollAdjustment) <= 1) return;
+    if (pending.smoothOnDesktop && pending.isAtBottom && lostScrollRange > 1) {
+      const spacer = document.createElement("div");
+      spacer.setAttribute("aria-hidden", "true");
+      spacer.style.cssText = `display:block;height:${lostScrollRange}px;visibility:hidden;pointer-events:none;`;
+      document.body.appendChild(spacer);
+
+      const targetScroll = Math.min(
+        collapsedMaxScroll,
+        Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      );
+      window.scrollTo({ top: Math.min(pending.scrollY, document.documentElement.scrollHeight), behavior: "auto" });
+
+      let frameId: number | undefined;
+      let timeoutId: number | undefined;
+      let finished = false;
+      const cleanup = () => {
+        if (finished) return;
+        finished = true;
+        if (frameId !== undefined) window.cancelAnimationFrame(frameId);
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        window.removeEventListener("scrollend", finish);
+        window.removeEventListener("wheel", cancel);
+        window.removeEventListener("pointerdown", cancel);
+        window.removeEventListener("keydown", cancel);
+        spacer.remove();
+        if (additionModeScrollCleanupRef.current === cleanup) {
+          additionModeScrollCleanupRef.current = null;
+        }
+      };
+      const finish = () => {
+        if (Math.abs(window.scrollY - targetScroll) > 2) return;
+        cleanup();
+      };
+      const cancel = () => cleanup();
+
+      additionModeScrollCleanupRef.current?.();
+      additionModeScrollCleanupRef.current = cleanup;
+      window.addEventListener("scrollend", finish);
+      window.addEventListener("wheel", cancel, { passive: true });
+      window.addEventListener("pointerdown", cancel, { passive: true });
+      window.addEventListener("keydown", cancel);
+      frameId = window.requestAnimationFrame(() => {
+        window.scrollTo({ top: targetScroll, behavior: "smooth" });
+        timeoutId = window.setTimeout(() => {
+          if (Math.abs(window.scrollY - targetScroll) > 2) {
+            window.scrollTo({ top: targetScroll, behavior: "auto" });
+          }
+          cleanup();
+        }, 1200);
+      });
+      return cleanup;
+    }
+
+    if (pending.exampleTop === null || currentExampleTop === undefined) return undefined;
+    const scrollAdjustment = currentExampleTop - pending.exampleTop;
+    if (Math.abs(scrollAdjustment) <= 1) return undefined;
 
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     const targetScroll = Math.max(0, Math.min(maxScroll, window.scrollY + scrollAdjustment));
     window.scrollTo({ top: targetScroll, behavior: "auto" });
+    return undefined;
   }, [settings.addition.mode]);
 
   // Определяет сенсорный экран и компактную альбомную ориентацию для клавиатуры ответа.
@@ -1809,17 +1873,35 @@ function ArithmeticPage() {
     updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, section);
   }
 
-  /** При сворачивании пользовательских параметров удерживает видимый образец на месте. */
+  /** Переключает тип примеров и при необходимости готовит плавный переход на компьютере. */
   function setAdditionPracticeMode(mode: AdditionSettings["mode"]) {
     if (settings.addition.mode === mode) return;
 
     const isCollapsingCustomSettings = settings.addition.mode === "custom" && mode === "mixed";
+    additionModeScrollCleanupRef.current?.();
+    additionModeScrollCleanupRef.current = null;
+
     const exampleCard = isCollapsingCustomSettings ? additionExampleCardRef.current : null;
     const exampleRect = exampleCard?.getBoundingClientRect();
-    pendingAdditionModeAnchorRef.current =
-      exampleRect && exampleRect.bottom > 0 && exampleRect.top < window.innerHeight
-        ? exampleRect.top
-        : null;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const scrollY = window.scrollY;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const smoothOnDesktop =
+      isCollapsingCustomSettings &&
+      !reduceMotion &&
+      window.innerWidth > 820 &&
+      !window.matchMedia("(pointer: coarse)").matches;
+
+    pendingAdditionModeScrollRef.current = {
+      scrollY,
+      maxScroll,
+      isAtBottom: isCollapsingCustomSettings && maxScroll - scrollY <= 2,
+      smoothOnDesktop,
+      exampleTop:
+        exampleRect && exampleRect.bottom > 0 && exampleRect.top < window.innerHeight
+          ? exampleRect.top
+          : null,
+    };
 
     updateAdditionSettings({ mode });
   }
