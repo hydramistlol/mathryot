@@ -1237,10 +1237,6 @@ function ArithmeticPage() {
       settings.ranges.addition,
     ],
   );
-  const additionDigitSamples = useMemo(
-    () => [1, 2, 3, 4].filter((digits) => settings.addition.digitLengths.includes(digits)),
-    [settings.addition.digitLengths],
-  );
   const previewProblem = useMemo(
     () => createStaticPreviewProblem(settings, selectedTab),
     [selectedTab, settings],
@@ -2524,27 +2520,6 @@ function ArithmeticPage() {
             </div>
             )}
           </div>
-          {selectedTab === "addition" && settings.addition.digitLengthMode === "different" && (
-            <div className="addition-digit-result">
-              <div className="addition-digit-result-heading">
-                <span>Выбранные разрядности</span>
-                <span>Примеры чисел</span>
-              </div>
-              <div className="addition-digit-result-list" data-testid="addition-digit-samples">
-                {additionDigitSamples.map((digits) => (
-                  <div
-                    key={digits}
-                    className="addition-digit-sample-card"
-                    data-testid={`addition-digit-sample-${digits}`}
-                    data-digits={digits}
-                  >
-                    <strong>{formatMathNumber(mixedDigitSampleNumbers[digits][0])}</strong>
-                    <small>{digits} {digits === 1 ? "разряд" : "разряда"}</small>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
           </div>
           <div className="section-caption answer-time-caption">
             <div className="section-caption-copy">
