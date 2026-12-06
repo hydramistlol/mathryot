@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import test from "node:test";
 import {
   additionHasCarry, createGeneratorHistory, exerciseKey, nextProblem,
-  operands, operandQuality, restoreGenerator, snapshotGenerator,
+  operands, operandQuality, restoreGenerator, snapshotGenerator, displayedResult,
 } from "./arithmetic-generator.ts";
 import type { GeneratorSettings, Operation, Problem, RangeKey } from "./arithmetic-generator.ts";
 
@@ -125,6 +125,78 @@ test("all mixed digit selections, both counts/carry/task settings", () => {
     }
   }
   console.log(`Mixed-digit matrix: ${checked} exercises`);
+});
+
+test("missing tasks diversify the visible total, not only the hidden answer, in every range", () => {
+  let checked = 0;
+  for (const range of ranges) for (const carry of ["no", "yes", "any"] as const) {
+    for (const addends of [2, 3] as const) {
+      const config = settings("addition", range);
+      Object.assign(config.addition, { taskKind: "missing", carry, addends });
+      let history = createGeneratorHistory(seeded(80000 + checked));
+      const totals: number[] = [];
+      const positions = new Set<number>();
+      for (let i = 0; i < 60; i += 1) {
+        if (i === 30) {
+          const before = snapshotGenerator(history);
+          history = restoreGenerator(before);
+          history.random = seeded(90000 + checked);
+          assert.deepEqual(history.recentAdditionTotals, totals.slice(-8));
+        }
+        const p = nextProblem(config, history);
+        validate(p, config);
+        const total = displayedResult(p);
+        assert.equal(total, operands(p).reduce((sum, term) => sum + term, 0));
+        positions.add(p.missingAddendIndex!);
+        totals.push(total);
+        // Very small finite pools can force a repeated total at cycle exhaustion.
+        if (range !== "1-9" && range !== "off") {
+          assert.notEqual(total, totals.at(-2), `${range}/${carry}/${addends}: visible total repeated`);
+        }
+        checked += 1;
+      }
+      assert.ok(new Set(totals).size >= (range === "1-9" ? 5 : range === "10-99" ? 16 : 30),
+        `${range}/${carry}/${addends}: clustered visible totals: ${totals}`);
+      assert.equal(positions.size, addends, "every blank position must appear");
+      console.log(`Visible totals ${range}, ${carry}, ${addends} terms: ${new Set(totals).size}/60 distinct`);
+    }
+  }
+  console.log(`Missing-total range matrix: ${checked} exercises`);
+});
+
+test("missing totals and hidden digit lengths vary for all mixed-length selections", () => {
+  let checked = 0;
+  for (let mask = 1; mask < 16; mask += 1) {
+    const digitLengths = [1, 2, 3, 4].filter((_, i) => mask & (1 << i));
+    if (digitLengths.length < 2) continue;
+    for (const carry of ["no", "yes", "any"] as const) for (const addends of [2, 3] as const) {
+      const config = settings("addition", "off");
+      Object.assign(config.addition, { taskKind: "missing", digitLengthMode: "different", digitLengths, carry, addends });
+      const history = createGeneratorHistory(seeded(100000 + checked));
+      const totals = new Set<number>();
+      const hiddenLengths = new Set<number>();
+      for (let i = 0; i < 36; i += 1) {
+        const p = nextProblem(config, history);
+        validate(p, config);
+        totals.add(displayedResult(p));
+        hiddenLengths.add(String(p.answer).length);
+        checked += 1;
+      }
+      assert.ok(totals.size >= 12, `${digitLengths}/${carry}/${addends}: too few visible totals`);
+      assert.deepEqual([...hiddenLengths].sort(), [...digitLengths].sort(), "every selected hidden length must appear");
+    }
+  }
+  console.log(`Missing-total mixed-length matrix: ${checked} exercises`);
+});
+
+test("two-digit three-addend missing exercises do not mostly end their totals in nine", () => {
+  const config = settings("addition", "10-99");
+  Object.assign(config.addition, { carry: "no", addends: 3, taskKind: "missing" });
+  for (const seed of [14, 283, 1057]) {
+    const history = createGeneratorHistory(seeded(seed));
+    const totals = Array.from({ length: 60 }, () => displayedResult(nextProblem(config, history)));
+    assert.ok(totals.filter((total) => total % 10 === 9).length <= 24, `totals clustered at nine: ${totals}`);
+  }
 });
 
 test("subtraction, multiplication and exact division in all ranges", () => {
