@@ -2228,29 +2228,18 @@ function ArithmeticPage() {
                     )}
                   </div>
                   </FittedEquation>
-                  <p
-                    className={`quiet-feedback ${answerFeedback ? `is-${answerFeedback}` : ""}`}
-                    id="answer-behavior-hint"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    {answerFeedback
-                      ? answerFeedback === "correct"
+                  {(answerFeedback === "correct" || answerFeedback === "incorrect" || paused) && (
+                    <p
+                      className={`quiet-feedback ${answerFeedback ? `is-${answerFeedback}` : ""}`}
+                      id="answer-behavior-hint"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {answerFeedback === "correct"
                         ? "Верно"
-                        : answerFeedback === "skipped" ? "Пример пропущен" : "Неверно — следующий пример"
-                      : paused
-                        ? "Занятие на паузе"
-                        : <>
-                            <span className="quiet-feedback-main">Верно — следующий пример появится сразу</span>
-                            <span className="quiet-feedback-separator" aria-hidden="true">·</span>
-                            {hasTouchKeypad
-                              ? <span className="quiet-feedback-action">«Пропустить» — ошибка</span>
-                              : <>
-                                  <kbd>Enter</kbd>
-                                  <span className="quiet-feedback-action">— пропустить</span>
-                                </>}
-                          </>}
-                  </p>
+                        : answerFeedback === "incorrect" ? "Неверно — следующий пример" : "Занятие на паузе"}
+                    </p>
+                  )}
                 </form>
                 {hasTouchKeypad && (
                   <div className="quiet-mobile-keypad" role="group" aria-label="Цифровая клавиатура" data-testid="mobile-answer-keypad">
