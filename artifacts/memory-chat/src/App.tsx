@@ -2873,8 +2873,13 @@ function ArithmeticPage() {
 
             <div className="quiet-main">
               <div className="quiet-context">
-                <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
-                  <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
+                <span
+                  className={`quiet-live ${paused ? "is-paused" : ""}`}
+                  role="status"
+                  aria-label={`Ответ примера: ${formatMathNumber(problem.answer)}`}
+                  data-testid="text-correct-answer"
+                >
+                  <i aria-hidden="true" /> Ответ: {formatMathNumber(problem.answer)}
                 </span>
                 <div className="quiet-tools">
                   <button
