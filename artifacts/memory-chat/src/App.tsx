@@ -1062,28 +1062,6 @@ function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSetti
   };
 }
 
-/** Создаёт фиксированный образец количества слагаемых с выбранным переносом и типом задания. */
-function createStaticAdditionCountPreview(
-  addendCount: 2 | 3,
-  carryMode: AdditionCarryMode,
-  taskKind: AdditionTaskKind,
-): Problem {
-  const termsByCarry = carryMode === "yes" ? [27, 18, 16] : [24, 13, 12];
-  const terms = termsByCarry.slice(0, addendCount);
-  const missingAddendIndex = taskKind === "missing" ? 1 : undefined;
-
-  return {
-    left: terms[0],
-    right: terms[1],
-    operation: "addition",
-    answer: missingAddendIndex === undefined
-      ? terms.reduce((sum, term) => sum + term, 0)
-      : terms[missingAddendIndex],
-    terms,
-    missingAddendIndex,
-  };
-}
-
 /**
  * Строит предсказуемый образец для стартового экрана по активному режиму.
  * Принимает настройки и открытую вкладку; возвращает фиксированный пример, не влияющий на задания тренировки.
@@ -1246,14 +1224,18 @@ function ArithmeticPage() {
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
   const additionPreviewAddendCount = settings.addition.mode === "mixed" ? 2 : settings.addition.addends;
   const additionPreviewProblem = useMemo(
-    () => settings.addition.digitLengthMode === "same"
-      ? createStaticAdditionPreview(settings.ranges.addition, settings.addition)
-      : createStaticAdditionCountPreview(
-          additionPreviewAddendCount,
-          settings.addition.mode === "mixed" ? "no" : settings.addition.carry,
-          settings.addition.mode === "mixed" ? "missing" : settings.addition.taskKind,
-        ),
-    [additionPreviewAddendCount, settings.addition, settings.ranges.addition],
+    () => createStaticAdditionPreview(
+      settings.ranges.addition,
+      { ...settings.addition, digitLengthMode: "same" },
+    ),
+    [
+      additionPreviewAddendCount,
+      settings.addition.addends,
+      settings.addition.carry,
+      settings.addition.mode,
+      settings.addition.taskKind,
+      settings.ranges.addition,
+    ],
   );
   const additionDigitSamples = useMemo(
     () => [1, 2, 3, 4].filter((digits) => settings.addition.digitLengths.includes(digits)),
