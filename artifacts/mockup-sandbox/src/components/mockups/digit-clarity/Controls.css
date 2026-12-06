@@ -1,0 +1,301 @@
+.digit-preview .addition-control {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+
+.digit-preview .addition-control-label {
+  color: #526b87;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.digit-preview .addition-control-options {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.digit-preview .addition-option-button {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid #e1e8f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #45617f;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+
+.digit-preview .addition-option-button:hover {
+  border-color: #b8d0e6;
+  background: #f5faff;
+}
+
+.digit-preview .addition-option-button[aria-pressed="true"] {
+  border-color: #8ebbe2;
+  background: #eaf4fc;
+  color: #2f6c9d;
+  font-weight: 600;
+}
+
+.digit-preview .addition-digit-length-control {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 0 15px;
+}
+
+.digit-preview .addition-digit-length-control .addition-control-options {
+  justify-content: flex-end;
+}
+
+.digit-preview .addition-digit-mode-content {
+  display: flow-root;
+  min-width: 0;
+}
+
+.digit-preview .addition-mixed-digit-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 12px 15px;
+  border: 1px solid #e5ebf2;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.digit-preview .range-setting-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #334d70;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.digit-preview .addition-digit-length-options {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.digit-preview .addition-digit-card {
+  display: grid;
+  flex: 0 0 66px;
+  min-width: 0;
+  min-height: 78px;
+  justify-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border: 1px solid #e1e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #7c8da1;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+
+.digit-preview .addition-digit-card[aria-pressed="true"] {
+  border-color: #a8cbe9;
+  background: #eef6fd;
+  color: #316a9b;
+}
+
+.digit-preview .addition-digit-card:disabled {
+  cursor: default;
+  opacity: .72;
+}
+
+.digit-preview .addition-digit-card:focus-visible {
+  outline: 2px solid rgba(71, 143, 210, .45);
+  outline-offset: 2px;
+}
+
+.digit-preview .addition-digit-check {
+  display: flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cad7e3;
+  border-radius: 4px;
+}
+
+.digit-preview .addition-digit-card[aria-pressed="true"] .addition-digit-check {
+  border-color: #478fd2;
+  background: #478fd2;
+  color: #fff;
+}
+
+.digit-preview .addition-digit-card strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.2px;
+}
+
+.digit-preview .addition-digit-card small {
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.digit-preview .addition-digit-result {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 13px 15px;
+  border: 1px solid #e1ebf4;
+  border-radius: 10px;
+  background: #f7fafe;
+}
+
+.digit-preview .addition-digit-result-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #6d849d;
+  font-size: 10px;
+}
+
+.digit-preview .addition-digit-result-heading span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #4786bb;
+}
+
+.digit-preview .addition-example-shuffle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid #dce8f3;
+  border-radius: 6px;
+  background: #fff;
+  color: #4786bb;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.digit-preview .addition-digit-result-list {
+  display: grid;
+  gap: 10px;
+}
+
+.digit-preview .addition-digit-expression {
+  display: flex;
+  min-height: 33px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.digit-preview .addition-digit-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.digit-preview .addition-digit-expression > i,
+.digit-preview .addition-digit-part > i {
+  color: #8fa3b7;
+  font-size: 19px;
+  font-style: normal;
+}
+
+.digit-preview .addition-digit-term {
+  padding: 2px 1px 3px;
+  border: 0;
+  border-bottom: 2px solid #a3c6e6;
+  border-radius: 0;
+  background: transparent;
+  color: #366e9b;
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.digit-preview .addition-digit-term[data-digits="1"] {
+  border-color: #a8cfc6;
+  color: #487b72;
+}
+
+.digit-preview .addition-digit-term[data-digits="2"] {
+  border-color: #b0c3e5;
+  color: #657eac;
+}
+
+.digit-preview .addition-digit-term[data-digits="4"] {
+  border-color: #c5b9de;
+  color: #7b6b9c;
+}
+
+.digit-preview .addition-digit-expression.is-three .addition-digit-term {
+  font-size: clamp(15px, 4.2vw, 21px);
+  letter-spacing: -.5px;
+}
+
+@media (max-width: 560px) {
+  .digit-preview .addition-digit-length-control {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 0;
+  }
+
+  .digit-preview .addition-digit-length-control .addition-option-button {
+    min-height: 34px;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+
+  .digit-preview .addition-mixed-digit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .digit-preview .addition-digit-length-options {
+    width: 100%;
+  }
+
+  .digit-preview .addition-digit-card {
+    flex: 1 1 0;
+    min-height: 73px;
+    padding: 6px 2px;
+  }
+
+  .digit-preview .addition-digit-card strong {
+    font-size: 15px;
+  }
+
+  .digit-preview .addition-digit-card small {
+    font-size: 8px;
+  }
+
+  .digit-preview .addition-digit-result {
+    padding: 13px 8px;
+  }
+
+  .digit-preview .addition-digit-result-heading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .digit-preview .addition-digit-term {
+    font-size: 22px;
+  }
+}
