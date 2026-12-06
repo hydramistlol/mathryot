@@ -2481,7 +2481,9 @@ function ArithmeticPage() {
               <div className="addition-example-card" ref={additionExampleCardRef} data-testid="addition-example-card">
                 <div className="addition-example-heading">
                   <span>Образец задания</span>
-                  <small>{additionPreviewAddendCount} слагаемых</small>
+                  {settings.ranges.addition === "off" && (
+                    <small data-testid="addition-example-range-label">Все разрядности</small>
+                  )}
                 </div>
                 <FittedEquation>
                 <div
