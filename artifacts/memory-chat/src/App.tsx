@@ -69,6 +69,7 @@ type Problem = {
   digitLength?: number;
   digitScheduleKey?: string;
   additionAnswerScheduleKey?: string;
+  additionResultBand?: number;
 };
 type AnswerFeedback = "correct" | "incorrect" | "skipped" | null;
 
@@ -216,6 +217,8 @@ type ProblemHistory = {
   additionLastDigitCounts: Map<string, Map<number, number>>;
   additionAnswerLeadingDigitCounts: Map<string, Map<number, number>>;
   additionAnswerLastDigitCounts: Map<string, Map<number, number>>;
+  additionResultBandCounts: Map<string, Map<number, number>>;
+  recentAdditionResultBands: Map<string, number[]>;
 };
 
 // Названия, символы и варианты настроек, используемые генератором и экраном.
@@ -407,6 +410,8 @@ function createProblemHistory(): ProblemHistory {
     additionLastDigitCounts: new Map(),
     additionAnswerLeadingDigitCounts: new Map(),
     additionAnswerLastDigitCounts: new Map(),
+    additionResultBandCounts: new Map(),
+    recentAdditionResultBands: new Map(),
   };
 }
 
@@ -704,6 +709,19 @@ function makeAdditionProblem(
   const previousAnswer = history?.lastAdditionAnswers.get(answerScheduleKey);
   const resultCounts = history?.additionResultCounts.get(answerScheduleKey);
   const previousResult = history?.lastAdditionResults.get(answerScheduleKey);
+  const isStratifiedRange = range.id === "10-99";
+  const totalMinimum = digitLengths.reduce((sum, digits) => sum + 10 ** (digits - 1), 0);
+  const totalMaximum = digitLengths.reduce((sum, digits) => sum + 10 ** digits - 1, 0);
+  let bandMinimum = totalMinimum;
+  let bandMaximum = totalMaximum;
+  if (!mixedDigitLengths && bucket?.digits === 2 && addendCount === 2 && settings.mode === "custom") {
+    if (settings.carry === "no") bandMaximum = 99;
+    if (settings.carry === "yes") bandMinimum = 30;
+  }
+  const resultBandFor = (total: number) => Math.min(
+    7,
+    Math.max(0, Math.floor(((total - bandMinimum) / (bandMaximum - bandMinimum + 1)) * 8)),
+  );
   const candidatesByOutcome = new Map<string, AdditionCandidate[]>();
   const batches = history ? 3 : 1;
 
@@ -724,8 +742,8 @@ function makeAdditionProblem(
       candidatesByOutcome.set(outcomeKey, sameOutcomeCandidates);
     }
 
-    if (!history || [...candidatesByOutcome.values()]
-      .some((candidates) => !resultCounts?.has(candidates[0].total))) {
+    if (!history || (!isStratifiedRange && [...candidatesByOutcome.values()]
+      .some((candidates) => !resultCounts?.has(candidates[0].total)))) {
       break;
     }
   }
@@ -751,19 +769,58 @@ function makeAdditionProblem(
     );
   }
 
-  // Сначала выбирает самый далёкий ответ, чтобы примеры не шли соседями вниз или вверх.
-  if (previousAnswer !== undefined && availableOutcomes.length > 1) {
-    const farthestDistance = Math.max(...availableOutcomes.map((candidate) => Math.abs(candidate.answer - previousAnswer)));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      Math.abs(candidate.answer - previousAnswer) === farthestDistance,
-    );
-  }
+  let selectedResultBand: number | undefined;
+  if (isStratifiedRange && availableOutcomes.length > 0) {
+    const bandCounts = history?.additionResultBandCounts.get(answerScheduleKey);
+    const recentBands = history?.recentAdditionResultBands.get(answerScheduleKey) ?? [];
+    const previousBand = recentBands.at(-1);
+    const recentBandSet = new Set(recentBands.slice(-2));
+    const candidateBands = [...new Set(availableOutcomes.map((candidate) => resultBandFor(candidate.total)))];
+    const preferredBands = candidateBands.filter((band) => {
+      if (recentBandSet.has(band)) return false;
+      if (previousBand !== undefined && Math.abs(band - previousBand) <= 1) return false;
+      if (
+        previousBand !== undefined &&
+        ((previousBand <= 1 && band >= 6) || (previousBand >= 6 && band <= 1))
+      ) return false;
+      return true;
+    });
+    const fallbackBands = candidateBands.filter((band) => {
+      if (band === previousBand) return false;
+      if (previousBand !== undefined && Math.abs(band - previousBand) <= 1) return false;
+      if (
+        previousBand !== undefined &&
+        ((previousBand <= 1 && band >= 6) || (previousBand >= 6 && band <= 1))
+      ) return false;
+      return true;
+    });
+    const finalFallbackBands = candidateBands.filter((band) => band !== previousBand);
+    const usableBands = preferredBands.length > 0
+      ? preferredBands
+      : fallbackBands.length > 0
+        ? fallbackBands
+        : finalFallbackBands.length > 0
+          ? finalFallbackBands
+          : candidateBands;
+    const leastUsedBandCount = Math.min(...usableBands.map((band) => bandCounts?.get(band) ?? 0));
+    const leastUsedBands = usableBands.filter((band) => (bandCounts?.get(band) ?? 0) === leastUsedBandCount);
+    selectedResultBand = leastUsedBands[randomInt(0, leastUsedBands.length - 1)];
+    availableOutcomes = availableOutcomes.filter((candidate) => resultBandFor(candidate.total) === selectedResultBand);
+  } else if (range.id !== "10-99") {
+    // Остальные разрядности пока сохраняют прежний широкий выбор по расстоянию.
+    if (previousAnswer !== undefined && availableOutcomes.length > 1) {
+      const farthestDistance = Math.max(...availableOutcomes.map((candidate) => Math.abs(candidate.answer - previousAnswer)));
+      availableOutcomes = availableOutcomes.filter((candidate) =>
+        Math.abs(candidate.answer - previousAnswer) === farthestDistance,
+      );
+    }
 
-  if (previousResult !== undefined && availableOutcomes.length > 1) {
-    const farthestDistance = Math.max(...availableOutcomes.map((candidate) => Math.abs(candidate.total - previousResult)));
-    availableOutcomes = availableOutcomes.filter((candidate) =>
-      Math.abs(candidate.total - previousResult) === farthestDistance,
-    );
+    if (previousResult !== undefined && availableOutcomes.length > 1) {
+      const farthestDistance = Math.max(...availableOutcomes.map((candidate) => Math.abs(candidate.total - previousResult)));
+      availableOutcomes = availableOutcomes.filter((candidate) =>
+        Math.abs(candidate.total - previousResult) === farthestDistance,
+      );
+    }
   }
 
   const leadingDigitCounts = history?.additionLeadingDigitCounts.get(answerScheduleKey);
@@ -807,6 +864,7 @@ function makeAdditionProblem(
       digitLength: bucket.digits,
       digitScheduleKey: bucket.scheduleKey,
     } : {}),
+    ...(selectedResultBand !== undefined ? { additionResultBand: selectedResultBand } : {}),
   };
 }
 
@@ -1276,6 +1334,15 @@ function rememberProblem(problem: Problem, history: ProblemHistory) {
     const answerLastDigitCounts = history.additionAnswerLastDigitCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
     answerLastDigitCounts.set(answerLastDigit, (answerLastDigitCounts.get(answerLastDigit) ?? 0) + 1);
     history.additionAnswerLastDigitCounts.set(problem.additionAnswerScheduleKey, answerLastDigitCounts);
+    if (problem.additionResultBand !== undefined) {
+      const bandCounts = history.additionResultBandCounts.get(problem.additionAnswerScheduleKey) ?? new Map<number, number>();
+      bandCounts.set(problem.additionResultBand, (bandCounts.get(problem.additionResultBand) ?? 0) + 1);
+      history.additionResultBandCounts.set(problem.additionAnswerScheduleKey, bandCounts);
+      const recentBands = history.recentAdditionResultBands.get(problem.additionAnswerScheduleKey) ?? [];
+      recentBands.push(problem.additionResultBand);
+      if (recentBands.length > 2) recentBands.shift();
+      history.recentAdditionResultBands.set(problem.additionAnswerScheduleKey, recentBands);
+    }
   }
   history.recentKeys.push(key);
   history.recentKeySet.add(key);
