@@ -1507,7 +1507,7 @@
   align-items: center;
   gap: 7px;
   padding: 0 9px;
-  border: 0;
+  border: 1px solid #cbdbe8;
   border-radius: 7px;
   background: #eef5fa;
   color: #3979af;
@@ -1537,6 +1537,7 @@
 }
 
 .focus-experience button.focus-settings-button:hover {
+  border-color: #b8d0e3;
   background: #e5f0f8;
 }
 
