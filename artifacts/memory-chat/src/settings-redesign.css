@@ -2782,6 +2782,17 @@
   overflow-wrap: anywhere;
 }
 
+.addition-carry-place-control {
+  margin-top: 3px;
+}
+
+.addition-carry-place-notice {
+  margin: 0;
+  color: #8b5b27;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .addition-task-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

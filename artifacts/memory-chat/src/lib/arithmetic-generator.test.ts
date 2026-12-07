@@ -3,8 +3,9 @@ import { performance } from "node:perf_hooks";
 import test from "node:test";
 import { createStaticAdditionPreview } from "./addition-preview.ts";
 import {
-  additionHasCarry, createGeneratorHistory, exerciseKey, nextProblem,
-  operands, operandQuality, restoreGenerator, snapshotGenerator, displayedResult,
+  additionCarryPlaces, additionHasCarry, additionHasCarryAtPlace,
+  createGeneratorHistory, exerciseKey, getAvailableAdditionCarryPlaces,
+  nextProblem, operands, operandQuality, restoreGenerator, snapshotGenerator, displayedResult,
 } from "./arithmetic-generator.ts";
 import type { GeneratorSettings, Operation, Problem, RangeKey } from "./arithmetic-generator.ts";
 
@@ -24,7 +25,7 @@ function settings(operation: Operation, range: RangeKey = "1000-9999"): Generato
       multiplication: operation === "multiplication", division: operation === "division" },
     ranges: { addition: range, subtraction: range, multiplication: range, division: range },
     multiplication: { methods: [], multipliers: [], tables: [] },
-    addition: { mode: "custom", carry: "any", taskKind: "sum", addends: 2,
+    addition: { mode: "custom", carry: "any", carryPlace: "any", taskKind: "sum", addends: 2,
       digitLengthMode: "same", digitLengths: [1, 2, 3, 4] },
   };
 }
@@ -41,6 +42,9 @@ function validate(problem: Problem, config: GeneratorSettings) {
       const a = config.addition;
       assert.equal(terms.length, a.mode === "mixed" ? 2 : a.addends);
       if (a.mode === "custom" && a.carry !== "any") assert.equal(additionHasCarry(terms), a.carry === "yes");
+      if (a.mode === "custom" && a.carry === "yes" && a.carryPlace !== "any") {
+        assert.ok(additionHasCarryAtPlace(terms, a.carryPlace));
+      }
       if (a.mode === "custom") assert.equal(problem.missingAddendIndex !== undefined, a.taskKind === "missing");
       if (a.digitLengthMode === "different") {
         assert.ok(terms.every((term) => a.digitLengths.includes(String(term).length)));
@@ -171,6 +175,103 @@ test("mixed-mode preview stays representative while following selected range con
     }
   }
   console.log(`Mixed-mode addition previews: ${checked} settings checked`);
+});
+
+test("carry place detection includes carry-in from the previous column", () => {
+  assert.deepEqual(additionCarryPlaces([19, 81]), ["units", "tens"]);
+  assert.equal(additionHasCarryAtPlace([19, 81], "units"), true);
+  assert.equal(additionHasCarryAtPlace([19, 81], "tens"), true);
+  assert.equal(additionHasCarryAtPlace([19, 81], "hundreds"), false);
+});
+
+test("unavailable carry positions fail explicitly instead of silently falling back", () => {
+  const config = settings("addition", "1-9");
+  config.addition.carry = "yes";
+  config.addition.carryPlace = "tens";
+  assert.throws(() => nextProblem(config, createGeneratorHistory(seeded(801))), /недоступен/);
+  assert.throws(() => createStaticAdditionPreview("1-9", config.addition), /недоступен/);
+});
+
+test("carry place does not constrain the existing mixed carry setting", () => {
+  const config = settings("addition", "10-99");
+  config.addition.carry = "any";
+  config.addition.carryPlace = "tens";
+  const history = createGeneratorHistory(seeded(802));
+  const observedCarry = new Set<boolean>();
+  for (let index = 0; index < 40; index += 1) {
+    const problem = nextProblem(config, history);
+    validate(problem, config);
+    observedCarry.add(additionHasCarry(operands(problem)));
+  }
+  assert.deepEqual(observedCarry, new Set([false, true]));
+});
+
+test("targeted carry generation and preview honor every available column", () => {
+  let checked = 0;
+  for (const range of ranges) {
+    for (const addends of [2, 3] as const) {
+      const config = settings("addition", range);
+      Object.assign(config.addition, { addends, carry: "yes" as const });
+      for (const carryPlace of getAvailableAdditionCarryPlaces(range, config.addition).slice(1)) {
+        for (const taskKind of ["sum", "missing"] as const) {
+          config.addition.taskKind = taskKind;
+          config.addition.carryPlace = carryPlace;
+          const preview = createStaticAdditionPreview(range, config.addition);
+          const previewTerms = operands(preview);
+          validate(preview, config);
+          assert.ok(additionHasCarryAtPlace(previewTerms, carryPlace));
+          assert.deepEqual(preview, createStaticAdditionPreview(range, config.addition));
+
+          const history = createGeneratorHistory(seeded(900 + checked));
+          const seen = new Set<string>();
+          for (let index = 0; index < 5; index += 1) {
+            const problem = nextProblem(config, history);
+            validate(problem, config);
+            assert.ok(additionHasCarryAtPlace(operands(problem), carryPlace),
+              `${range} ${addends} ${taskKind} ${carryPlace}: ${JSON.stringify(problem)}`);
+            assert.ok(!seen.has(exerciseKey(problem)), `repeated targeted exercise: ${exerciseKey(problem)}`);
+            seen.add(exerciseKey(problem));
+            checked += 1;
+          }
+        }
+      }
+    }
+  }
+
+  for (let mask = 1; mask < 16; mask += 1) {
+    const digitLengths = [1, 2, 3, 4].filter((_, index) => mask & (1 << index));
+    if (digitLengths.length < 2) continue;
+    for (const addends of [2, 3] as const) {
+      const config = settings("addition", "off");
+      Object.assign(config.addition, {
+        addends,
+        carry: "yes" as const,
+        digitLengthMode: "different" as const,
+        digitLengths,
+      });
+      for (const carryPlace of getAvailableAdditionCarryPlaces("off", config.addition).slice(1)) {
+        config.addition.carryPlace = carryPlace;
+        for (const taskKind of ["sum", "missing"] as const) {
+          config.addition.taskKind = taskKind;
+          const preview = createStaticAdditionPreview("off", config.addition);
+          validate(preview, config);
+          assert.ok(additionHasCarryAtPlace(operands(preview), carryPlace));
+          const history = createGeneratorHistory(seeded(1200 + checked));
+          const seen = new Set<string>();
+          for (let index = 0; index < 4; index += 1) {
+            const problem = nextProblem(config, history);
+            validate(problem, config);
+            assert.ok(additionHasCarryAtPlace(operands(problem), carryPlace),
+              `different ${digitLengths} ${addends} ${taskKind} ${carryPlace}: ${JSON.stringify(problem)}`);
+            assert.ok(!seen.has(exerciseKey(problem)), `repeated targeted exercise: ${exerciseKey(problem)}`);
+            seen.add(exerciseKey(problem));
+            checked += 1;
+          }
+        }
+      }
+    }
+  }
+  console.log(`Targeted carry examples: ${checked} generated and checked`);
 });
 
 test("all addition ranges × carry × count × task: valid and no premature repeats", () => {

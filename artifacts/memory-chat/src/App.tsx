@@ -23,7 +23,10 @@ import PracticeHelpDialog from "./components/practice-help-dialog";
 import FittedEquation from "./components/fitted-equation";
 import { createStaticAdditionPreview } from "./lib/addition-preview";
 import {
+  additionCarryPlaceOptions,
   createGeneratorHistory,
+  getAvailableAdditionCarryPlaces,
+  isAdditionCarryPlace,
   nextProblem as makeNextExercise,
   rememberGeneratedProblem,
   restoreGenerator,
@@ -246,6 +249,7 @@ const initialSettings: SettingsState = {
   addition: {
     mode: "custom",
     carry: "any",
+    carryPlace: "any",
     taskKind: "sum",
     addends: 2,
     digitLengthMode: "same",
@@ -309,6 +313,7 @@ function readSettings(): SettingsState {
         // Переводит удалённый пресет в эквивалентные ручные настройки без смены поведения.
         mode: savedAdditionMode === "custom" || wasSimplePreset ? "custom" : "mixed",
         carry: savedAddition.carry === "no" || savedAddition.carry === "yes" ? savedAddition.carry : "any",
+        carryPlace: isAdditionCarryPlace(savedAddition.carryPlace) ? savedAddition.carryPlace : "any",
         taskKind: wasSimplePreset
           ? "sum"
           : savedAddition.taskKind === "missing" ? "missing" : "sum",
@@ -491,20 +496,21 @@ function ArithmeticPage() {
   const [settings, setSettings] = useState<SettingsState>(readSettings);
   const settingsRef = useRef(settings);
   const [saveStatuses, setSaveStatuses] = useState<SaveStatusBySection>({});
+  const [additionCarryPlaceNotice, setAdditionCarryPlaceNotice] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(shouldRestoreSettingsOpen);
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
   const additionPreviewAddendCount = settings.addition.mode === "mixed" ? 2 : settings.addition.addends;
   const additionPreviewProblem = useMemo(
-    () => createStaticAdditionPreview(
-      settings.ranges.addition,
-      { ...settings.addition, digitLengthMode: "same" },
-    ),
+    () => createStaticAdditionPreview(settings.ranges.addition, settings.addition),
     [
       additionPreviewAddendCount,
       settings.addition.addends,
       settings.addition.carry,
+      settings.addition.carryPlace,
+      settings.addition.digitLengthMode,
+      settings.addition.digitLengths,
       settings.addition.mode,
       settings.addition.taskKind,
       settings.ranges.addition,
@@ -1169,9 +1175,30 @@ function ArithmeticPage() {
     updateSettings({ ...settings, enabled }, "mode");
   }
 
+  /** Keeps a targeted carry only while the selected number lengths can still produce it. */
+  function reconcileAdditionCarryPlace(addition: AdditionSettings, range: RangeKey) {
+    if (addition.mode !== "custom" || addition.carry !== "yes" || addition.carryPlace === "any") {
+      setAdditionCarryPlaceNotice("");
+      return addition;
+    }
+    if (getAvailableAdditionCarryPlaces(range, addition).includes(addition.carryPlace)) {
+      setAdditionCarryPlaceNotice("");
+      return addition;
+    }
+    const label = additionCarryPlaceOptions.find((option) => option.value === addition.carryPlace)?.label;
+    setAdditionCarryPlaceNotice(
+      `Перенос из разряда «${label}» недоступен для новых настроек. Выбран вариант «Любой разряд».`,
+    );
+    return { ...addition, carryPlace: "any" as const };
+  }
+
   /** Объединяет новые параметры сложения с текущими и сохраняет их как настройки режима. */
   function updateAdditionSettings(addition: Partial<AdditionSettings>, section: SaveSection = "mode") {
-    updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, section);
+    const nextAddition = reconcileAdditionCarryPlace(
+      { ...settings.addition, ...addition },
+      settings.ranges.addition,
+    );
+    updateSettings({ ...settings, addition: nextAddition }, section);
   }
 
   /** Переключает тип примеров и при необходимости готовит плавный переход на компьютере. */
@@ -1382,7 +1409,14 @@ function ArithmeticPage() {
 
   /** Сохраняет выбранный диапазон чисел и закрывает список вариантов. */
   function selectRange(range: RangeKey) {
-    updateSettings({ ...settings, ranges: { ...settings.ranges, [selectedTab]: range } }, "numbers");
+    const nextAddition = selectedTab === "addition"
+      ? reconcileAdditionCarryPlace(settings.addition, range)
+      : settings.addition;
+    updateSettings({
+      ...settings,
+      ranges: { ...settings.ranges, [selectedTab]: range },
+      addition: nextAddition,
+    }, "numbers");
     setOpenRange(false);
   }
 
@@ -1784,6 +1818,45 @@ function ArithmeticPage() {
                         </button>
                       ))}
                     </div>
+                    {settings.addition.carry === "yes" && (
+                      <div className="addition-control addition-carry-place-control">
+                        <span className="addition-control-label">Где должен быть перенос</span>
+                        <div className="addition-control-options" role="group" aria-label="Разряд переноса">
+                          {getAvailableAdditionCarryPlaces(settings.ranges.addition, settings.addition).map((value) => {
+                            const label = value === "any"
+                              ? "Любой разряд"
+                              : additionCarryPlaceOptions.find((option) => option.value === value)!.label;
+                            return (
+                              <button
+                                className="addition-option-button"
+                                type="button"
+                                key={value}
+                                aria-pressed={settings.addition.carryPlace === value}
+                                onClick={() => updateAdditionSettings({ carryPlace: value })}
+                                data-testid={`addition-carry-place-${value}`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="addition-control-hint">
+                          {settings.addition.carryPlace === "any"
+                            ? "Перенос будет хотя бы в одном разряде."
+                            : `В каждом примере будет перенос из разряда «${additionCarryPlaceOptions.find((option) => option.value === settings.addition.carryPlace)!.label.toLowerCase()}». Перенос в других разрядах тоже возможен.`}
+                        </p>
+                        {additionCarryPlaceNotice && (
+                          <p
+                            className="addition-carry-place-notice"
+                            role="status"
+                            aria-live="polite"
+                            data-testid="addition-carry-place-notice"
+                          >
+                            {additionCarryPlaceNotice}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <p className="addition-control-hint">
                       {settings.addition.carry === "any"
                         ? "В тренировке будут примеры с переносом и без."

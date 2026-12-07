@@ -1,4 +1,9 @@
 import type { AdditionSettings, Problem, RangeKey } from "./arithmetic-generator.ts";
+import {
+  getAdditionCarryPlaceValue,
+  getAdditionLengthCombinations,
+  getAvailableAdditionCarryPlaces,
+} from "./arithmetic-generator.ts";
 
 function hashSeed(value: string) {
   let seed = 2166136261;
@@ -40,8 +45,28 @@ function numbersWithDistinctDigits(length: number) {
 }
 
 function hasCarry(terms: number[]) {
+  let carryIn = 0;
   for (let place = 1; place <= Math.max(...terms); place *= 10) {
-    if (terms.reduce((sum, term) => sum + Math.floor(term / place) % 10, 0) >= 10) return true;
+    const columnTotal = terms.reduce(
+      (sum, term) => sum + Math.floor(term / place) % 10,
+      carryIn,
+    );
+    carryIn = Math.floor(columnTotal / 10);
+    if (carryIn > 0) return true;
+  }
+  return false;
+}
+
+function hasCarryAtPlace(terms: number[], targetPlace: AdditionSettings["carryPlace"]) {
+  if (targetPlace === "any") return hasCarry(terms);
+  let carryIn = 0;
+  for (let place = 1; place <= Math.max(...terms); place *= 10) {
+    const columnTotal = terms.reduce(
+      (sum, term) => sum + Math.floor(term / place) % 10,
+      carryIn,
+    );
+    carryIn = Math.floor(columnTotal / 10);
+    if (place === getAdditionCarryPlaceValue(targetPlace)) return carryIn > 0;
   }
   return false;
 }
@@ -62,7 +87,12 @@ function quality(terms: number[]) {
   return score;
 }
 
-function createOperands(lengths: number[], carry: boolean, seed: number) {
+function createOperands(
+  lengths: number[],
+  carry: boolean,
+  seed: number,
+  carryPlace: AdditionSettings["carryPlace"],
+) {
   const random = seededRandom(seed);
   const candidates = lengths.map(numbersWithDistinctDigits);
   let best: number[] | undefined;
@@ -70,6 +100,7 @@ function createOperands(lengths: number[], carry: boolean, seed: number) {
   for (let attempt = 0; attempt < 8192; attempt += 1) {
     const terms = candidates.map((values) => values[Math.floor(random() * values.length)]);
     if (new Set(terms).size !== terms.length || hasCarry(terms) !== carry) continue;
+    if (carry && carryPlace !== "any" && !hasCarryAtPlace(terms, carryPlace)) continue;
     const score = quality(terms);
     if (score < bestScore) {
       best = terms;
@@ -81,7 +112,9 @@ function createOperands(lengths: number[], carry: boolean, seed: number) {
 
   // Keep the preview deterministic and truthful even for a constrained edge case.
   const fallback = lengths.map((length) => numbersWithDistinctDigits(length)[0]);
-  if (hasCarry(fallback) === carry && new Set(fallback).size === fallback.length) return fallback;
+  if (hasCarry(fallback) === carry
+    && new Set(fallback).size === fallback.length
+    && (!carry || carryPlace === "any" || hasCarryAtPlace(fallback, carryPlace))) return fallback;
   throw new Error(`Не удалось составить образец сложения: ${lengths.join(",")} разряда`);
 }
 
@@ -101,29 +134,48 @@ export function createStaticAdditionPreview(range: RangeKey, settings: AdditionS
   const mixedMode = settings.mode === "mixed";
   const count = mixedMode ? 2 : settings.addends;
   const carry = !mixedMode && settings.carry === "yes";
+  const carryPlace = carry ? settings.carryPlace : "any";
+  if (carryPlace !== "any" && !getAvailableAdditionCarryPlaces(range, settings).includes(carryPlace)) {
+    throw new Error(`Разряд «${carryPlace}» недоступен для выбранных слагаемых`);
+  }
+  const seed = hashSeed([
+    range,
+    settings.mode,
+    mixedMode ? "missing" : settings.taskKind,
+    carry ? carryPlace : "no-carry",
+    count,
+    settings.digitLengthMode,
+    [...settings.digitLengths].sort((left, right) => left - right).join(","),
+  ].join(":"));
   let lengths: number[];
   if (settings.digitLengthMode === "different") {
     const selected = [...new Set(settings.digitLengths)].filter((length) => length >= 1 && length <= 4);
     if (selected.length < 2) throw new Error("Выберите хотя бы две разрядности");
-    lengths = mixedLengths(selected, count);
+    if (mixedMode) {
+      lengths = mixedLengths(selected, count);
+    } else {
+      let combinations = getAdditionLengthCombinations(selected, count);
+      if (carryPlace !== "any") {
+        const minimumDigits = Math.log10(getAdditionCarryPlaceValue(carryPlace)!) + 1;
+        combinations = combinations.filter((candidate) =>
+          candidate.filter((length) => length >= minimumDigits).length >= 2,
+        );
+      }
+      if (!combinations.length) throw new Error("Для выбранного переноса нужны другие разрядности");
+      lengths = combinations[seed % combinations.length];
+    }
   } else {
-    const rangeDigits = range === "off" ? 2
+    const minimumDigits = carryPlace === "any"
+      ? 1
+      : Math.log10(getAdditionCarryPlaceValue(carryPlace)!) + 1;
+    const rangeDigits = range === "off" ? Math.max(2, minimumDigits)
       : range === "1-9" ? 1
         : range === "10-99" ? 2
           : range === "100-999" ? 3 : 4;
     lengths = Array(count).fill(rangeDigits);
   }
 
-  const key = [
-    range,
-    settings.mode,
-    mixedMode ? "missing" : settings.taskKind,
-    carry ? "carry" : "no-carry",
-    count,
-    lengths.join(","),
-  ].join(":");
-  const seed = hashSeed(key);
-  const terms = createOperands(lengths, carry, seed);
+  const terms = createOperands(lengths, carry, seed, carryPlace);
   const total = terms.reduce((sum, term) => sum + term, 0);
   const missingAddendIndex = mixedMode || settings.taskKind === "missing"
     ? stableHiddenIndex(lengths, seed >>> 1)

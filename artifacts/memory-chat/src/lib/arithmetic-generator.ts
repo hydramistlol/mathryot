@@ -10,9 +10,11 @@ export type MultiplicationSettings = {
   multipliers: number[];
   tables: number[];
 };
+export type AdditionCarryPlace = "any" | "units" | "tens" | "hundreds" | "thousands";
 export type AdditionSettings = {
   mode: "mixed" | "custom";
   carry: "any" | "no" | "yes";
+  carryPlace: AdditionCarryPlace;
   taskKind: "sum" | "missing";
   addends: 2 | 3;
   digitLengthMode: "same" | "different";
@@ -79,6 +81,66 @@ export type StoredGeneratorHistory = {
 const operations: Operation[] = ["addition", "subtraction", "multiplication", "division"];
 const MAX_SEEN = 20000;
 const CANDIDATES = 128;
+export const additionCarryPlaceOptions = [
+  { value: "units", label: "Единицы", minimumDigits: 1 },
+  { value: "tens", label: "Десятки", minimumDigits: 2 },
+  { value: "hundreds", label: "Сотни", minimumDigits: 3 },
+  { value: "thousands", label: "Тысячи", minimumDigits: 4 },
+] as const;
+const additionCarryPlaceValues = Object.fromEntries(
+  additionCarryPlaceOptions.map(({ value, minimumDigits }) => [value, 10 ** (minimumDigits - 1)]),
+) as Record<Exclude<AdditionCarryPlace, "any">, number>;
+
+export function isAdditionCarryPlace(value: unknown): value is AdditionCarryPlace {
+  return value === "any" || additionCarryPlaceOptions.some((option) => option.value === value);
+}
+
+export function getAdditionCarryPlaceValue(place: AdditionCarryPlace) {
+  return place === "any" ? null : additionCarryPlaceValues[place];
+}
+
+/** Returns the same feasible length combinations used by live addition generation. */
+export function getAdditionLengthCombinations(allowedLengths: number[], count: 2 | 3) {
+  const allowed = [...new Set(allowedLengths)]
+    .filter((length) => Number.isInteger(length) && length >= 1 && length <= 4)
+    .sort((left, right) => left - right);
+  if (allowed.length < 2) return [];
+  if (count === 2) {
+    return allowed.flatMap((first, index) =>
+      allowed.slice(index + 1).map((second) => [first, second]),
+    );
+  }
+  if (allowed.length === 2) {
+    const [first, second] = allowed;
+    return [[first, first, second], [first, second, second]];
+  }
+  return allowed.flatMap((first, index) =>
+    allowed.slice(index + 1).flatMap((second, offset) =>
+      allowed.slice(index + offset + 2).map((third) => [first, second, third]),
+    ),
+  );
+}
+
+/** Lists target columns supported by at least one selected addend-length combination. */
+export function getAvailableAdditionCarryPlaces(range: RangeKey, settings: AdditionSettings): AdditionCarryPlace[] {
+  const count = settings.mode === "mixed" ? 2 : settings.addends;
+  const combinations = settings.digitLengthMode === "different"
+    ? getAdditionLengthCombinations(settings.digitLengths, count)
+    : (range === "off" ? [1, 2, 3, 4] : [
+      range === "1-9" ? 1
+        : range === "10-99" ? 2
+          : range === "100-999" ? 3 : 4,
+    ]).map((digits) => Array(count).fill(digits));
+
+  return [
+    "any",
+    ...additionCarryPlaceOptions
+      .filter((option) => combinations.some((lengths) =>
+        lengths.filter((length) => length >= option.minimumDigits).length >= 2,
+      ))
+      .map((option) => option.value),
+  ];
+}
 
 function totalsFromKeys(keys: string[]) {
   return keys.filter((key) => /^addition:\d+(,\d+){1,2}$/.test(key))
@@ -175,10 +237,32 @@ export function exerciseKey(problem: Problem) {
 }
 
 export function additionHasCarry(terms: number[]) {
+  return additionCarryPlaces(terms).length > 0;
+}
+
+/** Returns each column that carries out, including carry-in from the previous column. */
+export function additionCarryPlaces(terms: number[]): Exclude<AdditionCarryPlace, "any">[] {
+  let carryIn = 0;
+  const result: Exclude<AdditionCarryPlace, "any">[] = [];
   for (let place = 1; place <= Math.max(...terms); place *= 10) {
-    if (terms.reduce((total, term) => total + Math.floor(term / place) % 10, 0) >= 10) return true;
+    const columnTotal = terms.reduce(
+      (total, term) => total + Math.floor(term / place) % 10,
+      carryIn,
+    );
+    const carryOut = Math.floor(columnTotal / 10);
+    if (carryOut > 0) {
+      const carryPlace = additionCarryPlaceOptions.find((option) =>
+        10 ** (option.minimumDigits - 1) === place,
+      );
+      if (carryPlace) result.push(carryPlace.value);
+    }
+    carryIn = carryOut;
   }
-  return false;
+  return result;
+}
+
+export function additionHasCarryAtPlace(terms: number[], place: AdditionCarryPlace) {
+  return place === "any" || additionCarryPlaces(terms).includes(place);
 }
 
 function buildProblem(operation: Operation, terms: number[], missingAddendIndex?: number): Problem {
@@ -300,6 +384,7 @@ type Plan = {
   operation: Operation;
   key: string;
   digits: number;
+  carryPlace?: AdditionCarryPlace;
   finite?: () => Problem[];
   generate: () => Problem | undefined;
   answerMin: number;
@@ -313,6 +398,8 @@ type Plan = {
 function eligible(problem: Problem, plan: Plan) {
   const terms = operands(problem);
   if (problem.operation === "multiplication" && !plan.fixedRight && terms.includes(1)) return false;
+  if (problem.operation === "addition" && plan.carryPlace && plan.carryPlace !== "any"
+    && !additionHasCarryAtPlace(terms, plan.carryPlace)) return false;
   if (problem.operation === "addition" && terms.length === 3 && plan.digits > 1) {
     for (let place = 10; place <= Math.max(...terms); place *= 10) {
       const active = terms.filter((term) => term >= place);
@@ -372,6 +459,16 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
     const count = addition.mode === "mixed" ? 2 : addition.addends;
     const carry = addition.mode === "mixed" || addition.carry === "any"
       ? choice(history, "addition-carry", ["no", "yes"], false) === "yes" : addition.carry === "yes";
+    const targetCarryPlace = addition.mode === "custom"
+      && addition.carry === "yes"
+      && carry
+      && addition.carryPlace !== "any"
+      ? addition.carryPlace
+      : "any";
+    if (targetCarryPlace !== "any"
+      && !getAvailableAdditionCarryPlaces(range, addition).includes(targetCarryPlace)) {
+      throw new Error(`Разряд «${targetCarryPlace}» недоступен для выбранных слагаемых`);
+    }
     const missing = addition.mode === "mixed"
       ? choice(history, "addition-kind", ["sum", "missing"]) === "missing"
       : addition.taskKind === "missing";
@@ -379,21 +476,30 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
     if (addition.digitLengthMode === "different") {
       const allowed = [...new Set(addition.digitLengths)].filter((value) => value >= 1 && value <= 4);
       if (allowed.length < 2) throw new Error("Выберите хотя бы две разрядности");
-      const combinations = allowed.flatMap((first, i) =>
-        allowed.slice(i + 1).flatMap((second, offset) => {
-          if (count === 2) return [`${first},${second}`];
-          if (allowed.length === 2) return [`${first},${first},${second}`, `${first},${second},${second}`];
-          return allowed.slice(i + offset + 2).map((third) => `${first},${second},${third}`);
-        }),
-      );
-      lengths = shuffle(history, choice(history, "addition-lengths", [...new Set(combinations)])
-        .split(",").map(Number));
+      let combinations = getAdditionLengthCombinations(allowed, count);
+      if (targetCarryPlace !== "any") {
+        const minimumDigits = Math.log10(getAdditionCarryPlaceValue(targetCarryPlace)!)+ 1;
+        combinations = combinations.filter((candidate) =>
+          candidate.filter((length) => length >= minimumDigits).length >= 2,
+        );
+      }
+      if (!combinations.length) throw new Error("Для выбранного переноса нужны другие разрядности");
+      const selected = choice(history, "addition-lengths", combinations.map((value) => value.join(",")));
+      lengths = shuffle(history, selected.split(",").map(Number));
+    } else if (range === "off" && targetCarryPlace !== "any") {
+      const minimumDigits = Math.log10(getAdditionCarryPlaceValue(targetCarryPlace)!)+ 1;
+      const availableDigits = [1, 2, 3, 4].filter((value) => value >= minimumDigits).map(String);
+      const selectedDigits = Number(choice(history, `addition-digits:${targetCarryPlace}`, availableDigits));
+      lengths = Array<number>(count).fill(selectedDigits);
     }
     const sortedLengths = [...lengths].sort();
     const hiddenDigits = missing
       ? Number(choice(history, `addition-hidden-length:${sortedLengths}`, [...new Set(sortedLengths)].map(String)))
       : undefined;
-    const key = `addition:${sortedLengths}:${carry ? "carry" : "no-carry"}:${missing ? "missing" : "sum"}`;
+    const carryKey = carry
+      ? targetCarryPlace === "any" ? "carry" : `carry:${targetCarryPlace}`
+      : "no-carry";
+    const key = `addition:${sortedLengths}:${carryKey}:${missing ? "missing" : "sum"}`;
     const minimum = lengths.reduce((sum, length) => sum + bounds(length).min, 0);
     const maximum = carry
       ? lengths.reduce((sum, length) => sum + bounds(length).max, 0)
@@ -409,6 +515,7 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
     };
     return {
       operation, digits: Math.max(...lengths), key, generate,
+      carryPlace: targetCarryPlace,
       finite: Math.max(...lengths) <= 2 && (!carry || lengths.reduce((sum, n) => sum + n, 0) <= 4)
         ? () => enumerateAddition(lengths, carry, missing) : undefined,
       answerMin: carry ? Math.max(10, minimum) : minimum,
