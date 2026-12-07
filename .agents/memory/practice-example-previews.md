@@ -5,6 +5,12 @@ description: Product rule for examples shown in configuration and before a pract
 
 Examples shown in configuration and before practice are deterministic samples for the selected settings; they do not consume or randomize the session generator. In the addition settings panel, the “different lengths” selector cards already show sample values and digit counts; do not repeat them in a separate read-only preview block. The preview reflects range, addend count, carry, task kind, and selected digit lengths. Switching between equal and different digit-length modes intentionally changes the example. Prompts during live practice remain randomized according to the active settings.
 
+For addition-settings visual design, keep headings and descriptions within two lines on mobile, with consistent typography, parent-aligned headings and clear separation between groups. Keep copy concise and contextual rather than adding decorative explanation.
+
+**Why:** The user explicitly required short mobile text, a unified grid and typography, and less visual noise in the addition-settings redesign.
+
+**How to apply:** Check both 360px and 390px layouts, including conditional carry and digit-length explanations; shorten copy without concealing essential settings.
+
 Live generation rules now apply to all four operations and all ranges, not only 10–99. See [Arithmetic exercise quality](arithmetic-exercise-quality.md). Keep deterministic preview logic separate from live-generation quality filters.
 
 Custom addition tasks support two or three addends for both sums and missing-addend questions; four addends are not offered. Basic sums are configured through the existing custom mode by selecting “sum” and two addends; do not add a duplicate preset. Mixed mode keeps its existing two-addend behavior.

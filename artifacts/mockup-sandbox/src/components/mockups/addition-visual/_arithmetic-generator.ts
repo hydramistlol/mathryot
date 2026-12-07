@@ -1,0 +1,853 @@
+/**
+ * Live exercises only. Preview examples deliberately do not use this engine.
+ * Finite domains are exhausted before recycling; large domains keep session history.
+ */
+export type Operation = "addition" | "subtraction" | "multiplication" | "division";
+export type RangeKey = "1-9" | "10-99" | "100-999" | "1000-9999" | "off";
+export type MultiplicationMethodId = "two-digit-by-11" | "two-digit-ending-in-1";
+export type MultiplicationSettings = {
+  methods: MultiplicationMethodId[];
+  multipliers: number[];
+  tables: number[];
+};
+export type AdditionCarryPlace = "any" | "units" | "tens" | "hundreds" | "thousands";
+export type AdditionSettings = {
+  mode: "mixed" | "custom";
+  carry: "any" | "no" | "yes";
+  carryPlace: AdditionCarryPlace;
+  taskKind: "sum" | "missing";
+  addends: 2 | 3;
+  digitLengthMode: "same" | "different";
+  digitLengths: number[];
+};
+export type GeneratorSettings = {
+  enabled: Record<Operation, boolean>;
+  ranges: Record<Operation, RangeKey>;
+  multiplication: MultiplicationSettings;
+  addition: AdditionSettings;
+};
+export type Problem = {
+  left: number;
+  right: number;
+  operation: Operation;
+  answer: number;
+  terms?: number[];
+  missingAddendIndex?: number;
+  poolKey?: string;
+  digitLength?: number;
+  generatorKey?: string;
+  fixedRight?: boolean;
+};
+type Random = () => number;
+type Pool = {
+  seen: Set<string>;
+  remaining?: Problem[];
+  answerCounts: Map<number, number>;
+  totalCounts: Map<number, number>;
+  bandCounts: number[];
+  recentBands: number[];
+  recentAnswers: number[];
+  recentOperands: number[];
+  digitCounts: Map<string, number>;
+};
+export type GeneratorHistory = {
+  random: Random;
+  decks: Map<string, string[]>;
+  lastChoices: Map<string, string>;
+  pools: Map<string, Pool>;
+  recentKeys: string[];
+  seenKeys: Set<string>;
+  operationAnswers: Map<Operation, number[]>;
+  recentAdditionTotals: number[];
+};
+export type StoredGeneratorHistory = {
+  version: 1;
+  pools: Array<{
+    key: string;
+    seen: string[];
+    recentAnswers: number[];
+    recentOperands: number[];
+    recentBands: number[];
+    bandCounts: number[];
+    digitCounts: Array<[string, number]>;
+    answerCounts: Array<[number, number]>;
+    totalCounts?: Array<[number, number]>;
+  }>;
+  recentKeys: string[];
+  seenKeys?: string[];
+  operationAnswers?: Array<[Operation, number[]]>;
+  recentAdditionTotals?: number[];
+};
+const operations: Operation[] = ["addition", "subtraction", "multiplication", "division"];
+const MAX_SEEN = 20000;
+const CANDIDATES = 128;
+export const additionCarryPlaceOptions = [
+  { value: "units", label: "Единицы", minimumDigits: 1 },
+  { value: "tens", label: "Десятки", minimumDigits: 2 },
+  { value: "hundreds", label: "Сотни", minimumDigits: 3 },
+  { value: "thousands", label: "Тысячи", minimumDigits: 4 },
+] as const;
+const additionCarryPlaceValues = Object.fromEntries(
+  additionCarryPlaceOptions.map(({ value, minimumDigits }) => [value, 10 ** (minimumDigits - 1)]),
+) as Record<Exclude<AdditionCarryPlace, "any">, number>;
+
+export function isAdditionCarryPlace(value: unknown): value is AdditionCarryPlace {
+  return value === "any" || additionCarryPlaceOptions.some((option) => option.value === value);
+}
+
+export function getAdditionCarryPlaceValue(place: AdditionCarryPlace) {
+  return place === "any" ? null : additionCarryPlaceValues[place];
+}
+
+/** Returns the same feasible length combinations used by live addition generation. */
+export function getAdditionLengthCombinations(allowedLengths: number[], count: 2 | 3) {
+  const allowed = [...new Set(allowedLengths)]
+    .filter((length) => Number.isInteger(length) && length >= 1 && length <= 4)
+    .sort((left, right) => left - right);
+  if (allowed.length < 2) return [];
+  if (count === 2) {
+    return allowed.flatMap((first, index) =>
+      allowed.slice(index + 1).map((second) => [first, second]),
+    );
+  }
+  if (allowed.length === 2) {
+    const [first, second] = allowed;
+    return [[first, first, second], [first, second, second]];
+  }
+  return allowed.flatMap((first, index) =>
+    allowed.slice(index + 1).flatMap((second, offset) =>
+      allowed.slice(index + offset + 2).map((third) => [first, second, third]),
+    ),
+  );
+}
+
+/** Lists target columns supported by at least one selected addend-length combination. */
+export function getAvailableAdditionCarryPlaces(range: RangeKey, settings: AdditionSettings): AdditionCarryPlace[] {
+  const count = settings.mode === "mixed" ? 2 : settings.addends;
+  const combinations = settings.digitLengthMode === "different"
+    ? getAdditionLengthCombinations(settings.digitLengths, count)
+    : (range === "off" ? [1, 2, 3, 4] : [
+      range === "1-9" ? 1
+        : range === "10-99" ? 2
+          : range === "100-999" ? 3 : 4,
+    ]).map((digits) => Array(count).fill(digits));
+
+  return [
+    "any",
+    ...additionCarryPlaceOptions
+      .filter((option) => combinations.some((lengths) =>
+        lengths.filter((length) => length >= option.minimumDigits).length >= 2,
+      ))
+      .map((option) => option.value),
+  ];
+}
+
+function totalsFromKeys(keys: string[]) {
+  return keys.filter((key) => /^addition:\d+(,\d+){1,2}$/.test(key))
+    .slice(-8).map((key) => key.slice("addition:".length).split(",").reduce((sum, value) => sum + Number(value), 0));
+}
+
+export function createGeneratorHistory(random: Random = Math.random): GeneratorHistory {
+  return {
+    random, decks: new Map(), lastChoices: new Map(), pools: new Map(),
+    recentKeys: [], seenKeys: new Set(), operationAnswers: new Map(), recentAdditionTotals: [],
+  };
+}
+
+/** Additive development hot updates keep React refs created by an older engine version. */
+function upgradeHistory(history: GeneratorHistory) {
+  history.seenKeys ??= new Set([
+    ...history.recentKeys,
+    ...[...history.pools.values()].flatMap((pool) => [...pool.seen]),
+  ].slice(-MAX_SEEN));
+  history.operationAnswers ??= new Map();
+  history.recentAdditionTotals ??= totalsFromKeys(history.recentKeys);
+}
+
+function integer(history: GeneratorHistory, min: number, max: number) {
+  if (max < min) throw new Error(`Empty integer range: ${min}…${max}`);
+  return min + Math.floor(history.random() * (max - min + 1));
+}
+
+function shuffle<T>(history: GeneratorHistory, values: T[]) {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = integer(history, 0, i);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/** Shuffle bags balance modes without a fixed repeating order. */
+function choice(history: GeneratorHistory, key: string, values: string[], avoidConsecutive = true) {
+  if (!values.length) throw new Error(`No choices for ${key}`);
+  const deckKey = `${key}:${[...values].sort().join(",")}`;
+  let deck = history.decks.get(deckKey);
+  if (!deck?.length) {
+    deck = shuffle(history, values);
+    history.decks.set(deckKey, deck);
+  }
+  const last = history.lastChoices.get(key);
+  if (avoidConsecutive && deck.length > 1 && deck.at(-1) === last) {
+    const alternative = deck.findIndex((value) => value !== last);
+    [deck[alternative], deck[deck.length - 1]] = [deck[deck.length - 1], deck[alternative]];
+  }
+  const selected = deck.pop()!;
+  history.lastChoices.set(key, selected);
+  return selected;
+}
+
+function getPool(history: GeneratorHistory, key: string): Pool {
+  let pool = history.pools.get(key);
+  if (!pool) {
+    pool = {
+      seen: new Set(), answerCounts: new Map(), totalCounts: new Map(), bandCounts: Array(8).fill(0),
+      recentBands: [], recentAnswers: [], recentOperands: [], digitCounts: new Map(),
+    };
+    history.pools.set(key, pool);
+  }
+  if (!pool.totalCounts) {
+    pool.totalCounts = new Map();
+    if (key.startsWith("addition:") && key.endsWith(":missing")) {
+      pool.bandCounts = Array(8).fill(0);
+      pool.recentBands = [];
+    }
+  }
+  return pool;
+}
+
+export function operands(problem: Problem) {
+  return problem.terms ?? [problem.left, problem.right];
+}
+
+/** The visible right-hand side, not the unknown operand used for answer checking. */
+export function displayedResult(problem: Problem) {
+  return problem.operation === "addition"
+    ? operands(problem).reduce((sum, term) => sum + term, 0)
+    : problem.answer;
+}
+
+/** Swapping commutative operands or moving the blank is not a new exercise. */
+export function exerciseKey(problem: Problem) {
+  const values = operands(problem);
+  if (problem.operation === "addition" || problem.operation === "multiplication") {
+    return `${problem.operation}:${[...values].sort((a, b) => a - b).join(",")}`;
+  }
+  return `${problem.operation}:${values.join(",")}`;
+}
+
+export function additionHasCarry(terms: number[]) {
+  return additionCarryPlaces(terms).length > 0;
+}
+
+/** Returns each column that carries out, including carry-in from the previous column. */
+export function additionCarryPlaces(terms: number[]): Exclude<AdditionCarryPlace, "any">[] {
+  let carryIn = 0;
+  const result: Exclude<AdditionCarryPlace, "any">[] = [];
+  for (let place = 1; place <= Math.max(...terms); place *= 10) {
+    const columnTotal = terms.reduce(
+      (total, term) => total + Math.floor(term / place) % 10,
+      carryIn,
+    );
+    const carryOut = Math.floor(columnTotal / 10);
+    if (carryOut > 0) {
+      const carryPlace = additionCarryPlaceOptions.find((option) =>
+        10 ** (option.minimumDigits - 1) === place,
+      );
+      if (carryPlace) result.push(carryPlace.value);
+    }
+    carryIn = carryOut;
+  }
+  return result;
+}
+
+export function additionHasCarryAtPlace(terms: number[], place: AdditionCarryPlace) {
+  return place === "any" || additionCarryPlaces(terms).includes(place);
+}
+
+function buildProblem(operation: Operation, terms: number[], missingAddendIndex?: number): Problem {
+  let answer: number;
+  switch (operation) {
+    case "addition": answer = missingAddendIndex === undefined
+      ? terms.reduce((sum, value) => sum + value, 0) : terms[missingAddendIndex]; break;
+    case "subtraction": answer = terms[0] - terms[1]; break;
+    case "multiplication": answer = Math.round(terms[0] * terms[1] * 100) / 100; break;
+    case "division": answer = terms[0] / terms[1]; break;
+  }
+  return {
+    operation, left: terms[0], right: terms[1], answer,
+    ...(operation === "addition" ? { terms, missingAddendIndex } : {}),
+  };
+}
+
+function bounds(digits: number) {
+  return { min: 10 ** (digits - 1), max: 10 ** digits - 1 };
+}
+
+/**
+ * No repeated digit inside a freely chosen multi-digit operand.
+ * Fixed multipliers and special techniques are exempt (e.g. ×11 and ×99).
+ */
+function variedNumber(history: GeneratorHistory, digits: number) {
+  let value = 0;
+  const used = new Set<number>();
+  for (let position = 0; position < digits; position += 1) {
+    const options = Array.from({ length: 10 }, (_, digit) => digit)
+      .filter((digit) => !used.has(digit) && (position > 0 || digit > 0));
+    const digit = options[integer(history, 0, options.length - 1)];
+    used.add(digit);
+    value = value * 10 + digit;
+  }
+  return value;
+}
+
+type Column = number[];
+const columnCache = new Map<string, Column[]>();
+function columns(lengths: number[], place: number): Column[] {
+  const minima = lengths.map((length) => length > place ? (length === place + 1 ? 1 : 0) : -1);
+  const key = minima.join(",");
+  const cached = columnCache.get(key);
+  if (cached) return cached;
+  const result: Column[] = [];
+  const visit = (index: number, tuple: number[], total: number) => {
+    if (index === minima.length) {
+      if (total > 0) result.push(tuple);
+      return;
+    }
+    if (minima[index] === -1) {
+      visit(index + 1, [...tuple, 0], total);
+      return;
+    }
+    for (let digit = minima[index]; digit <= 9 - total; digit += 1) {
+      visit(index + 1, [...tuple, digit], total + digit);
+    }
+  };
+  visit(0, [], 0);
+  columnCache.set(key, result);
+  return result;
+}
+
+/** Uniform feasible column tuples, not greedy remainder allocation to the last term. */
+function noCarryTerms(history: GeneratorHistory, lengths: number[], diversifyTotal = false) {
+  const terms = lengths.map(() => 0);
+  const used = lengths.map(() => new Set<number>());
+  for (let place = Math.max(...lengths) - 1; place >= 0; place -= 1) {
+    const options = columns(lengths, place);
+    const fresh = options.filter((tuple) => tuple.every((digit, index) =>
+      lengths[index] <= place || !used[index].has(digit),
+    ));
+    // Some mixed-length/small columns cannot have all-distinct digits; constraints win.
+    const available = fresh.length ? fresh : options;
+    const totals = diversifyTotal
+      ? [...new Set(available.map((tuple) => tuple.reduce((sum, digit) => sum + digit, 0)))] : [];
+    const target = diversifyTotal ? totals[integer(history, 0, totals.length - 1)] : undefined;
+    const matching = target === undefined ? available
+      : available.filter((tuple) => tuple.reduce((sum, digit) => sum + digit, 0) === target);
+    const tuple = matching[integer(history, 0, matching.length - 1)];
+    tuple.forEach((digit, index) => {
+      if (lengths[index] <= place) return;
+      terms[index] += digit * 10 ** place;
+      used[index].add(digit);
+    });
+  }
+  return terms;
+}
+
+/** Intrinsic quality only; never force digits to occur equally in impossible columns. */
+export function operandQuality(problem: Problem) {
+  const values = operands(problem);
+  let penalty = 0;
+  values.forEach((value, index) => {
+    const fixedRight = problem.fixedRight && index === 1;
+    if (fixedRight) return;
+    const digits = String(Math.trunc(Math.abs(value)));
+    if (digits.length > 1) {
+      penalty += (digits.length - new Set(digits).size) * 6;
+      penalty += Math.max(0, [...digits].filter((digit) => digit === "0").length - 1) * 8;
+      if (/0$/.test(digits)) penalty += 3;
+      if (/^[1-9]0+$/.test(digits)) penalty += 12;
+      if (/^(\d)\1+$/.test(digits)) penalty += 10;
+    }
+  });
+  penalty += (values.length - new Set(values).size) * 18;
+  if (problem.operation === "addition") {
+    for (let place = 1; place <= Math.max(...values); place *= 10) {
+      const active = values.filter((value) => value >= place);
+      const digits = active.map((value) => Math.floor(value / place) % 10);
+      penalty += (digits.length - new Set(digits).size) * 3;
+    }
+  }
+  return penalty;
+}
+
+type Plan = {
+  operation: Operation;
+  key: string;
+  digits: number;
+  carryPlace?: AdditionCarryPlace;
+  finite?: () => Problem[];
+  generate: () => Problem | undefined;
+  answerMin: number;
+  answerMax: number;
+  fixedRight?: boolean;
+  allowRepeatedDigits?: boolean;
+  allowEqualOperands?: boolean;
+  hiddenDigits?: number;
+};
+
+function eligible(problem: Problem, plan: Plan) {
+  const terms = operands(problem);
+  if (problem.operation === "multiplication" && !plan.fixedRight && terms.includes(1)) return false;
+  if (problem.operation === "addition" && plan.carryPlace && plan.carryPlace !== "any"
+    && !additionHasCarryAtPlace(terms, plan.carryPlace)) return false;
+  if (problem.operation === "addition" && terms.length === 3 && plan.digits > 1) {
+    for (let place = 10; place <= Math.max(...terms); place *= 10) {
+      const active = terms.filter((term) => term >= place);
+      if (active.length === 3 && new Set(active.map((term) => Math.floor(term / place) % 10)).size === 1) return false;
+    }
+    if (new Set(terms.map((term) => term % 10)).size === 1) return false;
+  }
+  return terms.every((term, index) => {
+    if (index === 1 && plan.fixedRight) return true;
+    if (plan.allowRepeatedDigits) return true;
+    const digits = String(Math.trunc(Math.abs(term)));
+    return new Set(digits).size === digits.length;
+  }) && (plan.allowEqualOperands || !terms.some((term, index) =>
+    term >= 10 && terms.slice(0, index).includes(term)));
+}
+
+function enumerateAddition(lengths: number[], carry: boolean, missing: boolean) {
+  const unique = new Map<string, Problem>();
+  if (!carry) {
+    const visitColumns = (place: number, terms: number[]) => {
+      if (place === Math.max(...lengths)) {
+        const problem = buildProblem("addition", terms, missing ? 0 : undefined);
+        unique.set(exerciseKey(problem), problem);
+        return;
+      }
+      for (const tuple of columns(lengths, place)) {
+        visitColumns(place + 1, terms.map((term, i) => term + tuple[i] * 10 ** place));
+      }
+    };
+    visitColumns(0, lengths.map(() => 0));
+    return [...unique.values()];
+  }
+  const visit = (terms: number[]) => {
+    if (terms.length === lengths.length) {
+      if (additionHasCarry(terms) !== carry) return;
+      const problem = buildProblem("addition", terms, missing ? 0 : undefined);
+      unique.set(exerciseKey(problem), problem);
+      return;
+    }
+    const { min, max } = bounds(lengths[terms.length]);
+    for (let value = min; value <= max; value += 1) visit([...terms, value]);
+  };
+  visit([]);
+  return [...unique.values()];
+}
+
+function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan {
+  const enabled = operations.filter((operation) => settings.enabled[operation]);
+  const operation = choice(history, "operations", enabled) as Operation;
+  const range = settings.ranges[operation];
+  const digits = range === "off"
+    ? Number(choice(history, `digits:${operation}`, ["1", "2", "3", "4"]))
+    : range === "1-9" ? 1 : range === "10-99" ? 2 : range === "100-999" ? 3 : 4;
+  const { min, max } = bounds(digits);
+  if (operation === "addition") {
+    const addition = settings.addition;
+    const count = addition.mode === "mixed" ? 2 : addition.addends;
+    const carry = addition.mode === "mixed" || addition.carry === "any"
+      ? choice(history, "addition-carry", ["no", "yes"], false) === "yes" : addition.carry === "yes";
+    const targetCarryPlace = addition.mode === "custom"
+      && addition.carry === "yes"
+      && carry
+      && addition.carryPlace !== "any"
+      ? addition.carryPlace
+      : "any";
+    if (targetCarryPlace !== "any"
+      && !getAvailableAdditionCarryPlaces(range, addition).includes(targetCarryPlace)) {
+      throw new Error(`Разряд «${targetCarryPlace}» недоступен для выбранных слагаемых`);
+    }
+    const missing = addition.mode === "mixed"
+      ? choice(history, "addition-kind", ["sum", "missing"]) === "missing"
+      : addition.taskKind === "missing";
+    let lengths = Array<number>(count).fill(digits);
+    if (addition.digitLengthMode === "different") {
+      const allowed = [...new Set(addition.digitLengths)].filter((value) => value >= 1 && value <= 4);
+      if (allowed.length < 2) throw new Error("Выберите хотя бы две разрядности");
+      let combinations = getAdditionLengthCombinations(allowed, count);
+      if (targetCarryPlace !== "any") {
+        const minimumDigits = Math.log10(getAdditionCarryPlaceValue(targetCarryPlace)!)+ 1;
+        combinations = combinations.filter((candidate) =>
+          candidate.filter((length) => length >= minimumDigits).length >= 2,
+        );
+      }
+      if (!combinations.length) throw new Error("Для выбранного переноса нужны другие разрядности");
+      const selected = choice(history, "addition-lengths", combinations.map((value) => value.join(",")));
+      lengths = shuffle(history, selected.split(",").map(Number));
+    } else if (range === "off" && targetCarryPlace !== "any") {
+      const minimumDigits = Math.log10(getAdditionCarryPlaceValue(targetCarryPlace)!)+ 1;
+      const availableDigits = [1, 2, 3, 4].filter((value) => value >= minimumDigits).map(String);
+      const selectedDigits = Number(choice(history, `addition-digits:${targetCarryPlace}`, availableDigits));
+      lengths = Array<number>(count).fill(selectedDigits);
+    }
+    const sortedLengths = [...lengths].sort();
+    const hiddenDigits = missing
+      ? Number(choice(history, `addition-hidden-length:${sortedLengths}`, [...new Set(sortedLengths)].map(String)))
+      : undefined;
+    const carryKey = carry
+      ? targetCarryPlace === "any" ? "carry" : `carry:${targetCarryPlace}`
+      : "no-carry";
+    const key = `addition:${sortedLengths}:${carryKey}:${missing ? "missing" : "sum"}`;
+    const minimum = lengths.reduce((sum, length) => sum + bounds(length).min, 0);
+    const maximum = carry
+      ? lengths.reduce((sum, length) => sum + bounds(length).max, 0)
+      : bounds(Math.max(...lengths)).max;
+    const generate = () => {
+      const terms = carry
+        ? lengths.map((length) => variedNumber(history, length))
+        : noCarryTerms(history, lengths, missing);
+      if (additionHasCarry(terms) !== carry) return undefined;
+      const hiddenIndices = lengths.flatMap((length, index) => length === hiddenDigits ? [index] : []);
+      return buildProblem(operation, terms,
+        missing ? hiddenIndices[integer(history, 0, hiddenIndices.length - 1)] : undefined);
+    };
+    return {
+      operation, digits: Math.max(...lengths), key, generate,
+      carryPlace: targetCarryPlace,
+      finite: Math.max(...lengths) <= 2 && (!carry || lengths.reduce((sum, n) => sum + n, 0) <= 4)
+        ? () => enumerateAddition(lengths, carry, missing) : undefined,
+      answerMin: carry ? Math.max(10, minimum) : minimum,
+      answerMax: maximum,
+      hiddenDigits,
+    };
+  }
+  if (operation === "multiplication") {
+    const modes = [
+      ...settings.multiplication.methods.map((method) => `method:${method}`),
+      ...settings.multiplication.multipliers.map((value) => `fixed:${value}`),
+      ...settings.multiplication.tables.map((value) => `table:${value}`),
+    ];
+    if (modes.length) {
+      const mode = choice(history, "multiplication-mode", modes);
+      let pairs: number[][];
+      let modeKey = mode;
+      if (mode === "method:two-digit-by-11") {
+        pairs = Array.from({ length: 90 }, (_, i) => [i + 10, 11]);
+      } else if (mode === "method:two-digit-ending-in-1") {
+        pairs = Array.from({ length: 9 }, (_, i) => i * 10 + 11)
+          .flatMap((left, i, all) => all.slice(i).map((right) => [left, right]));
+      } else if (mode.startsWith("table:")) {
+        pairs = Array.from({ length: 8 }, (_, i) => [i + 2, Number(mode.split(":")[1])]);
+      } else {
+        const right = Number(mode.split(":")[1]);
+        pairs = Array.from({ length: max - min + 1 }, (_, i) => [min + i, right]);
+        modeKey = `${mode}:${digits}`;
+      }
+      const finite = () => pairs.map((pair) => buildProblem(operation, pair));
+      return {
+        operation, digits, key: `multiplication:${modeKey}`, finite,
+        generate: () => buildProblem(operation, pairs[integer(history, 0, pairs.length - 1)]),
+        answerMin: Math.min(...pairs.map(([left, right]) => left * right)),
+        answerMax: Math.max(...pairs.map(([left, right]) => left * right)),
+        fixedRight: !mode.endsWith("two-digit-ending-in-1"),
+        allowRepeatedDigits: mode.endsWith("two-digit-ending-in-1"),
+        allowEqualOperands: mode.startsWith("table:"),
+      };
+    }
+  }
+  const key = `${operation}:${digits}`;
+  const generate = () => {
+    let left = variedNumber(history, digits);
+    let right = variedNumber(history, digits);
+    if (operation === "subtraction" && left < right) [left, right] = [right, left];
+    if (operation === "division") {
+      // Both operands obey the selected range; construct exact integer divisions.
+      const quotientMax = Math.floor(max / min);
+      const quotient = integer(history, 2, quotientMax);
+      right = integer(history, min, Math.floor(max / quotient));
+      left = right * quotient;
+    }
+    return buildProblem(operation, [left, right]);
+  };
+  const finite = digits <= 2 ? () => {
+    const result: Problem[] = [];
+    for (let left = min; left <= max; left += 1) {
+      for (let right = min; right <= max; right += 1) {
+        if (operation === "subtraction" && left <= right) continue;
+        if (operation === "multiplication" && left > right) continue;
+        if (operation === "division" && (right === 1 || left <= right || left % right !== 0)) continue;
+        result.push(buildProblem(operation, [left, right]));
+      }
+    }
+    return result;
+  } : undefined;
+  return {
+    operation, digits, key, finite, generate,
+    answerMin: operation === "multiplication" ? min * min : operation === "division" ? 2 : 1,
+    answerMax: operation === "multiplication" ? max * max : operation === "division" ? Math.floor(max / min) : max - min,
+  };
+}
+
+function answerBand(answer: number, plan: Plan) {
+  return Math.max(0, Math.min(7, Math.floor(8 * (answer - plan.answerMin) / (plan.answerMax - plan.answerMin + 1))));
+}
+
+function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Problem[]) {
+  if (!candidates.length) throw new Error(`Нет допустимых примеров: ${plan.key}`);
+  const notSeen = candidates.filter((problem) => !history.seenKeys.has(exerciseKey(problem)));
+  if (notSeen.length) candidates = notSeen;
+  const notRecentlyShown = candidates.filter((problem) => !history.recentKeys.includes(exerciseKey(problem)));
+  let available = notRecentlyShown.length ? notRecentlyShown : candidates;
+  const operationAnswers = history.operationAnswers.get(plan.operation) ?? [];
+  const lastAnswer = operationAnswers.at(-1);
+  const recentResults = plan.operation === "addition" ? history.recentAdditionTotals : operationAnswers;
+  const differentResult = available.filter((problem) => displayedResult(problem) !== recentResults.at(-1));
+  const differentBoth = differentResult.filter((problem) => problem.answer !== lastAnswer);
+  if (differentBoth.length) available = differentBoth;
+  else if (differentResult.length) available = differentResult;
+  else {
+    const differentAnswer = available.filter((problem) => problem.answer !== lastAnswer);
+    if (differentAnswer.length) available = differentAnswer;
+  }
+  if (pool.remaining) {
+    const frequencies = new Map<number, number>();
+    for (const problem of candidates) {
+      const result = displayedResult(problem);
+      frequencies.set(result, (frequencies.get(result) ?? 0) + 1);
+    }
+    const urgent = available.filter((problem) =>
+      (frequencies.get(displayedResult(problem)) ?? 0) >= Math.ceil(candidates.length / 2),
+    );
+    if (urgent.length) available = urgent;
+  }
+  // Quality floor precedes balancing. A rare answer never justifies a trivial exercise.
+  const bestQuality = Math.min(...available.map(operandQuality));
+  available = available.filter((problem) => operandQuality(problem) <= bestQuality + 4);
+  const freshResults = available.filter((problem) => !recentResults.slice(-5).includes(displayedResult(problem)));
+  if (freshResults.length) available = freshResults;
+  if (plan.operation === "addition" && available[0]?.missingAddendIndex !== undefined) {
+    // Some totals have far more operand combinations. Balance visible unit digits
+    // before operand freshness/band selection, or ...9 can dominate despite varied blanks.
+    const usages = available.map((problem) =>
+      pool.digitCounts.get(`total:0:${displayedResult(problem) % 10}`) ?? 0);
+    const minimumUsage = Math.min(...usages);
+    available = available.filter((_, index) => usages[index] <= minimumUsage + 1);
+  }
+  const freshOperands = available.filter((problem) => operands(problem).every((value, index) =>
+    (plan.operation === "multiplication" && index === 1) || !pool.recentOperands.includes(value),
+  ));
+  if (freshOperands.length) available = freshOperands;
+  const freshAnswers = available.filter((problem) => !operationAnswers.slice(-5).includes(problem.answer));
+  if (freshAnswers.length) available = freshAnswers;
+  const bands = [...new Set(available.map((problem) => answerBand(displayedResult(problem), plan)))];
+  const previousBand = pool.recentBands.at(-1);
+  const preferred = bands.filter((band) =>
+    !pool.recentBands.slice(-2).includes(band)
+    && (previousBand === undefined || Math.abs(previousBand - band) >= 2)
+    && !(previousBand !== undefined && ((previousBand <= 1 && band >= 6) || (previousBand >= 6 && band <= 1))),
+  );
+  const usable = preferred.length ? preferred : bands.filter((band) => band !== previousBand);
+  if (usable.length) {
+    const leastCount = Math.min(...usable.map((band) => pool.bandCounts[band]));
+    const leastUsed = usable.filter((band) => pool.bandCounts[band] === leastCount);
+    const selectedBand = leastUsed[integer(history, 0, leastUsed.length - 1)];
+    available = available.filter((problem) => answerBand(displayedResult(problem), plan) === selectedBand);
+  }
+  const score = (problem: Problem) => {
+    let value = (pool.answerCounts.get(problem.answer) ?? 0) * 4;
+    if (problem.operation === "addition") {
+      const total = displayedResult(problem);
+      value += (pool.totalCounts.get(total) ?? 0) * 6;
+      [...String(total)].reverse().forEach((digit, place) => {
+        value += (pool.digitCounts.get(`total:${place}:${digit}`) ?? 0) * 2;
+      });
+    }
+    for (const term of operands(problem)) {
+      if (pool.recentOperands.includes(term)) value += 3;
+      [...String(Math.abs(term))].reverse().forEach((digit, place) => {
+        value += (pool.digitCounts.get(`${place}:${digit}`) ?? 0) * 0.04;
+      });
+    }
+    return value;
+  };
+  // Weighted randomness among the best few avoids deterministic low/high walks.
+  available.sort((a, b) => score(a) - score(b));
+  const shortlist = available.slice(0, Math.min(8, available.length));
+  return shortlist[integer(history, 0, shortlist.length - 1)];
+}
+
+export function rememberGeneratedProblem(problem: Problem, history: GeneratorHistory, band?: number) {
+  upgradeHistory(history);
+  const key = exerciseKey(problem);
+  history.seenKeys.add(key);
+  if (history.seenKeys.size > MAX_SEEN) history.seenKeys.delete(history.seenKeys.values().next().value!);
+  history.recentKeys.push(key);
+  if (history.recentKeys.length > 512) history.recentKeys.shift();
+  const answers = history.operationAnswers.get(problem.operation) ?? [];
+  answers.push(problem.answer);
+  history.operationAnswers.set(problem.operation, answers.slice(-8));
+  if (problem.operation === "addition") {
+    history.recentAdditionTotals.push(displayedResult(problem));
+    history.recentAdditionTotals = history.recentAdditionTotals.slice(-8);
+  }
+  if (!problem.poolKey) return;
+  const pool = getPool(history, problem.poolKey);
+  pool.seen.add(key);
+  // Large domains use bounded session memory; finite domains retain their complete cycle.
+  if (pool.seen.size > MAX_SEEN) pool.seen.delete(pool.seen.values().next().value!);
+  pool.answerCounts.set(problem.answer, (pool.answerCounts.get(problem.answer) ?? 0) + 1);
+  if (pool.answerCounts.size > MAX_SEEN) pool.answerCounts.delete(pool.answerCounts.keys().next().value!);
+  if (problem.operation === "addition") {
+    const total = displayedResult(problem);
+    pool.totalCounts.set(total, (pool.totalCounts.get(total) ?? 0) + 1);
+    if (pool.totalCounts.size > MAX_SEEN) pool.totalCounts.delete(pool.totalCounts.keys().next().value!);
+    [...String(total)].reverse().forEach((digit, place) => {
+      const key = `total:${place}:${digit}`;
+      pool.digitCounts.set(key, (pool.digitCounts.get(key) ?? 0) + 1);
+    });
+  }
+  pool.recentAnswers.push(problem.answer);
+  if (pool.recentAnswers.length > 8) pool.recentAnswers.shift();
+  const values = operands(problem);
+  pool.recentOperands.push(...values);
+  pool.recentOperands = pool.recentOperands.slice(-12);
+  for (const value of values) {
+    [...String(Math.abs(value))].reverse().forEach((digit, place) => {
+      const digitKey = `${place}:${digit}`;
+      pool.digitCounts.set(digitKey, (pool.digitCounts.get(digitKey) ?? 0) + 1);
+    });
+  }
+  if (band !== undefined) {
+    pool.bandCounts[band] += 1;
+    pool.recentBands.push(band);
+    pool.recentBands = pool.recentBands.slice(-2);
+  }
+}
+
+export function nextProblem(settings: GeneratorSettings, history: GeneratorHistory): Problem {
+  upgradeHistory(history);
+  const plan = makePlan(settings, history);
+  const pool = getPool(history, plan.key);
+  const prepare = (problems: Problem[]) => problems
+    .filter((problem) => eligible(problem, plan))
+    .map((problem) => ({ ...problem, fixedRight: plan.fixedRight }));
+  let candidates: Problem[];
+  if (plan.finite) {
+    if (!pool.remaining?.length) {
+      pool.remaining = prepare(plan.finite()).filter((problem) => !pool.seen.has(exerciseKey(problem)));
+      if (!pool.remaining.length) {
+        pool.seen.clear();
+        pool.remaining = prepare(plan.finite());
+      }
+      pool.remaining = shuffle(history, pool.remaining);
+    }
+    candidates = pool.remaining;
+  } else {
+    const unique = new Map<string, Problem>();
+    // Bounded work, no recursion or unbounded rejection loops.
+    for (let attempt = 0; attempt < CANDIDATES * 5 && unique.size < CANDIDATES; attempt += 1) {
+      const problem = plan.generate();
+      if (!problem || problem.answer <= 0 || !eligible(problem, plan)) continue;
+      problem.fixedRight = plan.fixedRight;
+      const key = exerciseKey(problem);
+      if (pool.seen.has(key) || history.seenKeys.has(key)) continue;
+      unique.set(key, problem);
+    }
+    candidates = [...unique.values()];
+  }
+  if (plan.finite && plan.operation === "addition" && candidates[0]?.missingAddendIndex !== undefined) {
+    candidates = candidates.map((problem) => {
+      const indices = problem.terms!.flatMap((term, index) =>
+        String(term).length === plan.hiddenDigits ? [index] : []);
+      return buildProblem("addition", problem.terms!, indices[integer(history, 0, indices.length - 1)]);
+    });
+  }
+  const selected = pick(history, plan, pool, candidates);
+  if (pool.remaining) {
+    const selectedKey = exerciseKey(selected);
+    const index = pool.remaining.findIndex((problem) => exerciseKey(problem) === selectedKey);
+    if (index >= 0) pool.remaining.splice(index, 1);
+  }
+  let result: Problem = { ...selected, poolKey: plan.key, digitLength: plan.digits };
+  if (result.operation === "addition" && result.terms) {
+    const order = shuffle(history, result.terms.map((_, index) => index));
+    const terms = order.map((index) => result.terms![index]);
+    result = buildProblem("addition", terms,
+      result.missingAddendIndex === undefined ? undefined : order.indexOf(result.missingAddendIndex));
+    result.poolKey = plan.key;
+    result.digitLength = plan.digits;
+  }
+  rememberGeneratedProblem(result, history, answerBand(displayedResult(result), plan));
+  return result;
+}
+
+export function snapshotGenerator(history: GeneratorHistory): StoredGeneratorHistory {
+  upgradeHistory(history);
+  return {
+    version: 1,
+    recentKeys: history.recentKeys.slice(),
+    seenKeys: [...history.seenKeys],
+    recentAdditionTotals: [...history.recentAdditionTotals],
+    operationAnswers: [...history.operationAnswers].map(([operation, values]) => [operation, [...values]]),
+    pools: [...history.pools].map(([key, pool]) => ({
+      key, seen: [...pool.seen], recentAnswers: [...pool.recentAnswers],
+      recentOperands: [...pool.recentOperands], recentBands: [...pool.recentBands],
+      bandCounts: [...pool.bandCounts], digitCounts: [...pool.digitCounts],
+      answerCounts: [...pool.answerCounts],
+      totalCounts: [...(pool.totalCounts ?? [])],
+    })),
+  };
+}
+
+export function restoreGenerator(snapshot: unknown): GeneratorHistory {
+  const history = createGeneratorHistory();
+  if (!snapshot || typeof snapshot !== "object") return history;
+  const candidate = snapshot as Partial<StoredGeneratorHistory>;
+  if (candidate.version !== 1 || !Array.isArray(candidate.pools)) return history;
+  // Saved browser storage is untrusted and must not prevent starting practice.
+  try {
+    for (const saved of candidate.pools.slice(0, 100)) {
+      if (typeof saved.key !== "string" || !Array.isArray(saved.seen)) continue;
+      const pool = getPool(history, saved.key);
+      pool.seen = new Set(saved.seen.filter((key) => typeof key === "string").slice(-MAX_SEEN));
+      const numbers = (values: unknown, max: number) => Array.isArray(values)
+        ? values.filter((value): value is number => typeof value === "number" && Number.isFinite(value)).slice(-max)
+        : [];
+      pool.recentAnswers = numbers(saved.recentAnswers, 8);
+      pool.recentOperands = numbers(saved.recentOperands, 12);
+      pool.recentBands = numbers(saved.recentBands, 2).filter((value) => value >= 0 && value <= 7);
+      if (Array.isArray(saved.bandCounts) && saved.bandCounts.length === 8
+        && saved.bandCounts.every((n) => Number.isFinite(n) && n >= 0)) pool.bandCounts = saved.bandCounts;
+      pool.digitCounts = new Map(saved.digitCounts.filter(([key, value]) =>
+        typeof key === "string" && Number.isFinite(value)));
+      pool.answerCounts = new Map(saved.answerCounts.filter(([key, value]) =>
+        Number.isFinite(key) && Number.isFinite(value)));
+      if (Array.isArray(saved.totalCounts)) {
+        pool.totalCounts = new Map(saved.totalCounts.filter(([key, value]) =>
+          Number.isFinite(key) && Number.isFinite(value)));
+      } else if (saved.key.startsWith("addition:") && saved.key.endsWith(":missing")) {
+        pool.bandCounts = Array(8).fill(0);
+        pool.recentBands = [];
+      }
+    }
+    history.recentKeys = Array.isArray(candidate.recentKeys)
+      ? candidate.recentKeys.filter((key) => typeof key === "string").slice(-512) : [];
+    history.seenKeys = new Set(Array.isArray(candidate.seenKeys)
+      ? candidate.seenKeys.filter((key) => typeof key === "string").slice(-MAX_SEEN)
+      : [...history.pools.values()].flatMap((pool) => [...pool.seen]).slice(-MAX_SEEN));
+    history.recentAdditionTotals = Array.isArray(candidate.recentAdditionTotals)
+      ? candidate.recentAdditionTotals.filter(Number.isFinite).slice(-8) : totalsFromKeys(history.recentKeys);
+    if (Array.isArray(candidate.operationAnswers)) {
+      for (const [operation, values] of candidate.operationAnswers) {
+        if (operations.includes(operation) && Array.isArray(values)) {
+          history.operationAnswers.set(operation, values.filter(Number.isFinite).slice(-8));
+        }
+      }
+    }
+  } catch {
+    return createGeneratorHistory();
+  }
+  return history;
+}
