@@ -37,6 +37,7 @@ import type {
   Operation, Problem, RangeKey, StoredGeneratorHistory,
 } from "./lib/arithmetic-generator";
 import "./settings-redesign.css";
+import "./addition-settings-refined.css";
 import "./practice-session.css";
 
 /**
@@ -1557,7 +1558,7 @@ function ArithmeticPage() {
 
   // Разметка меняется между настройками, активной тренировкой и экраном подготовки.
   return (
-    <main className={`memory-page masikov-refined focus-experience ${started ? "is-practicing" : ""}`}>
+    <main className={`memory-page masikov-refined focus-experience ${settingsOpen && selectedTab === "addition" ? "masikov-addition-refined" : ""} ${started ? "is-practicing" : ""}`}>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="На главную" data-testid="text-brand">Masikov</Link>
         <nav className="nav-links" aria-label="Главное меню">
@@ -1710,7 +1711,7 @@ function ArithmeticPage() {
               <div className="addition-practice-heading">
                 <div>
                   <h2 className="addition-practice-title" id="addition-practice-title">Формат примеров</h2>
-                  <p className="addition-practice-subtitle">Сначала выберите режим, затем настройте состав и сложность.</p>
+                  <p className="addition-practice-subtitle">Выберите формат примеров и их сложность.</p>
                 </div>
               </div>
               <div className="addition-mode-options" role="radiogroup" aria-label="Тип примеров">
@@ -1726,7 +1727,7 @@ function ArithmeticPage() {
                   <span className="addition-mode-radio" aria-hidden="true" />
                   <span className="addition-mode-copy">
                     <strong>Смешанные примеры</strong>
-                    <small>Два слагаемых: сумма и пропуск, примеры с переносом и без</small>
+                    <small>Два числа: сумма или пропуск, с переносом и без.</small>
                   </span>
                 </label>
                 <label className="addition-mode-option" data-active={settings.addition.mode === "custom"}>
@@ -1741,7 +1742,7 @@ function ArithmeticPage() {
                   <span className="addition-mode-radio" aria-hidden="true" />
                   <span className="addition-mode-copy">
                     <strong>Настроить примеры</strong>
-                    <small>Настройте тип задания и его сложность</small>
+                    <small>Выберите задание, длину и перенос.</small>
                   </span>
                 </label>
               </div>
@@ -1805,9 +1806,7 @@ function ArithmeticPage() {
                     <h3 className="addition-settings-group-title">Размер чисел</h3>
                   <SaveNotice section="numbers" status={saveStatuses.numbers} />
                 </div>
-                    <p className="addition-control-hint">
-                      Выберите диапазон чисел или их длину для примеров.
-                    </p>
+                    <p className="addition-control-hint">Задайте длину или диапазон чисел.</p>
                     <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
                       <span className="addition-control-label">Длина чисел</span>
                       <div className="addition-control-options" role="group" aria-label="Длина чисел в примере">
@@ -1857,7 +1856,7 @@ function ArithmeticPage() {
                               );
                             })}
                           </div>
-                          <p className="addition-control-hint">Отметьте длины чисел, которые хотите включить в тренировку.</p>
+                          <p className="addition-control-hint">Выберите длины для всей тренировки.</p>
                         </>
                       ) : (
                         <div className="setting-row">
@@ -1972,7 +1971,7 @@ function ArithmeticPage() {
                         <p className="addition-control-hint">
                           {settings.addition.carryPlace === "any"
                             ? "Перенос будет хотя бы в одном разряде."
-                            : `В каждом примере будет перенос из разряда «${additionCarryPlaceOptions.find((option) => option.value === settings.addition.carryPlace)!.label.toLowerCase()}». Перенос в других разрядах тоже возможен.`}
+                          : `Перенос из разряда «${additionCarryPlaceOptions.find((option) => option.value === settings.addition.carryPlace)!.label.toLowerCase()}». Возможен и в других.`}
                         </p>
                         {additionCarryPlaceNotice && (
                           <p
@@ -2020,17 +2019,22 @@ function ArithmeticPage() {
                   <AdditionEquation problem={additionPreviewProblem} />
                 </div>
                 </FittedEquation>
-                {settings.addition.digitLengthMode === "different" ? (
-                  <p className="addition-example-length-note" data-testid="addition-example-length-note">
-                    Образец показывает один вариант. Выбранные длины чисел — это набор для всей тренировки.
-                    В этом примере {additionPreviewAddendCount} слагаемых, поэтому здесь не больше {additionPreviewAddendCount}
-                    {" "}разных длин. В тренировке используются другие допустимые сочетания.
-                  </p>
-                ) : settings.ranges.addition === "off" && (
-                  <p className="addition-example-length-note" data-testid="addition-example-length-note">
-                    «Все разрядности» означает, что в тренировке будут числа от 1 до 4 цифр. В одном примере
-                    слагаемые имеют одинаковую длину; образец показывает один из возможных вариантов.
-                  </p>
+                {(settings.addition.digitLengthMode === "different" || settings.ranges.addition === "off") && (
+                  <div className="addition-example-length-note" data-testid="addition-example-length-note">
+                    <p>
+                      {settings.addition.digitLengthMode === "different"
+                        ? "Длины выбраны для всей тренировки; образец показывает один вариант."
+                        : "«Все разрядности» чередуют числа от 1 до 9 999."}
+                    </p>
+                    <details className="addition-length-details">
+                      <summary data-testid="button-explain-digit-lengths">Как устроен выбор</summary>
+                      <span>
+                        {settings.addition.digitLengthMode === "different"
+                          ? `${additionPreviewAddendCount} слагаемых — до ${additionPreviewAddendCount} разных длин в примере.`
+                          : "В одном примере все слагаемые одной длины."}
+                      </span>
+                    </details>
+                  </div>
                 )}
               </div>
             </section>
