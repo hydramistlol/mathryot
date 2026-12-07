@@ -12,7 +12,7 @@ export type MultiplicationSettings = {
 };
 export type AdditionCarryPlace = "any" | "units" | "tens" | "hundreds" | "thousands";
 export type AdditionSettings = {
-  mode: "mixed" | "custom";
+  mode: "mixed" | "custom" | "chain";
   carry: "any" | "no" | "yes";
   carryPlace: AdditionCarryPlace;
   taskKind: "sum" | "missing";
@@ -123,7 +123,7 @@ export function getAdditionLengthCombinations(allowedLengths: number[], count: 2
 
 /** Lists target columns supported by at least one selected addend-length combination. */
 export function getAvailableAdditionCarryPlaces(range: RangeKey, settings: AdditionSettings): AdditionCarryPlace[] {
-  const count = settings.mode === "mixed" ? 2 : settings.addends;
+  const count = settings.mode === "mixed" ? 2 : settings.mode === "chain" ? 3 : settings.addends;
   const combinations = settings.digitLengthMode === "different"
     ? getAdditionLengthCombinations(settings.digitLengths, count)
     : (range === "off" ? [1, 2, 3, 4] : [
@@ -456,10 +456,10 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
   const { min, max } = bounds(digits);
   if (operation === "addition") {
     const addition = settings.addition;
-    const count = addition.mode === "mixed" ? 2 : addition.addends;
+    const count = addition.mode === "mixed" ? 2 : addition.mode === "chain" ? 3 : addition.addends;
     const carry = addition.mode === "mixed" || addition.carry === "any"
       ? choice(history, "addition-carry", ["no", "yes"], false) === "yes" : addition.carry === "yes";
-    const targetCarryPlace = addition.mode === "custom"
+    const targetCarryPlace = addition.mode !== "mixed"
       && addition.carry === "yes"
       && carry
       && addition.carryPlace !== "any"
@@ -471,7 +471,7 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
     }
     const missing = addition.mode === "mixed"
       ? choice(history, "addition-kind", ["sum", "missing"]) === "missing"
-      : addition.taskKind === "missing";
+      : addition.mode === "custom" && addition.taskKind === "missing";
     let lengths = Array<number>(count).fill(digits);
     if (addition.digitLengthMode === "different") {
       const allowed = [...new Set(addition.digitLengths)].filter((value) => value >= 1 && value <= 4);

@@ -121,6 +121,7 @@
 }
 
 .masikov-addition-refined .addition-mode-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 14px 0 17px;
 }
@@ -398,6 +399,7 @@
   }
 
   .masikov-addition-refined .addition-mode-options {
+    grid-template-columns: 1fr;
     gap: 7px;
     margin: 12px 0 14px;
   }

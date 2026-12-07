@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import test from "node:test";
+import { getAdditionChainStep } from "./addition-chain.ts";
 import { createStaticAdditionPreview } from "./addition-preview.ts";
 import {
   additionCarryPlaces, additionHasCarry, additionHasCarryAtPlace,
@@ -40,12 +41,13 @@ function validate(problem: Problem, config: GeneratorSettings) {
       const sum = terms.reduce((a, b) => a + b, 0);
       assert.equal(problem.answer, problem.missingAddendIndex === undefined ? sum : terms[problem.missingAddendIndex]);
       const a = config.addition;
-      assert.equal(terms.length, a.mode === "mixed" ? 2 : a.addends);
-      if (a.mode === "custom" && a.carry !== "any") assert.equal(additionHasCarry(terms), a.carry === "yes");
-      if (a.mode === "custom" && a.carry === "yes" && a.carryPlace !== "any") {
+      assert.equal(terms.length, a.mode === "mixed" ? 2 : a.mode === "chain" ? 3 : a.addends);
+      if (a.mode !== "mixed" && a.carry !== "any") assert.equal(additionHasCarry(terms), a.carry === "yes");
+      if (a.mode !== "mixed" && a.carry === "yes" && a.carryPlace !== "any") {
         assert.ok(additionHasCarryAtPlace(terms, a.carryPlace));
       }
       if (a.mode === "custom") assert.equal(problem.missingAddendIndex !== undefined, a.taskKind === "missing");
+      if (a.mode === "chain") assert.equal(problem.missingAddendIndex, undefined);
       if (a.digitLengthMode === "different") {
         assert.ok(terms.every((term) => a.digitLengths.includes(String(term).length)));
         assert.equal(new Set(terms.map((term) => String(term).length)).size, Math.min(terms.length, a.digitLengths.length));
@@ -86,6 +88,58 @@ function validate(problem: Problem, config: GeneratorSettings) {
 }
 
 const ranges: RangeKey[] = ["1-9", "10-99", "100-999", "1000-9999", "off"];
+
+test("addition chain uses three valid addends and advances through both sums", () => {
+  for (const range of ranges) {
+    for (const carry of ["any", "no", "yes"] as const) {
+      for (const digitLengthMode of ["same", "different"] as const) {
+        const config = settings("addition", range);
+        config.addition = {
+          ...config.addition,
+          mode: "chain",
+          carry,
+          taskKind: "missing",
+          addends: 2,
+          digitLengthMode,
+        };
+        const history = createGeneratorHistory(seeded(range.length * 97 + carry.length + digitLengthMode.length));
+        const problem = nextProblem(config, history);
+        const preview = createStaticAdditionPreview(range, config.addition);
+        validate(problem, config);
+        const terms = operands(problem);
+        const firstStep = getAdditionChainStep(problem, 0);
+        const secondStep = getAdditionChainStep(problem, 1);
+
+        assert.equal(terms.length, 3);
+        assert.equal(problem.missingAddendIndex, undefined);
+        assert.equal(operands(preview).length, 3);
+        assert.equal(preview.missingAddendIndex, undefined);
+        assert.equal(firstStep.answer, terms[0] + terms[1]);
+        assert.deepEqual(operands(secondStep), [terms[0] + terms[1], terms[2]]);
+        assert.equal(secondStep.answer, problem.answer);
+        assert.throws(() => getAdditionChainStep(problem, 2), /шаг цепочки/);
+      }
+    }
+  }
+});
+
+test("addition chain honors every available carry position", () => {
+  for (const range of ["10-99", "100-999", "1000-9999", "off"] as const) {
+    const base = settings("addition", range);
+    base.addition = { ...base.addition, mode: "chain", carry: "yes" };
+    const places = getAvailableAdditionCarryPlaces(range, base.addition).filter((place) => place !== "any");
+    for (const carryPlace of places) {
+      const config = structuredClone(base);
+      config.addition.carryPlace = carryPlace;
+      const history = createGeneratorHistory(seeded(range.length * 131 + carryPlace.length));
+      const problem = nextProblem(config, history);
+      const preview = createStaticAdditionPreview(range, config.addition);
+      assert.equal(operands(problem).length, 3);
+      assert.equal(additionHasCarryAtPlace(operands(problem), carryPlace), true);
+      assert.equal(additionHasCarryAtPlace(operands(preview), carryPlace), true);
+    }
+  }
+});
 
 test("addition preview follows every same-length range and custom option", () => {
   let checked = 0;

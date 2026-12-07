@@ -21,6 +21,7 @@ import MathCategoriesPage from "./pages/math-categories";
 import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
 import FittedEquation from "./components/fitted-equation";
+import { getAdditionChainStep } from "./lib/addition-chain";
 import { createStaticAdditionPreview } from "./lib/addition-preview";
 import {
   additionCarryPlaceOptions,
@@ -44,19 +45,21 @@ import "./practice-session.css";
  * Основные типы тренировки: действия, настройки, задания и обратная связь.
  * Нужны, чтобы связать конфигурацию, генератор примеров и интерфейс едиными типами.
  */
-type AdditionPracticeMode = "mixed" | "custom";
+type AdditionPracticeMode = AdditionSettings["mode"];
 type AdditionCarryMode = "any" | "no" | "yes";
 type AdditionTaskKind = "sum" | "missing";
 type AdditionDigitLengthMode = "same" | "different";
+type SessionLength = 10 | 20 | 50 | null;
 type AnswerTimes = Record<Operation, number | null>;
 type SettingsState = {
   enabled: Record<Operation, boolean>;
   ranges: Record<Operation, RangeKey>;
   answerTimes: AnswerTimes;
+  sessionLength: SessionLength;
   multiplication: MultiplicationSettings;
   addition: AdditionSettings;
 };
-type SaveSection = "mode" | "numbers" | "timer";
+type SaveSection = "mode" | "numbers" | "timer" | "session";
 type SaveStatus = "saved" | "error";
 type SaveStatusBySection = Partial<Record<SaveSection, SaveStatus>>;
 type AnswerFeedback = "correct" | "incorrect" | "skipped" | null;
@@ -74,6 +77,9 @@ type StoredPracticeSession = {
   correct: number;
   incorrect: number;
   generatorHistory?: StoredGeneratorHistory;
+  sessionTarget?: SessionLength;
+  chainStep?: 0 | 1;
+  chainHadError?: boolean;
 };
 
 // Ключ отделяет текущую сессию от других данных в sessionStorage.
@@ -135,7 +141,12 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
       !Number.isFinite(candidate.correct) ||
       candidate.correct! < 0 ||
       !Number.isFinite(candidate.incorrect) ||
-      candidate.incorrect! < 0
+      candidate.incorrect! < 0 ||
+      (candidate.sessionTarget !== undefined &&
+        candidate.sessionTarget !== null &&
+        ![10, 20, 50].includes(candidate.sessionTarget)) ||
+      (candidate.chainStep !== undefined && candidate.chainStep !== 0 && candidate.chainStep !== 1) ||
+      (candidate.chainHadError !== undefined && typeof candidate.chainHadError !== "boolean")
     ) {
       sessionStorage.removeItem(practiceSessionStorageKey);
       return null;
@@ -242,10 +253,19 @@ const mobileAnswerKeypadKeys = [
   { value: "backspace", label: "⌫", ariaLabel: "Удалить последнюю цифру" },
 ];
 const validAnswerTimes = new Set([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+const validSessionLengths = new Set([10, 20, 50]);
+
+function normalizeSessionLength(value: unknown): SessionLength {
+  return value === null || (typeof value === "number" && validSessionLengths.has(value))
+    ? value as SessionLength
+    : null;
+}
+
 const initialSettings: SettingsState = {
   enabled: { addition: true, subtraction: false, multiplication: false, division: false },
   ranges: { addition: "1-9", subtraction: "1-9", multiplication: "1-9", division: "1-9" },
   answerTimes: { addition: 30, subtraction: 30, multiplication: 30, division: 30 },
+  sessionLength: null,
   multiplication: { methods: [], multipliers: [], tables: [] },
   addition: {
     mode: "custom",
@@ -299,6 +319,7 @@ function readSettings(): SettingsState {
           normalizeAnswerTime(parsed.answerTimes?.[operation], legacyAnswerTime),
         ]),
       ) as AnswerTimes,
+      sessionLength: normalizeSessionLength(parsed.sessionLength),
       multiplication: {
         methods: Array.isArray(savedMultiplication.methods)
           ? savedMultiplication.methods.filter((method): method is MultiplicationMethodId => validMultiplicationMethods.has(method))
@@ -312,7 +333,9 @@ function readSettings(): SettingsState {
       },
       addition: {
         // Переводит удалённый пресет в эквивалентные ручные настройки без смены поведения.
-        mode: savedAdditionMode === "custom" || wasSimplePreset ? "custom" : "mixed",
+        mode: savedAdditionMode === "chain"
+          ? "chain"
+          : savedAdditionMode === "custom" || wasSimplePreset ? "custom" : "mixed",
         carry: savedAddition.carry === "no" || savedAddition.carry === "yes" ? savedAddition.carry : "any",
         carryPlace: isAdditionCarryPlace(savedAddition.carryPlace) ? savedAddition.carryPlace : "any",
         taskKind: wasSimplePreset
@@ -502,7 +525,9 @@ function ArithmeticPage() {
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
-  const additionPreviewAddendCount = settings.addition.mode === "mixed" ? 2 : settings.addition.addends;
+  const additionPreviewAddendCount = settings.addition.mode === "mixed"
+    ? 2
+    : settings.addition.mode === "chain" ? 3 : settings.addition.addends;
   const additionPreviewProblem = useMemo(
     () => createStaticAdditionPreview(settings.ranges.addition, settings.addition),
     [
@@ -531,6 +556,12 @@ function ArithmeticPage() {
   const [timerMenuMaxHeight, setTimerMenuMaxHeight] = useState(320);
   const [started, setStarted] = useState(() => restoredPracticeSession?.started ?? false);
   const [paused, setPaused] = useState(() => restoredPracticeSession?.paused ?? false);
+  const [sessionComplete, setSessionComplete] = useState(false);
+  const [sessionTarget, setSessionTarget] = useState<SessionLength>(
+    () => restoredPracticeSession?.sessionTarget ?? null,
+  );
+  const [chainStep, setChainStep] = useState<0 | 1>(() => restoredPracticeSession?.chainStep ?? 0);
+  const [chainHadError, setChainHadError] = useState(() => restoredPracticeSession?.chainHadError ?? false);
   const [elapsed, setElapsed] = useState(() => restoredPracticeSession?.elapsed ?? 0);
   const [remaining, setRemaining] = useState(() => restoredPracticeSession?.remaining ?? 30);
   const remainingRef = useRef(restoredPracticeSession?.remaining ?? 30);
@@ -823,13 +854,19 @@ function ArithmeticPage() {
       correct,
       incorrect,
       generatorHistory: generatorHistorySnapshot,
+      sessionTarget,
+      chainStep,
+      chainHadError,
     };
     try {
       sessionStorage.setItem(practiceSessionStorageKey, JSON.stringify(snapshot));
     } catch {
       // Тренировка продолжает работать, даже если браузер запретил хранилище.
     }
-  }, [started, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect, answerFeedback]);
+  }, [
+    started, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect,
+    answerFeedback, sessionTarget, chainStep, chainHadError,
+  ]);
 
   // Очищает снимок сессии при окончательном уходе со страницы тренировки.
   useEffect(() => () => clearStoredPracticeSession(), []);
@@ -847,7 +884,7 @@ function ArithmeticPage() {
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
     if (isTouchDevice && !hasUserFocusedAnswerRef.current) return;
     inputRef.current?.focus();
-  }, [started, paused, settingsOpen, problem, answerFeedback]);
+  }, [started, paused, settingsOpen, settings, problem, answerFeedback, chainStep]);
 
   // Выравнивает индикатор активной вкладки после изменения ширины вкладок или окна.
   useLayoutEffect(() => {
@@ -990,17 +1027,27 @@ function ArithmeticPage() {
   // Считает время на текущий ответ и автоматически отмечает истечение лимита как ошибку.
   useEffect(() => {
     if (!started || paused || settingsOpen || answerFeedback === "correct") return;
+    if (
+      settings.addition.mode === "chain" &&
+      problem.operation === "addition" &&
+      problem.terms?.length === 3 &&
+      (answerFeedback === "incorrect" || answerFeedback === "skipped")
+    ) return;
     const answerTime = settings.answerTimes[problem.operation];
     if (answerTime === null) return;
     const timer = window.setInterval(() => {
       const nextRemaining = remainingRef.current - 1;
       if (nextRemaining <= 0) {
-        setIncorrect((count) => count + 1);
-        setAnswerFeedback("incorrect");
-        const nextProblem = makeNextExercise(settings, problemHistoryRef.current!);
-        setProblem(nextProblem);
-        setAnswer("");
-        setAnswerTimeRemaining(settings.answerTimes[nextProblem.operation] ?? 30);
+        if (
+          settings.addition.mode === "chain" &&
+          problem.operation === "addition" &&
+          problem.terms?.length === 3
+        ) {
+          handleChainFailure("incorrect");
+        } else {
+          setAnswerFeedback("incorrect");
+          completeCurrentProblem(false);
+        }
       } else {
         setAnswerTimeRemaining(nextRemaining);
       }
@@ -1011,6 +1058,15 @@ function ArithmeticPage() {
   // Вычисляет подписи, прогресс и признаки, зависящие от текущих настроек и примера.
   const currentRange = settings.ranges[selectedTab];
   const currentRangeLabel = rangeOptions.find((option) => option.id === currentRange)?.display ?? "1–9";
+  const isAdditionChain = started &&
+    !settingsOpen &&
+    problem.operation === "addition" &&
+    settings.addition.mode === "chain" &&
+    problem.terms?.length === 3;
+  const activeProblem = isAdditionChain ? getAdditionChainStep(problem, chainStep) : problem;
+  const activeProblemExpression = getProblemExpression(activeProblem);
+  const chainFeedbackLocked = isAdditionChain &&
+    (answerFeedback === "incorrect" || answerFeedback === "skipped");
   const currentAnswerTime = settings.answerTimes[problem.operation];
   const answerDuration = currentAnswerTime ?? 30;
   const progress = currentAnswerTime === null ? 1 : Math.max(0, Math.min(1, remaining / answerDuration));
@@ -1052,8 +1108,10 @@ function ArithmeticPage() {
         ? "Без ограничения"
         : "На один пример";
   const previewExpression = getProblemExpression(previewProblem);
-  const problemExpression = getProblemExpression(problem);
-  const hasLongEquation = problemExpression.length > 10 || String(Math.abs(problem.answer)).length > 4;
+  const additionPreviewDisplayedProblem = settings.addition.mode === "chain"
+    ? getAdditionChainStep(additionPreviewProblem, 0)
+    : additionPreviewProblem;
+  const hasLongEquation = activeProblemExpression.length > 10 || String(Math.abs(activeProblem.answer)).length > 4;
 
   // При открытии списка чисел показывает выбранную строку.
   useEffect(() => {
@@ -1137,7 +1195,7 @@ function ArithmeticPage() {
     clearSaveStatusTimer(section);
     setSaveStatuses((current) => {
       const next = { ...current, [section]: "saved" as const };
-      for (const sectionName of ["mode", "numbers", "timer"] as const) {
+      for (const sectionName of ["mode", "numbers", "timer", "session"] as const) {
         if (next[sectionName] === "error") delete next[sectionName];
       }
       return next;
@@ -1168,6 +1226,11 @@ function ArithmeticPage() {
     }
   }
 
+  /** Сохраняет цель занятия для следующих запусков, не меняя лимит текущей серии. */
+  function setSessionLength(sessionLength: SessionLength) {
+    updateSettings({ ...settings, sessionLength }, "session");
+  }
+
   /** Переключает арифметическое действие, не позволяя выключить последнее активное. */
   function toggleOperation(operation: Operation) {
     const enabledCount = operations.filter((item) => settings.enabled[item]).length;
@@ -1178,7 +1241,7 @@ function ArithmeticPage() {
 
   /** Keeps a targeted carry only while the selected number lengths can still produce it. */
   function reconcileAdditionCarryPlace(addition: AdditionSettings, range: RangeKey) {
-    if (addition.mode !== "custom" || addition.carry !== "yes" || addition.carryPlace === "any") {
+    if (addition.mode === "mixed" || addition.carry !== "yes" || addition.carryPlace === "any") {
       setAdditionCarryPlaceNotice("");
       return addition;
     }
@@ -1444,6 +1507,10 @@ function ArithmeticPage() {
     setIncorrect(0);
     setAnswerFeedback(null);
     setElapsed(0);
+    setSessionTarget(settings.sessionLength);
+    setSessionComplete(false);
+    setChainStep(0);
+    setChainHadError(false);
     setAnswerTimeRemaining(settings.answerTimes[firstProblem.operation] ?? 30);
     setAnswer("");
     setStarted(true);
@@ -1456,18 +1523,71 @@ function ArithmeticPage() {
     const nextProblem = makeNextExercise(currentSettings, problemHistoryRef.current!);
     setProblem(nextProblem);
     setAnswer("");
+    setChainStep(0);
+    setChainHadError(false);
     setAnswerTimeRemaining(currentSettings.answerTimes[nextProblem.operation] ?? 30);
   }
 
-  /** Засчитывает верный ответ и с небольшой задержкой показывает следующий пример. */
+  /** Засчитывает одно завершённое задание или завершает ограниченную серию. */
+  function completeCurrentProblem(isCorrect: boolean) {
+    if (isCorrect) setCorrect((value) => value + 1);
+    else setIncorrect((value) => value + 1);
+
+    const completedCount = correct + incorrect + 1;
+    if (sessionTarget !== null && completedCount >= sessionTarget) {
+      setAnswerFeedback(null);
+      setAnswer("");
+      setStarted(false);
+      setPaused(false);
+      setSessionComplete(true);
+      setChainStep(0);
+      setChainHadError(false);
+      return;
+    }
+    advanceToNextProblem();
+  }
+
+  /** Переходит ко второму шагу цепочки или завершает всю цепочку как одно задание. */
+  function advanceAdditionChain(isCorrect: boolean) {
+    if (chainStep === 0) {
+      if (!isCorrect) setChainHadError(true);
+      setChainStep(1);
+      setAnswer("");
+      setAnswerFeedback(null);
+      setAnswerTimeRemaining(settingsRef.current.answerTimes.addition ?? 30);
+      return;
+    }
+
+    const chainIsCorrect = isCorrect && !chainHadError;
+    setChainStep(0);
+    setChainHadError(false);
+    setAnswerFeedback(null);
+    completeCurrentProblem(chainIsCorrect);
+  }
+
+  /** Показывает неверный промежуточный результат, затем продолжает цепочку. */
+  function handleChainFailure(feedback: "incorrect" | "skipped") {
+    if (answerAdvanceTimerRef.current !== undefined || !started || paused) return;
+    setChainHadError(true);
+    setAnswerFeedback(feedback);
+    answerAdvanceTimerRef.current = window.setTimeout(() => {
+      answerAdvanceTimerRef.current = undefined;
+      advanceAdditionChain(false);
+    }, 900);
+  }
+
+  /** Принимает ответ и затем меняет шаг либо показывает следующее задание. */
   function scheduleCorrectAnswer() {
     if (answerAdvanceTimerRef.current !== undefined || !started || paused) return;
-    setCorrect((value) => value + 1);
     setAnswerFeedback("correct");
     answerAdvanceTimerRef.current = window.setTimeout(() => {
       answerAdvanceTimerRef.current = undefined;
-      setAnswerFeedback(null);
-      advanceToNextProblem();
+      if (isAdditionChain) {
+        advanceAdditionChain(true);
+      } else {
+        setAnswerFeedback(null);
+        completeCurrentProblem(true);
+      }
     }, 260);
   }
 
@@ -1479,7 +1599,7 @@ function ArithmeticPage() {
     if (
       rawAnswer === nextAnswer &&
       nextAnswer.trim() &&
-      Number(nextAnswer.trim().replace(",", ".")) === problem.answer
+      Number(nextAnswer.trim().replace(",", ".")) === activeProblem.answer
     ) {
       scheduleCorrectAnswer();
     }
@@ -1487,7 +1607,7 @@ function ArithmeticPage() {
 
   /** Обрабатывает нажатия виртуальной цифровой клавиатуры на сенсорных устройствах. */
   function pressMobileAnswerKey(key: string) {
-    if (paused || answerFeedback === "correct") return;
+    if (paused || answerFeedback === "correct" || chainFeedbackLocked) return;
     inputRef.current?.focus({ preventScroll: true });
     if (key === "backspace") {
       updateAnswer(answer.slice(0, -1));
@@ -1503,7 +1623,7 @@ function ArithmeticPage() {
 
   /** Отправляет форму для пропуска примера с мобильной клавиатуры. */
   function skipFromMobileKeypad() {
-    if (paused || answerFeedback === "correct") return;
+    if (paused || answerFeedback === "correct" || chainFeedbackLocked) return;
     inputRef.current?.form?.requestSubmit();
   }
 
@@ -1512,14 +1632,17 @@ function ArithmeticPage() {
     event.preventDefault();
     if (!started || paused || answerAdvanceTimerRef.current !== undefined) return;
     const trimmedAnswer = answer.trim();
-    const isCorrect = trimmedAnswer !== "" && Number(trimmedAnswer.replace(",", ".")) === problem.answer;
+    const isCorrect = trimmedAnswer !== "" && Number(trimmedAnswer.replace(",", ".")) === activeProblem.answer;
     if (isCorrect) {
       scheduleCorrectAnswer();
       return;
     }
-    setIncorrect((value) => value + 1);
+    if (isAdditionChain) {
+      handleChainFailure(trimmedAnswer ? "incorrect" : "skipped");
+      return;
+    }
     setAnswerFeedback(trimmedAnswer ? "incorrect" : "skipped");
-    advanceToNextProblem();
+    completeCurrentProblem(false);
   }
 
   // Поле ответа используется и в обычном выражении, и на месте пропущенного слагаемого.
@@ -1546,12 +1669,12 @@ function ArithmeticPage() {
       onContextMenu={(event) => event.preventDefault()}
       onChange={(event) => updateAnswer(event.target.value)}
       placeholder="?"
-      aria-label={problem.missingAddendIndex === undefined
-        ? `Ответ для примера ${problemExpression}`
-        : `Пропущенное число в примере ${problemExpression}`}
+      aria-label={activeProblem.missingAddendIndex === undefined
+        ? `Ответ для примера ${activeProblemExpression}`
+        : `Пропущенное число в примере ${activeProblemExpression}`}
       aria-describedby="answer-behavior-hint"
       autoComplete="off"
-      disabled={paused || answerFeedback === "correct"}
+      disabled={paused || answerFeedback === "correct" || chainFeedbackLocked}
       data-testid="input-answer"
     />
   );
@@ -1745,6 +1868,21 @@ function ArithmeticPage() {
                     <small>Выберите задание, длину и перенос.</small>
                   </span>
                 </label>
+                <label className="addition-mode-option" data-active={settings.addition.mode === "chain"}>
+                  <input
+                    type="radio"
+                    name="addition-practice-mode"
+                    value="chain"
+                    checked={settings.addition.mode === "chain"}
+                    onChange={() => setAdditionPracticeMode("chain")}
+                    data-testid="radio-addition-chain"
+                  />
+                  <span className="addition-mode-radio" aria-hidden="true" />
+                  <span className="addition-mode-copy">
+                    <strong>Цепочка</strong>
+                    <small>Сначала сложите два числа, затем прибавьте третье.</small>
+                  </span>
+                </label>
               </div>
               {settings.addition.mode === "custom" && (
                 <div className="addition-custom-settings" data-testid="addition-custom-settings">
@@ -1924,7 +2062,7 @@ function ArithmeticPage() {
                       )}
                     </div>
               </div>
-              {settings.addition.mode === "custom" && (
+              {settings.addition.mode !== "mixed" && (
                 <div className="addition-custom-settings addition-carry-settings">
                   <div className="addition-settings-group">
                     <h3 className="addition-settings-group-title">Перенос между разрядами</h3>
@@ -2000,7 +2138,9 @@ function ArithmeticPage() {
                   <span>Образец задания</span>
                   <div className="addition-example-meta">
                     <small data-testid="addition-example-note">
-                      {settings.addition.mode === "mixed"
+                      {settings.addition.mode === "chain"
+                        ? "Шаг 1 из 2"
+                        : settings.addition.mode === "mixed"
                         ? "Вариант смешанного режима"
                         : "По выбранным настройкам"}
                     </small>
@@ -2011,12 +2151,12 @@ function ArithmeticPage() {
                 </div>
                 <FittedEquation>
                 <div
-                  key={getProblemExpression(additionPreviewProblem)}
+                  key={getProblemExpression(additionPreviewDisplayedProblem)}
                   className="addition-example-equation addition-example-equation-updated"
-                  aria-label={`Пример: ${getProblemExpression(additionPreviewProblem)}`}
+                  aria-label={`Пример: ${getProblemExpression(additionPreviewDisplayedProblem)}`}
                   data-testid="addition-example-preview"
                 >
-                  <AdditionEquation problem={additionPreviewProblem} />
+                  <AdditionEquation problem={additionPreviewDisplayedProblem} />
                 </div>
                 </FittedEquation>
                 {(settings.addition.digitLengthMode === "different" || settings.ranges.addition === "off") && (
@@ -2197,8 +2337,68 @@ function ArithmeticPage() {
               )}
             </div>
           </div>
+          <section className="session-series-settings" aria-labelledby="session-series-title" data-testid="session-series-settings">
+            <div className="session-series-heading">
+              <div>
+                <h3 id="session-series-title">Серия</h3>
+                <p>Учитываются все включённые действия.</p>
+              </div>
+              <span className="session-series-save-slot">
+                <SaveNotice section="session" status={saveStatuses.session} />
+              </span>
+            </div>
+            <div className="session-series-options" role="group" aria-label="Количество примеров в серии">
+              {([
+                [null, "Без лимита"],
+                [10, "10 примеров"],
+                [20, "20 примеров"],
+                [50, "50 примеров"],
+              ] as const).map(([length, label]) => (
+                <button
+                  className="addition-option-button"
+                  type="button"
+                  key={length ?? "unlimited"}
+                  aria-pressed={settings.sessionLength === length}
+                  onClick={() => setSessionLength(length)}
+                  data-testid={`session-length-${length ?? "unlimited"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {started && <p className="session-series-hint">Изменения применятся в следующем занятии.</p>}
+          </section>
           <div className="close-row">
             <button className="primary-button close-button" onClick={toggleSettings} data-testid="button-close-settings">Закрыть</button>
+          </div>
+        </section>
+      ) : sessionComplete ? (
+        <section className="session-complete-page" data-testid="panel-session-complete" aria-labelledby="session-complete-title">
+          <div className="session-complete-card">
+            <span className="session-complete-eyebrow">Серия завершена</span>
+            <h1 id="session-complete-title">{sessionTarget} примеров</h1>
+            <div className="session-complete-results" aria-label="Итог серии">
+              <div>
+                <span>Верно</span>
+                <strong data-testid="session-result-correct">{correct}</strong>
+              </div>
+              <div>
+                <span>Ошибок</span>
+                <strong data-testid="session-result-incorrect">{incorrect}</strong>
+              </div>
+              <div>
+                <span>Время</span>
+                <strong data-testid="session-result-time">{formatClock(elapsed)}</strong>
+              </div>
+            </div>
+            <div className="session-complete-actions">
+              <button className="primary-button" type="button" onClick={startSession} data-testid="button-session-restart">
+                Повторить серию
+              </button>
+              <button className="secondary-button" type="button" onClick={toggleSettings} data-testid="button-session-settings">
+                Настройки
+              </button>
+            </div>
           </div>
         </section>
       ) : started ? (
@@ -2211,10 +2411,13 @@ function ArithmeticPage() {
               </div>
               <div
                 className="quiet-task"
-                aria-label={`Задание ${correct + incorrect + (answerFeedback === "correct" ? 0 : 1)}`}
+                aria-label={`Задание ${correct + incorrect + 1}${sessionTarget === null ? "" : ` из ${sessionTarget}`}`}
               >
                 <span>Задание</span>
-                <strong>{String(correct + incorrect + (answerFeedback === "correct" ? 0 : 1)).padStart(2, "0")}</strong>
+                <strong>
+                  {String(correct + incorrect + 1).padStart(2, "0")}
+                  {sessionTarget !== null && <small> / {sessionTarget}</small>}
+                </strong>
               </div>
             </div>
 
@@ -2226,10 +2429,10 @@ function ArithmeticPage() {
                   </span>
                   <span
                     className="quiet-correct-answer"
-                    aria-label={`Ответ примера: ${formatMathNumber(problem.answer)}`}
+                    aria-label={`Ответ примера: ${formatMathNumber(activeProblem.answer)}`}
                     data-testid="text-correct-answer"
                   >
-                    Ответ: {formatMathNumber(problem.answer)}
+                    Ответ: {formatMathNumber(activeProblem.answer)}
                   </span>
                 </div>
                 <div className="quiet-tools">
@@ -2260,12 +2463,12 @@ function ArithmeticPage() {
                     <PracticeHelpDialog
                       open={practiceHelpOpen}
                       onOpenChange={setPracticeHelpDialogOpen}
-                      operation={problem.operation}
-                      left={problem.left}
-                      right={problem.right}
-                      answer={problem.answer}
-                      terms={problem.terms}
-                      missingAddendIndex={problem.missingAddendIndex}
+                      operation={activeProblem.operation}
+                      left={activeProblem.left}
+                      right={activeProblem.right}
+                      answer={activeProblem.answer}
+                      terms={activeProblem.terms}
+                      missingAddendIndex={activeProblem.missingAddendIndex}
                     />
                   </div>
                 </div>
@@ -2297,24 +2500,29 @@ function ArithmeticPage() {
                 )}
 
                 <form className="quiet-answer-form" onSubmit={submitAnswer}>
+                  {isAdditionChain && (
+                    <div className="quiet-chain-step" data-testid="text-chain-step">
+                      Шаг {chainStep + 1} из 2
+                    </div>
+                  )}
                   <FittedEquation>
                   <div
-                    className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${problem.operation === "addition" ? "is-addition-equation" : ""}`}
-                    aria-label={problem.operation === "addition" ? `Пример ${problemExpression}` : undefined}
+                    className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${activeProblem.operation === "addition" ? "is-addition-equation" : ""}`}
+                    aria-label={activeProblem.operation === "addition" ? `Пример ${activeProblemExpression}` : undefined}
                     data-testid={problem.operation === "addition" ? "text-problem" : undefined}
                   >
-                    {problem.operation === "addition" ? (
-                      <AdditionEquation problem={problem} answerField={answerInput} />
+                    {activeProblem.operation === "addition" ? (
+                      <AdditionEquation problem={activeProblem} answerField={answerInput} />
                     ) : (
                       <>
-                        <span className="quiet-expression" data-testid="text-problem">{problemExpression}</span>
+                        <span className="quiet-expression" data-testid="text-problem">{activeProblemExpression}</span>
                         <span className="quiet-equals" aria-hidden="true">=</span>
                         {answerInput}
                       </>
                     )}
                   </div>
                   </FittedEquation>
-                  {(answerFeedback === "correct" || answerFeedback === "incorrect" || paused) && (
+                  {(answerFeedback === "correct" || answerFeedback === "incorrect" || (isAdditionChain && answerFeedback === "skipped") || paused) && (
                     <p
                       className={`quiet-feedback ${answerFeedback ? `is-${answerFeedback}` : ""}`}
                       id="answer-behavior-hint"
@@ -2323,7 +2531,9 @@ function ArithmeticPage() {
                     >
                       {answerFeedback === "correct"
                         ? "Верно"
-                        : answerFeedback === "incorrect" ? "Неверно — следующий пример" : "Занятие на паузе"}
+                        : isAdditionChain && (answerFeedback === "incorrect" || answerFeedback === "skipped")
+                          ? `Промежуточный итог: ${formatMathNumber(activeProblem.answer)}`
+                          : answerFeedback === "incorrect" ? "Неверно — следующий пример" : "Занятие на паузе"}
                     </p>
                   )}
                 </form>
@@ -2336,7 +2546,7 @@ function ArithmeticPage() {
                           className={`quiet-mobile-key ${key.value === "backspace" ? "is-edit" : ""}`}
                           type="button"
                           aria-label={key.ariaLabel ?? key.label}
-                          disabled={paused || answerFeedback === "correct"}
+                          disabled={paused || answerFeedback === "correct" || chainFeedbackLocked}
                           onPointerDown={(event) => event.preventDefault()}
                           onClick={() => pressMobileAnswerKey(key.value)}
                           data-testid={`keypad-key-${key.value}`}
@@ -2349,7 +2559,7 @@ function ArithmeticPage() {
                       className="quiet-mobile-keypad-skip"
                       type="button"
                       aria-label="Пропустить пример и засчитать ошибку"
-                      disabled={paused || answerFeedback === "correct"}
+                      disabled={paused || answerFeedback === "correct" || chainFeedbackLocked}
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={skipFromMobileKeypad}
                       data-testid="keypad-skip"

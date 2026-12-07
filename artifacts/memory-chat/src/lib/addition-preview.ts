@@ -132,7 +132,8 @@ function stableHiddenIndex(lengths: number[], seed: number) {
 /** Returns a repeatable, constraint-valid example for the selected addition settings. */
 export function createStaticAdditionPreview(range: RangeKey, settings: AdditionSettings): Problem {
   const mixedMode = settings.mode === "mixed";
-  const count = mixedMode ? 2 : settings.addends;
+  const chainMode = settings.mode === "chain";
+  const count = mixedMode ? 2 : chainMode ? 3 : settings.addends;
   const carry = !mixedMode && settings.carry === "yes";
   const carryPlace = carry ? settings.carryPlace : "any";
   if (carryPlace !== "any" && !getAvailableAdditionCarryPlaces(range, settings).includes(carryPlace)) {
@@ -141,7 +142,7 @@ export function createStaticAdditionPreview(range: RangeKey, settings: AdditionS
   const seed = hashSeed([
     range,
     settings.mode,
-    mixedMode ? "missing" : settings.taskKind,
+    mixedMode ? "missing" : chainMode ? "chain" : settings.taskKind,
     carry ? carryPlace : "no-carry",
     count,
     settings.digitLengthMode,
@@ -177,7 +178,7 @@ export function createStaticAdditionPreview(range: RangeKey, settings: AdditionS
 
   const terms = createOperands(lengths, carry, seed, carryPlace);
   const total = terms.reduce((sum, term) => sum + term, 0);
-  const missingAddendIndex = mixedMode || settings.taskKind === "missing"
+  const missingAddendIndex = mixedMode || (!chainMode && settings.taskKind === "missing")
     ? stableHiddenIndex(lengths, seed >>> 1)
     : undefined;
 

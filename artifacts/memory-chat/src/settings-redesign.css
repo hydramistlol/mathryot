@@ -3039,3 +3039,68 @@
     width: 100%;
   }
 }
+
+.session-series-settings {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 15px;
+  border: 1px solid #e2e9f0;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.session-series-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.session-series-save-slot {
+  display: block;
+  flex: 0 0 68px;
+  min-height: 15px;
+  text-align: right;
+}
+
+.session-series-heading h3 {
+  margin: 0;
+  color: #365778;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.session-series-heading p,
+.session-series-hint {
+  margin: 4px 0 0;
+  color: #8998a8;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.session-series-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.session-series-options .addition-option-button {
+  min-width: 0;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.session-series-hint {
+  margin-top: 0;
+}
+
+@media (max-width: 560px) {
+  .session-series-settings {
+    padding: 12px;
+  }
+
+  .session-series-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
