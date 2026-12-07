@@ -141,6 +141,24 @@ test("addition chain honors every available carry position", () => {
   }
 });
 
+test("four-digit chain preview survives sparse no-carry settings", () => {
+  for (const carry of ["any", "no"] as const) {
+    const config = {
+      ...settings("addition", "1000-9999").addition,
+      mode: "chain" as const,
+      carry,
+      digitLengthMode: "same" as const,
+      digitLengths: [2, 4],
+    };
+    const preview = createStaticAdditionPreview("1000-9999", config);
+    const terms = operands(preview);
+    assert.equal(terms.length, 3);
+    assert.ok(terms.every((term) => String(term).length === 4));
+    assert.equal(additionHasCarry(terms), false);
+    assert.deepEqual(preview, createStaticAdditionPreview("1000-9999", config));
+  }
+});
+
 test("addition preview follows every same-length range and custom option", () => {
   let checked = 0;
   for (const range of ranges) for (const carry of ["any", "no", "yes"] as const) {

@@ -87,6 +87,91 @@ function quality(terms: number[]) {
   return score;
 }
 
+/** Finds a valid preview constructively when random sampling misses a sparse set of sums. */
+function constructOperands(
+  lengths: number[],
+  carry: boolean,
+  seed: number,
+  carryPlace: AdditionSettings["carryPlace"],
+) {
+  const random = seededRandom(seed ^ 0x9e3779b9);
+  const terms = Array(lengths.length).fill(0);
+  const usedDigits = lengths.map(() => new Set<number>());
+  const targetPlace = carryPlace === "any" ? null : getAdditionCarryPlaceValue(carryPlace);
+  const maxLength = Math.max(...lengths);
+  let visitedNodes = 0;
+
+  const visitColumn = (
+    column: number,
+    carryIn: number,
+    hasCarry: boolean,
+    targetReached: boolean,
+  ): number[] | undefined => {
+    if (column === maxLength) {
+      if (
+        hasCarry !== carry ||
+        (targetPlace !== null && !targetReached) ||
+        new Set(terms).size !== terms.length
+      ) return undefined;
+      return [...terms];
+    }
+
+    const active = lengths.flatMap((length, index) => length > column ? [index] : []);
+    const digits = Array(active.length).fill(0);
+
+    const assignDigit = (activeIndex: number, columnSum: number): number[] | undefined => {
+      visitedNodes += 1;
+      if (visitedNodes > 100_000) return undefined;
+
+      if (activeIndex === active.length) {
+        const columnTotal = columnSum + carryIn;
+        const carryOut = Math.floor(columnTotal / 10);
+        const targetCarry = targetPlace === 10 ** column;
+        if (!carry && carryOut > 0) return undefined;
+        if (targetCarry && carryOut === 0) return undefined;
+
+        for (let index = 0; index < active.length; index += 1) {
+          terms[active[index]] += digits[index] * 10 ** column;
+        }
+        const result = visitColumn(
+          column + 1,
+          carryOut,
+          hasCarry || carryOut > 0,
+          targetReached || (targetCarry && carryOut > 0),
+        );
+        if (result) return result;
+        for (let index = 0; index < active.length; index += 1) {
+          terms[active[index]] -= digits[index] * 10 ** column;
+        }
+        return undefined;
+      }
+
+      const termIndex = active[activeIndex];
+      const isLeadingDigit = column === lengths[termIndex] - 1;
+      const choices = Array.from({ length: 10 }, (_, digit) => digit)
+        .filter((digit) => (!isLeadingDigit || digit > 0) && !usedDigits[termIndex].has(digit));
+      for (let index = choices.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(random() * (index + 1));
+        [choices[index], choices[swapIndex]] = [choices[swapIndex], choices[index]];
+      }
+
+      for (const digit of choices) {
+        usedDigits[termIndex].add(digit);
+        digits[activeIndex] = digit;
+        const result = assignDigit(activeIndex + 1, columnSum + digit);
+        usedDigits[termIndex].delete(digit);
+        if (result) return result;
+        if (visitedNodes > 100_000) return undefined;
+      }
+      return undefined;
+    };
+
+    return assignDigit(0, 0);
+  };
+
+  return visitColumn(0, 0, false, false);
+}
+
 function createOperands(
   lengths: number[],
   carry: boolean,
@@ -115,6 +200,8 @@ function createOperands(
   if (hasCarry(fallback) === carry
     && new Set(fallback).size === fallback.length
     && (!carry || carryPlace === "any" || hasCarryAtPlace(fallback, carryPlace))) return fallback;
+  const constructed = constructOperands(lengths, carry, seed, carryPlace);
+  if (constructed) return constructed;
   throw new Error(`Не удалось составить образец сложения: ${lengths.join(",")} разряда`);
 }
 
