@@ -21,6 +21,7 @@ import MathCategoriesPage from "./pages/math-categories";
 import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
 import FittedEquation from "./components/fitted-equation";
+import { createStaticAdditionPreview } from "./lib/addition-preview";
 import {
   createGeneratorHistory,
   nextProblem as makeNextExercise,
@@ -323,60 +324,12 @@ function readSettings(): SettingsState {
   }
 }
 
-function getOrderedMixedDigitLengths(allowedLengths: number[]) {
-  const selected = [3, 2, 4, 1].filter((digits) => allowedLengths.includes(digits));
-  return selected.length >= 2 ? selected : [3, 2, 4, 1];
-}
-
-/** Выбирает стабильные разрядности для образца; одинаковые настройки дают один пример. */
-function getStaticMixedDigitLengths(allowedLengths: number[], count: number) {
-  const available = getOrderedMixedDigitLengths(allowedLengths);
-  return Array.from({ length: count }, (_, index) => available[index % available.length]);
-}
-
 const mixedDigitSampleNumbers: Record<number, number[]> = {
   1: [7, 5, 2],
   2: [24, 31, 12],
   3: [437, 258, 124],
   4: [2741, 4162, 1324],
 };
-
-/** Создаёт неизменный образец с разными разрядностями и выбранным переносом. */
-function createStaticAdditionOperands(digitLengths: number[], carryMode: "no" | "yes") {
-  const digitsByTerm = digitLengths.map((digitLength, termIndex) =>
-    Array.from({ length: digitLength }, (_, position) =>
-      position === digitLength - 1 ? 1 + (termIndex % 3) : 0,
-    ),
-  );
-
-  if (carryMode === "yes") {
-    digitsByTerm.forEach((digits, termIndex) => {
-      digits[0] = termIndex === 0 ? 9 : 1;
-      for (let position = 1; position < digits.length - 1; position += 1) {
-        digits[position] = 2 + ((termIndex + position) % 5);
-      }
-    });
-  } else {
-    const maximumLength = Math.max(...digitLengths);
-    for (let position = 0; position < maximumLength; position += 1) {
-      const termIndexes = digitLengths
-        .map((digitLength, index) => (digitLength > position ? index : -1))
-        .filter((index) => index >= 0);
-      const minimumDigits = termIndexes.map((index) =>
-        position === digitLengths[index] - 1 ? 1 : 0,
-      );
-      let remainingExtra = 9 - minimumDigits.reduce((sum, digit) => sum + digit, 0);
-      termIndexes.forEach((termIndex, offset) => {
-        const minimumDigit = minimumDigits[offset];
-        const extra = Math.min((termIndex + position + 2) % 4, remainingExtra);
-        digitsByTerm[termIndex][position] = minimumDigit + extra;
-        remainingExtra -= extra;
-      });
-    }
-  }
-
-  return digitsByTerm.map((digits) => Number([...digits].reverse().join("")));
-}
 
 /** Форматирует число для русскоязычного примера; дробную точку заменяет запятой. */
 function formatMathNumber(value: number) {
@@ -441,58 +394,6 @@ function AdditionEquation({
       </span>
     </>
   );
-}
-
-/**
- * Возвращает неизменный образец сложения для выбранных настроек.
- * Принимает диапазон и режим; возвращает пример для предпросмотра без случайной генерации.
- */
-function createStaticAdditionPreview(rangeKey: RangeKey, settings: AdditionSettings): Problem {
-  const samplesByRange: Record<RangeKey, {
-    noCarry: Record<2 | 3, number[]>;
-    carry: Record<2 | 3, number[]>;
-  }> = {
-    "1-9": {
-      noCarry: { 2: [3, 2], 3: [3, 2, 1] },
-      carry: { 2: [7, 8], 3: [7, 8, 6] },
-    },
-    "10-99": {
-      noCarry: { 2: [32, 23], 3: [32, 23, 14] },
-      carry: { 2: [37, 28], 3: [37, 28, 16] },
-    },
-    "100-999": {
-      noCarry: { 2: [323, 233], 3: [323, 233, 141] },
-      carry: { 2: [378, 187], 3: [378, 187, 116] },
-    },
-    "1000-9999": {
-      noCarry: { 2: [3332, 2323], 3: [3332, 2223, 1414] },
-      carry: { 2: [3778, 1877], 3: [3332, 2323, 1414] },
-    },
-    off: {
-      noCarry: { 2: [32, 23], 3: [32, 23, 14] },
-      carry: { 2: [37, 28], 3: [37, 28, 16] },
-    },
-  };
-  const taskKind = settings.mode === "mixed" ? "missing" : settings.taskKind;
-  const addendCount = settings.mode === "mixed" ? 2 : settings.addends;
-  const carryKey = settings.mode === "mixed" || settings.carry !== "yes" ? "noCarry" : "carry";
-  const terms = settings.digitLengthMode === "different"
-    ? createStaticAdditionOperands(
-        getStaticMixedDigitLengths(settings.digitLengths, addendCount),
-        carryKey === "carry" ? "yes" : "no",
-      )
-    : samplesByRange[rangeKey][carryKey][addendCount];
-  const total = terms.reduce((sum, term) => sum + term, 0);
-  const missingAddendIndex = taskKind === "missing" ? 1 : undefined;
-
-  return {
-    left: terms[0],
-    right: terms[1],
-    operation: "addition",
-    answer: missingAddendIndex === undefined ? total : terms[missingAddendIndex],
-    terms,
-    missingAddendIndex,
-  };
 }
 
 /**
@@ -1775,7 +1676,7 @@ function ArithmeticPage() {
               <div className="addition-practice-heading">
                 <div>
                   <h2 className="addition-practice-title" id="addition-practice-title">Формат примеров</h2>
-                  <p className="addition-practice-subtitle">Смешанный режим или настройка состава примеров.</p>
+                  <p className="addition-practice-subtitle">Сначала выберите режим, затем настройте состав и сложность.</p>
                 </div>
               </div>
               <div className="addition-mode-options" role="radiogroup" aria-label="Тип примеров">
@@ -1791,7 +1692,7 @@ function ArithmeticPage() {
                   <span className="addition-mode-radio" aria-hidden="true" />
                   <span className="addition-mode-copy">
                     <strong>Смешанные примеры</strong>
-                    <small>Суммы и пропущенное число; с переносом и без</small>
+                    <small>Два слагаемых: сумма и пропуск, примеры с переносом и без</small>
                   </span>
                 </label>
                 <label className="addition-mode-option" data-active={settings.addition.mode === "custom"}>
@@ -1806,44 +1707,17 @@ function ArithmeticPage() {
                   <span className="addition-mode-radio" aria-hidden="true" />
                   <span className="addition-mode-copy">
                     <strong>Настроить примеры</strong>
-                    <small>Выберите, что именно тренировать</small>
+                    <small>Настройте тип задания и его сложность</small>
                   </span>
                 </label>
               </div>
               {settings.addition.mode === "custom" && (
                 <div className="addition-custom-settings" data-testid="addition-custom-settings">
-                  <div className="addition-control">
-                    <span className="addition-control-label">Перенос через разряд</span>
-                    <div className="addition-control-options" role="group" aria-label="Перенос через разряд">
-                      {([
-                        ["any", "Любые"],
-                        ["no", "Без переноса"],
-                        ["yes", "С переносом"],
-                      ] as const).map(([value, label]) => (
-                        <button
-                          className="addition-option-button"
-                          type="button"
-                          key={value}
-                          aria-pressed={settings.addition.carry === value}
-                          onClick={() => updateAdditionSettings({ carry: value })}
-                          data-testid={`addition-carry-${value}`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="addition-control-hint">
-                      {settings.addition.carry === "any"
-                        ? "Могут встретиться примеры с переносом и без."
-                        : settings.addition.carry === "no"
-                          ? "В каждом разряде сумма цифр меньше 10."
-                          : "В одном из разрядов сумма цифр будет 10 или больше."}
-                    </p>
-                  </div>
-                  {settings.addition.mode === "custom" && (
-                    <>
+                  <div className="addition-settings-group">
+                    <h3 className="addition-settings-group-title">Содержание задания</h3>
+                    <div className="addition-settings-content-grid">
                       <div className="addition-control">
-                        <span className="addition-control-label">Что найти</span>
+                        <span className="addition-control-label">Что нужно найти</span>
                         <div className="addition-control-options addition-task-options" role="group" aria-label="Что найти в примере">
                           <button
                             className="addition-option-button"
@@ -1864,9 +1738,14 @@ function ArithmeticPage() {
                             Пропущенное число
                           </button>
                         </div>
+                        <p className="addition-control-hint">
+                          {settings.addition.taskKind === "sum"
+                            ? "Впишите результат сложения."
+                            : "Найдите скрытое слагаемое."}
+                        </p>
                       </div>
                       <div className="addition-control">
-                        <span className="addition-control-label">Сколько чисел складывать</span>
+                        <span className="addition-control-label">Количество слагаемых</span>
                         <div className="addition-control-options" role="group" aria-label="Количество слагаемых">
                           {([2, 3] as const).map((count) => (
                             <button
@@ -1881,18 +1760,53 @@ function ArithmeticPage() {
                             </button>
                           ))}
                         </div>
-                        <p className="addition-control-hint">Настройка действует и для суммы, и для пропуска.</p>
+                        <p className="addition-control-hint">Количество чисел в задании.</p>
                       </div>
-                    </>
-                  )}
+                    </div>
+                  </div>
+                  <div className="addition-settings-group">
+                    <h3 className="addition-settings-group-title">Перенос между разрядами</h3>
+                    <div className="addition-control-options" role="group" aria-label="Перенос через разряд">
+                      {([
+                        ["any", "Любые"],
+                        ["no", "Без переноса"],
+                        ["yes", "С переносом"],
+                      ] as const).map(([value, label]) => (
+                        <button
+                          className="addition-option-button"
+                          type="button"
+                          key={value}
+                          aria-pressed={settings.addition.carry === value}
+                          onClick={() => updateAdditionSettings({ carry: value })}
+                          data-testid={`addition-carry-${value}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="addition-control-hint">
+                      {settings.addition.carry === "any"
+                        ? "В тренировке будут примеры с переносом и без."
+                        : settings.addition.carry === "no"
+                          ? "Сумма цифр в каждом разряде меньше 10."
+                          : "Хотя бы в одном разряде сумма цифр — 10 или больше."}
+                    </p>
+                  </div>
                 </div>
               )}
               <div className="addition-example-card" ref={additionExampleCardRef} data-testid="addition-example-card">
                 <div className="addition-example-heading">
                   <span>Образец задания</span>
-                  {settings.ranges.addition === "off" && (
-                    <small data-testid="addition-example-range-label">Все разрядности</small>
-                  )}
+                  <div className="addition-example-meta">
+                    <small data-testid="addition-example-note">
+                      {settings.addition.mode === "mixed"
+                        ? "Вариант смешанного режима"
+                        : "По выбранным настройкам"}
+                    </small>
+                    {settings.addition.digitLengthMode === "same" && settings.ranges.addition === "off" && (
+                      <small data-testid="addition-example-range-label">Все разрядности</small>
+                    )}
+                  </div>
                 </div>
                 <FittedEquation>
                 <div
@@ -1915,14 +1829,16 @@ function ArithmeticPage() {
               <span className="section-caption-note">
                 {selectedTab === "multiplication"
                   ? multiplicationRangeHint
-            : "Выберите диапазон"}
+                  : selectedTab === "addition" && settings.addition.digitLengthMode === "different"
+                    ? "Выберите разрядности слагаемых ниже"
+                    : "Выберите диапазон чисел"}
               </span>
             </div>
             <SaveNotice section="numbers" status={saveStatuses.numbers} />
           </div>
           {selectedTab === "addition" && (
             <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
-              <span className="addition-control-label">Разрядность в примере</span>
+              <span className="addition-control-label">Разрядность слагаемых</span>
               <div className="addition-control-options" role="group" aria-label="Разрядность в примере">
                 <button
                   className="addition-option-button"
@@ -1948,7 +1864,11 @@ function ArithmeticPage() {
           <div className="addition-digit-mode-content" ref={additionDigitModeContentRef}>
           <div className={`setting-row ${selectedTab === "addition" && settings.addition.digitLengthMode === "different" ? "addition-mixed-digit-row" : ""}`}>
             <div className="range-setting-copy">
-              <span>{operationNames[selectedTab]}</span>
+              <span>
+                {selectedTab === "addition"
+                  ? settings.addition.digitLengthMode === "different" ? "Допустимые разрядности" : "Диапазон слагаемых"
+                  : operationNames[selectedTab]}
+              </span>
               {selectedTab === "subtraction" && (
                 <span className="range-setting-note">Из большего числа вычитается меньшее</span>
               )}

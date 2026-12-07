@@ -2610,13 +2610,33 @@
 
 .addition-custom-settings {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   margin-top: 9px;
   padding: 12px;
   border: 1px solid #e2ebf4;
   border-radius: 9px;
   background: #fbfdff;
   animation: refined-enter .2s ease-out both;
+}
+
+.addition-settings-group {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.addition-settings-group-title {
+  margin: 0;
+  color: #526b87;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.addition-settings-content-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .addition-control {
@@ -2790,6 +2810,14 @@
   gap: 10px;
 }
 
+.addition-example-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .addition-example-heading > span {
   color: #365476;
   font-size: 11px;
@@ -2800,6 +2828,10 @@
   color: #728ba6;
   font-size: 10px;
   text-align: right;
+}
+
+.addition-example-meta small {
+  line-height: 1.35;
 }
 
 .addition-example-equation {
@@ -2858,8 +2890,13 @@
   }
 
   .addition-custom-settings {
-    gap: 11px;
+    gap: 13px;
     padding: 10px;
+  }
+
+  .addition-settings-content-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
   }
 
   .addition-option-button {
@@ -2905,7 +2942,11 @@
   .addition-example-heading small {
     max-width: none;
     line-height: 1.35;
-    white-space: nowrap;
+  }
+
+  .addition-example-meta {
+    flex-wrap: wrap;
+    gap: 4px 7px;
   }
 }
 

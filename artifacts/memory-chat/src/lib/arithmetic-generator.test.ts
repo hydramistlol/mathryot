@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import test from "node:test";
+import { createStaticAdditionPreview } from "./addition-preview.ts";
 import {
   additionHasCarry, createGeneratorHistory, exerciseKey, nextProblem,
   operands, operandQuality, restoreGenerator, snapshotGenerator, displayedResult,
@@ -81,6 +82,96 @@ function validate(problem: Problem, config: GeneratorSettings) {
 }
 
 const ranges: RangeKey[] = ["1-9", "10-99", "100-999", "1000-9999", "off"];
+
+test("addition preview follows every same-length range and custom option", () => {
+  let checked = 0;
+  for (const range of ranges) for (const carry of ["any", "no", "yes"] as const) {
+    for (const taskKind of ["sum", "missing"] as const) for (const addends of [2, 3] as const) {
+      const config = settings("addition", range).addition;
+      Object.assign(config, { carry, taskKind, addends });
+      const preview = createStaticAdditionPreview(range, config);
+      const terms = operands(preview);
+      const total = terms.reduce((sum, term) => sum + term, 0);
+      assert.equal(terms.length, addends);
+      assert.equal(preview.missingAddendIndex !== undefined, taskKind === "missing");
+      assert.equal(preview.answer, taskKind === "missing" ? terms[preview.missingAddendIndex!] : total);
+      assert.equal(createStaticAdditionPreview(range, config).terms?.join(","), terms.join(","),
+        "preview should stay deterministic");
+      if (carry !== "any") assert.equal(additionHasCarry(terms), carry === "yes");
+      if (range !== "off") {
+        const digits = range === "1-9" ? 1 : range === "10-99" ? 2 : range === "100-999" ? 3 : 4;
+        assert.ok(terms.every((term) => String(term).length === digits));
+      }
+      assert.ok(terms.every((term) => new Set(String(term)).size === String(term).length));
+      assert.equal(new Set(terms).size, terms.length);
+      checked += 1;
+    }
+  }
+  console.log(`Static addition previews: ${checked} settings checked`);
+});
+
+test("custom preview honors selected digit lengths for every supported combination", () => {
+  let checked = 0;
+  for (let mask = 1; mask < 16; mask += 1) {
+    const digitLengths = [1, 2, 3, 4].filter((_, index) => mask & (1 << index));
+    if (digitLengths.length < 2) continue;
+    for (const addends of [2, 3] as const) for (const taskKind of ["sum", "missing"] as const) {
+      const config = settings("addition", "off").addition;
+      Object.assign(config, {
+        mode: "custom", addends, taskKind, digitLengthMode: "different", digitLengths,
+      });
+      for (const carry of ["any", "no", "yes"] as const) {
+        config.carry = carry;
+        const preview = createStaticAdditionPreview("off", config);
+        const terms = operands(preview);
+        const lengths = terms.map((term) => String(term).length);
+        assert.equal(terms.length, addends);
+        assert.ok(lengths.every((length) => digitLengths.includes(length)));
+        assert.equal(new Set(lengths).size, Math.min(addends, digitLengths.length));
+        assert.equal(additionHasCarry(terms), carry === "yes");
+        assert.equal(preview.missingAddendIndex !== undefined, taskKind === "missing");
+        assert.equal(preview.answer, taskKind === "missing"
+          ? terms[preview.missingAddendIndex!] : terms.reduce((sum, term) => sum + term, 0));
+        assert.deepEqual(preview, createStaticAdditionPreview("off", config));
+        checked += 1;
+      }
+    }
+  }
+  console.log(`Mixed-digit addition previews: ${checked} settings checked`);
+});
+
+test("mixed-mode preview stays representative while following selected range controls", () => {
+  let checked = 0;
+  for (const range of ranges) {
+    for (const digitLengthMode of ["same", "different"] as const) {
+      for (let mask = 1; mask < 16; mask += 1) {
+        const digitLengths = [1, 2, 3, 4].filter((_, index) => mask & (1 << index));
+        if (digitLengthMode === "different" && digitLengths.length < 2) continue;
+        const config = settings("addition", range).addition;
+        Object.assign(config, { mode: "mixed", addends: 3, taskKind: "sum",
+          carry: "yes", digitLengthMode, digitLengths });
+        const preview = createStaticAdditionPreview(range, config);
+        const terms = operands(preview);
+        const lengths = terms.map((term) => String(term).length);
+        assert.equal(terms.length, 2, "mixed mode preview represents its default two addends");
+        assert.notEqual(preview.missingAddendIndex, undefined,
+          "mixed mode preview represents the missing-number format");
+        assert.equal(additionHasCarry(terms), false,
+          "one stable representative should demonstrate the no-carry variant");
+        if (digitLengthMode === "same" && range !== "off") {
+          const digits = range === "1-9" ? 1 : range === "10-99" ? 2 : range === "100-999" ? 3 : 4;
+          assert.deepEqual(lengths, [digits, digits]);
+        } else if (digitLengthMode === "different") {
+          assert.ok(lengths.every((length) => digitLengths.includes(length)));
+          assert.equal(new Set(lengths).size, Math.min(2, digitLengths.length));
+        } else assert.equal(new Set(lengths).size, 1);
+        assert.equal(preview.answer, terms[preview.missingAddendIndex!]);
+        checked += 1;
+      }
+    }
+  }
+  console.log(`Mixed-mode addition previews: ${checked} settings checked`);
+});
 
 test("all addition ranges × carry × count × task: valid and no premature repeats", () => {
   let checked = 0;
