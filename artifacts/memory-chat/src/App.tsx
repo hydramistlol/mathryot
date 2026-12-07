@@ -1748,7 +1748,7 @@ function ArithmeticPage() {
               {settings.addition.mode === "custom" && (
                 <div className="addition-custom-settings" data-testid="addition-custom-settings">
                   <div className="addition-settings-group">
-                    <h3 className="addition-settings-group-title">Содержание задания</h3>
+                    <h3 className="addition-settings-group-title">Что будет в примере</h3>
                     <div className="addition-settings-content-grid">
                       <div className="addition-control">
                         <span className="addition-control-label">Что нужно найти</span>
@@ -1779,8 +1779,8 @@ function ArithmeticPage() {
                         </p>
                       </div>
                       <div className="addition-control">
-                        <span className="addition-control-label">Количество слагаемых</span>
-                        <div className="addition-control-options" role="group" aria-label="Количество слагаемых">
+                          <span className="addition-control-label">Сколько чисел сложить</span>
+                          <div className="addition-control-options" role="group" aria-label="Сколько чисел сложить">
                           {([2, 3] as const).map((count) => (
                             <button
                               className="addition-option-button"
@@ -1790,14 +1790,141 @@ function ArithmeticPage() {
                               onClick={() => updateAdditionSettings({ addends: count })}
                               data-testid={`addition-addends-${count}`}
                             >
-                              {count} слагаемых
+                              {count} числа
                             </button>
                           ))}
                         </div>
-                        <p className="addition-control-hint">Количество чисел в задании.</p>
+                          <p className="addition-control-hint">Сколько чисел будет в каждом примере.</p>
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+              <div className="addition-settings-group addition-number-settings">
+                    <h3 className="addition-settings-group-title">Размер чисел</h3>
+                    <p className="addition-control-hint">
+                      Выберите диапазон чисел или их длину для примеров.
+                    </p>
+                    <SaveNotice section="numbers" status={saveStatuses.numbers} />
+                    <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
+                      <span className="addition-control-label">Длина чисел</span>
+                      <div className="addition-control-options" role="group" aria-label="Длина чисел в примере">
+                        <button
+                          className="addition-option-button"
+                          type="button"
+                          aria-pressed={settings.addition.digitLengthMode === "same"}
+                          onClick={() => setAdditionDigitLengthMode("same")}
+                          data-testid="addition-digit-length-same"
+                        >
+                          Одинаковая длина
+                        </button>
+                        <button
+                          className="addition-option-button"
+                          type="button"
+                          aria-pressed={settings.addition.digitLengthMode === "different"}
+                          onClick={() => setAdditionDigitLengthMode("different")}
+                          data-testid="addition-digit-length-different"
+                        >
+                          Разная длина
+                        </button>
+                      </div>
+                    </div>
+                    <div className="addition-digit-mode-content" ref={additionDigitModeContentRef}>
+                      {settings.addition.digitLengthMode === "different" ? (
+                        <>
+                          <div className="addition-control-options addition-digit-length-options" role="group" aria-label="Допустимые длины чисел">
+                            {[1, 2, 3, 4].map((digits) => {
+                              const selected = settings.addition.digitLengths.includes(digits);
+                              return (
+                                <button
+                                  className="addition-digit-card"
+                                  type="button"
+                                  key={digits}
+                                  aria-pressed={selected}
+                                  disabled={selected && settings.addition.digitLengths.length <= 2}
+                                  onClick={() => toggleAdditionDigitLength(digits)}
+                                  data-testid={`addition-digit-length-${digits}`}
+                                  aria-label={`${digits} ${digits === 1 ? "разряд" : "разряда"}`}
+                                >
+                                  <span className="addition-digit-check" aria-hidden="true">
+                                    {selected && <Check size={11} />}
+                                  </span>
+                                  <strong>{formatMathNumber(mixedDigitSampleNumbers[digits][0])}</strong>
+                                  <small>{digits} {digits === 1 ? "разряд" : "разряда"}</small>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="addition-control-hint">Отметьте длины чисел, которые хотите включить в тренировку.</p>
+                        </>
+                      ) : (
+                        <div className="setting-row">
+                          <div className="range-setting-copy">
+                            <span>Диапазон чисел</span>
+                          </div>
+                          <div className={`range-control ${openRange ? "menu-open" : ""}`} ref={rangeControlRef}>
+                            <button
+                              ref={rangeButtonRef}
+                              className={`select-trigger ${openRange ? `open ${menuDirection}` : ""}`}
+                              type="button"
+                              aria-label="Диапазон чисел"
+                              aria-expanded={openRange}
+                              aria-haspopup="listbox"
+                              onClick={openRangeMenu}
+                              data-testid="button-range-menu"
+                            >
+                              <span>{currentRangeLabel}</span>
+                              {openRange ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+                            </button>
+                            {openRange && (
+                              <div className={`select-menu ${menuDirection}`} data-testid="menu-ranges">
+                                <div className="select-menu-header">
+                                  <span>Выберите диапазон чисел</span>
+                                  <button
+                                    className="select-menu-close"
+                                    type="button"
+                                    aria-label="Закрыть выбор диапазона"
+                                    onClick={() => setOpenRange(false)}
+                                    data-testid="button-close-range-menu"
+                                  >
+                                    <X size={18} />
+                                  </button>
+                                </div>
+                                <div
+                                  ref={rangeMenuRef}
+                                  className="select-options-list"
+                                  style={{ maxHeight: rangeMenuMaxHeight }}
+                                  role="listbox"
+                                  aria-label="Диапазон чисел"
+                                  data-testid="list-ranges"
+                                >
+                                  {rangeMenuOptions.map((option) => (
+                                    <button
+                                      className="select-option range-option"
+                                      key={option.id}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={currentRange === option.id}
+                                      onClick={() => selectRange(option.id)}
+                                      data-testid={`option-range-${option.id}`}
+                                    >
+                                      <span className="range-option-copy">
+                                        <span className="range-option-title">{option.label}</span>
+                                        <span className="range-option-description">{option.description}</span>
+                                      </span>
+                                      {currentRange === option.id && <Check size={17} aria-hidden="true" />}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+              </div>
+              {settings.addition.mode === "custom" && (
+                <div className="addition-custom-settings addition-carry-settings">
                   <div className="addition-settings-group">
                     <h3 className="addition-settings-group-title">Перенос между разрядами</h3>
                     <div className="addition-control-options" role="group" aria-label="Перенос через разряд">
@@ -1883,16 +2010,31 @@ function ArithmeticPage() {
                 </div>
                 <FittedEquation>
                 <div
-                  className="addition-example-equation"
+                  key={getProblemExpression(additionPreviewProblem)}
+                  className="addition-example-equation addition-example-equation-updated"
                   aria-label={`Пример: ${getProblemExpression(additionPreviewProblem)}`}
                   data-testid="addition-example-preview"
                 >
                   <AdditionEquation problem={additionPreviewProblem} />
                 </div>
                 </FittedEquation>
+                {settings.addition.digitLengthMode === "different" ? (
+                  <p className="addition-example-length-note" data-testid="addition-example-length-note">
+                    Образец показывает один вариант. Выбранные длины чисел — это набор для всей тренировки.
+                    В этом примере {additionPreviewAddendCount} слагаемых, поэтому здесь не больше {additionPreviewAddendCount}
+                    {" "}разных длин. В тренировке используются другие допустимые сочетания.
+                  </p>
+                ) : settings.ranges.addition === "off" && (
+                  <p className="addition-example-length-note" data-testid="addition-example-length-note">
+                    «Все разрядности» означает, что в тренировке будут числа от 1 до 4 цифр. В одном примере
+                    слагаемые имеют одинаковую длину; образец показывает один из возможных вариантов.
+                  </p>
+                )}
               </div>
             </section>
           )}
+          {selectedTab !== "addition" && (
+          <>
           <div
             ref={numberRangeCaptionRef}
             className={`section-caption number-range-caption ${numberRangeHighlighted ? "is-highlighted" : ""}`}
@@ -1902,75 +2044,19 @@ function ArithmeticPage() {
               <span className="section-caption-note">
                 {selectedTab === "multiplication"
                   ? multiplicationRangeHint
-                  : selectedTab === "addition" && settings.addition.digitLengthMode === "different"
-                    ? "Выберите разрядности слагаемых ниже"
-                    : "Выберите диапазон чисел"}
+                  : "Выберите диапазон чисел"}
               </span>
             </div>
             <SaveNotice section="numbers" status={saveStatuses.numbers} />
           </div>
-          {selectedTab === "addition" && (
-            <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
-              <span className="addition-control-label">Разрядность слагаемых</span>
-              <div className="addition-control-options" role="group" aria-label="Разрядность в примере">
-                <button
-                  className="addition-option-button"
-                  type="button"
-                  aria-pressed={settings.addition.digitLengthMode === "same"}
-                  onClick={() => setAdditionDigitLengthMode("same")}
-                  data-testid="addition-digit-length-same"
-                >
-                  Одинаковая
-                </button>
-                <button
-                  className="addition-option-button"
-                  type="button"
-                  aria-pressed={settings.addition.digitLengthMode === "different"}
-                  onClick={() => setAdditionDigitLengthMode("different")}
-                  data-testid="addition-digit-length-different"
-                >
-                  Разная
-                </button>
-              </div>
-            </div>
-          )}
           <div className="addition-digit-mode-content" ref={additionDigitModeContentRef}>
-          <div className={`setting-row ${selectedTab === "addition" && settings.addition.digitLengthMode === "different" ? "addition-mixed-digit-row" : ""}`}>
+          <div className="setting-row">
             <div className="range-setting-copy">
-              <span>
-                {selectedTab === "addition"
-                  ? settings.addition.digitLengthMode === "different" ? "Допустимые разрядности" : "Диапазон слагаемых"
-                  : operationNames[selectedTab]}
-              </span>
+              <span>{operationNames[selectedTab]}</span>
               {selectedTab === "subtraction" && (
                 <span className="range-setting-note">Из большего числа вычитается меньшее</span>
               )}
             </div>
-            {selectedTab === "addition" && settings.addition.digitLengthMode === "different" ? (
-              <div className="addition-control-options addition-digit-length-options" role="group" aria-label="Доступные разрядности">
-                {[1, 2, 3, 4].map((digits) => {
-                  const selected = settings.addition.digitLengths.includes(digits);
-                  return (
-                    <button
-                      className="addition-digit-card"
-                      type="button"
-                      key={digits}
-                      aria-pressed={selected}
-                      disabled={selected && settings.addition.digitLengths.length <= 2}
-                      onClick={() => toggleAdditionDigitLength(digits)}
-                      data-testid={`addition-digit-length-${digits}`}
-                      aria-label={`${digits} ${digits === 1 ? "разряд" : "разряда"}`}
-                    >
-                      <span className="addition-digit-check" aria-hidden="true">
-                        {selected && <Check size={11} />}
-                      </span>
-                      <strong>{formatMathNumber(mixedDigitSampleNumbers[digits][0])}</strong>
-                      <small>{digits} {digits === 1 ? "разряд" : "разряда"}</small>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
             <div className={`range-control ${openRange ? "menu-open" : ""}`} ref={rangeControlRef}>
               <button
                 ref={rangeButtonRef}
@@ -2028,9 +2114,10 @@ function ArithmeticPage() {
                 </div>
               )}
             </div>
-            )}
           </div>
           </div>
+          </>
+          )}
           <div className="section-caption answer-time-caption">
             <div className="section-caption-copy">
               <span>Время на ответ</span>

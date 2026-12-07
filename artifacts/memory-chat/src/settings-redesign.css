@@ -2619,6 +2619,19 @@
   animation: refined-enter .2s ease-out both;
 }
 
+.addition-number-settings {
+  padding-top: 2px;
+  border-top: 1px solid #e6edf3;
+}
+
+.addition-number-settings > .addition-control-hint {
+  margin-top: -4px;
+}
+
+.addition-number-settings > .save-state {
+  justify-self: start;
+}
+
 .addition-settings-group {
   display: grid;
   min-width: 0;
@@ -2813,6 +2826,31 @@
   background: linear-gradient(135deg, #f5faff 0%, #fff 74%);
 }
 
+.addition-example-equation-updated {
+  animation: addition-preview-change 220ms cubic-bezier(.2, .7, .25, 1) both;
+  transform-origin: left center;
+}
+
+@keyframes addition-preview-change {
+  from {
+    opacity: .45;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.addition-example-length-note {
+  margin: 0;
+  padding-top: 9px;
+  border-top: 1px solid #e6edf3;
+  color: #657d94;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .addition-example-heading {
   display: flex;
   min-width: 0;
@@ -2905,6 +2943,18 @@
     padding: 10px;
   }
 
+  .addition-digit-length-control {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 0;
+  }
+
+  .addition-digit-length-control .addition-control-options {
+    justify-content: flex-start;
+  }
+
   .addition-settings-content-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 11px;
@@ -2958,6 +3008,12 @@
   .addition-example-meta {
     flex-wrap: wrap;
     gap: 4px 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addition-example-equation-updated {
+    animation: none;
   }
 }
 
