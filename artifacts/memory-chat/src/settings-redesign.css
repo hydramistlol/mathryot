@@ -2624,12 +2624,20 @@
   border-top: 1px solid #e6edf3;
 }
 
+.addition-number-heading {
+  display: flex;
+  min-height: 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .addition-number-settings > .addition-control-hint {
   margin-top: -4px;
 }
 
-.addition-number-settings > .save-state {
-  justify-self: start;
+.addition-number-heading .save-state {
+  margin-left: auto;
 }
 
 .addition-settings-group {

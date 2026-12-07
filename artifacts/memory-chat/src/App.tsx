@@ -1801,11 +1801,13 @@ function ArithmeticPage() {
                 </div>
               )}
               <div className="addition-settings-group addition-number-settings">
+                <div className="addition-number-heading">
                     <h3 className="addition-settings-group-title">Размер чисел</h3>
+                  <SaveNotice section="numbers" status={saveStatuses.numbers} />
+                </div>
                     <p className="addition-control-hint">
                       Выберите диапазон чисел или их длину для примеров.
                     </p>
-                    <SaveNotice section="numbers" status={saveStatuses.numbers} />
                     <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
                       <span className="addition-control-label">Длина чисел</span>
                       <div className="addition-control-options" role="group" aria-label="Длина чисел в примере">
