@@ -451,8 +451,19 @@ function getSteps(
   switch (operation) {
     case "addition":
       return buildAdditionProblemSteps(terms ?? [left, right], missingAddendIndex);
-    case "subtraction":
-      return buildSubtractionSteps(left, right);
+    case "subtraction": {
+      if (missingAddendIndex !== undefined && terms) {
+        const difference = terms.slice(1).reduce((total, term) => total - term, left);
+        const known = terms.filter((_, index) => index > 0 && index !== missingAddendIndex);
+        const expression = missingAddendIndex === 0
+          ? [difference, ...known].map(formatNumber).join(" + ")
+          : [left, ...known, difference].map(formatNumber).join(" − ");
+        return [{ title: "Найдите пропущенное число", calculation: `${expression} = ${formatNumber(answer)}` }];
+      }
+      if (!terms || terms.length < 3) return buildSubtractionSteps(left, right);
+      const intermediate = left - right;
+      return [...buildSubtractionSteps(left, right), ...buildSubtractionSteps(intermediate, terms[2])];
+    }
     case "multiplication":
       return buildMultiplicationSteps(left, right, answer);
     case "division":
@@ -490,6 +501,9 @@ function getMethodDescription(
           : "Сложите числа и проверьте, что получили нужный результат.";
     }
     case "subtraction": {
+      if (missingAddendIndex === 0) return "Прибавьте к разности все вычитаемые.";
+      if (missingAddendIndex !== undefined) return "Вычтите из первого числа остальные известные числа и разность.";
+      if ((terms?.length ?? 0) > 2) return "Вычитайте числа по очереди слева направо.";
       const place = 10 ** Math.max(0, String(Math.trunc(right)).length - 1);
       const roundedUp = Math.ceil(right / place) * place;
       return !isMultiDigit
@@ -542,18 +556,33 @@ export default function PracticeHelpDialog({
   terms,
   missingAddendIndex,
 }: PracticeHelpDialogProps) {
-  const steps = getSteps(operation, left, right, answer, terms, missingAddendIndex);
-  const methodDescription = getMethodDescription(operation, left, right, answer, terms, missingAddendIndex);
+  const symbol = operationSymbols[operation];
   const shownTerms = terms ?? [left, right];
-  const shownTotal = shownTerms.reduce((sum, term) => sum + term, 0);
-  const shownProblem = operation === "addition"
-    ? missingAddendIndex === undefined
-      ? shownTerms.map(formatNumber).join(" + ")
-      : `${shownTerms.map((term, index) => index === missingAddendIndex ? "?" : formatNumber(term)).join(" + ")} = ${formatNumber(shownTotal)}`
-    : `${formatNumber(left)} ${operationSymbols[operation]} ${formatNumber(right)}`;
-  const solvedProblem = operation === "addition"
-    ? `${shownTerms.map(formatNumber).join(" + ")} = ${formatNumber(shownTotal)}`
-    : `${formatNumber(left)} ${operationSymbols[operation]} ${formatNumber(right)} = ${formatNumber(answer)}`;
+  const shownTotal = operation === "addition"
+    ? shownTerms.reduce((sum, term) => sum + term, 0)
+    : operation === "subtraction"
+      ? shownTerms.slice(1).reduce((difference, term) => difference - term, left)
+      : operation === "multiplication" ? Math.round(left * right * 100) / 100 : left / right;
+  const isMissingProductOperand = missingAddendIndex !== undefined &&
+    (operation === "multiplication" || operation === "division");
+  const inverseExpression = operation === "multiplication"
+    ? `${formatNumber(shownTotal)} ÷ ${formatNumber(missingAddendIndex === 0 ? right : left)}`
+    : missingAddendIndex === 0
+      ? `${formatNumber(shownTotal)} × ${formatNumber(right)}`
+      : `${formatNumber(left)} ÷ ${formatNumber(shownTotal)}`;
+  const steps = isMissingProductOperand
+    ? [{ title: "Найдите пропущенное число", calculation: `${inverseExpression} = ${formatNumber(answer)}` }]
+    : getSteps(operation, left, right, answer, terms, missingAddendIndex);
+  const methodDescription = isMissingProductOperand
+    ? operation === "multiplication"
+      ? "Разделите произведение на известный множитель."
+      : missingAddendIndex === 0 ? "Умножьте частное на делитель." : "Разделите делимое на частное."
+    : getMethodDescription(operation, left, right, answer, terms, missingAddendIndex);
+  const shownExpression = shownTerms.map((term, index) =>
+    index === missingAddendIndex ? "?" : formatNumber(term),
+  ).join(` ${symbol} `);
+  const shownProblem = missingAddendIndex === undefined ? shownExpression : `${shownExpression} = ${formatNumber(shownTotal)}`;
+  const solvedProblem = `${shownTerms.map(formatNumber).join(` ${symbol} `)} = ${formatNumber(shownTotal)}`;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

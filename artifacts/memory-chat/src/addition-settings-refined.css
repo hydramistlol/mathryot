@@ -68,28 +68,6 @@
   font-size: 13px;
 }
 
-.masikov-addition-refined .save-state {
-  display: inline-flex;
-  width: 82px;
-  min-height: 18px;
-  flex: 0 0 82px;
-  align-items: center;
-  justify-content: flex-end;
-  margin-left: auto;
-  color: #54846e;
-  font-size: 11px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.masikov-addition-refined .save-state.idle {
-  visibility: hidden;
-}
-
-.masikov-addition-refined .save-state.error {
-  color: #a95757;
-}
-
 .masikov-addition-refined .addition-practice-settings {
   display: grid;
   gap: 0;

@@ -1,9 +1,8 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Puzzle } from "lucide-react";
 import { Link } from "wouter";
 import "./math-categories.css";
 
-// Ключи трёх карточек, которые пока показываются как недоступные категории.
-const comingSoonItems = ["soon-one", "soon-two", "soon-three"];
+const comingSoonItems = ["soon-two", "soon-three"];
 
 /**
  * Показывает каталог математических категорий.
@@ -31,7 +30,7 @@ export default function MathCategoriesPage() {
         <div className="math-categories-grid">
           <Link
             className="math-category-card math-category-card-active"
-            href="/math/arithmetic"
+            href="/math/arithmetic?panel=settings"
             data-testid="link-arithmetic"
           >
             <span className="math-category-card-mark" aria-hidden="true">+ − × ÷</span>
@@ -42,6 +41,13 @@ export default function MathCategoriesPage() {
             <span className="math-category-card-arrow-badge" aria-hidden="true">
               <ArrowRight size={17} strokeWidth={1.9} />
             </span>
+          </Link>
+
+          <Link className="math-category-card math-category-card-active" href="/math/tasks">
+            <span className="math-category-card-mark" aria-hidden="true"><Puzzle size={17} /></span>
+            <span className="math-category-card-title">Задачи</span>
+            <span className="math-category-card-description">Нестандартные и олимпиадные задачи</span>
+            <span className="math-category-card-arrow-badge" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.9} /></span>
           </Link>
 
           {comingSoonItems.map((item) => (
