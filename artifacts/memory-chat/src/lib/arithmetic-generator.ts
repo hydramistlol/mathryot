@@ -20,11 +20,28 @@ export type AdditionSettings = {
   digitLengthMode: "same" | "different";
   digitLengths: number[];
 };
+export type SubtractionSettings = {
+  mode: "mixed" | "custom";
+  taskKind: "difference" | "missing";
+  operands: 2 | 3;
+  borrow: "any" | "no" | "yes";
+  borrowPlace: AdditionCarryPlace;
+};
+
+export type OperandOperation = Exclude<Operation, "addition">;
+export type OperandLengths = { mode: "same" | "different"; lengths: number[] };
+
+export type ProductOperation = "multiplication" | "division";
+export type ProductTask = "result" | "mixed" | "missing-left" | "missing-right" | "missing";
+
 export type GeneratorSettings = {
   enabled: Record<Operation, boolean>;
   ranges: Record<Operation, RangeKey>;
   multiplication: MultiplicationSettings;
   addition: AdditionSettings;
+  subtraction?: SubtractionSettings;
+  productTasks?: Partial<Record<ProductOperation, ProductTask>>;
+  operandLengths?: Partial<Record<OperandOperation, OperandLengths>>;
 };
 export type Problem = {
   left: number;
@@ -222,9 +239,13 @@ export function operands(problem: Problem) {
 
 /** The visible right-hand side, not the unknown operand used for answer checking. */
 export function displayedResult(problem: Problem) {
-  return problem.operation === "addition"
-    ? operands(problem).reduce((sum, term) => sum + term, 0)
-    : problem.answer;
+  if (problem.operation === "addition") return operands(problem).reduce((sum, term) => sum + term, 0);
+  if (problem.operation === "subtraction" && problem.terms) return subtractionDifference(problem.terms);
+  if (problem.missingAddendIndex !== undefined) {
+    if (problem.operation === "multiplication") return Math.round(problem.left * problem.right * 100) / 100;
+    if (problem.operation === "division") return problem.left / problem.right;
+  }
+  return problem.answer;
 }
 
 /** Swapping commutative operands or moving the blank is not a new exercise. */
@@ -232,6 +253,10 @@ export function exerciseKey(problem: Problem) {
   const values = operands(problem);
   if (problem.operation === "addition" || problem.operation === "multiplication") {
     return `${problem.operation}:${[...values].sort((a, b) => a - b).join(",")}`;
+  }
+  if (problem.operation === "subtraction") {
+    const [left, ...right] = values;
+    return `subtraction:${[left, ...right.sort((a, b) => a - b)].join(",")}`;
   }
   return `${problem.operation}:${values.join(",")}`;
 }
@@ -385,15 +410,16 @@ type Plan = {
   key: string;
   digits: number;
   carryPlace?: AdditionCarryPlace;
-  finite?: () => Problem[];
-  generate: () => Problem | undefined;
   answerMin: number;
   answerMax: number;
   fixedRight?: boolean;
   allowRepeatedDigits?: boolean;
   allowEqualOperands?: boolean;
   hiddenDigits?: number;
-};
+} & (
+  | { finite: () => Problem[]; generate?: () => Problem | undefined }
+  | { finite?: undefined; generate: () => Problem | undefined }
+);
 
 function eligible(problem: Problem, plan: Plan) {
   const terms = operands(problem);
@@ -446,10 +472,118 @@ function enumerateAddition(lengths: number[], carry: boolean, missing: boolean) 
   return [...unique.values()];
 }
 
+function subtractionDifference([left, ...right]: number[]) {
+  return right.reduce((difference, term) => difference - term, left);
+}
+
+/** Columns where subtracting the operands requires borrowing from the next place. */
+export function subtractionBorrowPlaces([left, ...right]: number[]) {
+  let borrowed = 0;
+  return additionCarryPlaceOptions.filter(({ minimumDigits }) => {
+    const place = 10 ** (minimumDigits - 1);
+    const column = Math.floor(left / place) % 10 - borrowed
+      - right.reduce((sum, term) => sum + Math.floor(term / place) % 10, 0);
+    borrowed = Math.max(0, Math.ceil(-column / 10));
+    return borrowed > 0;
+  }).map(({ value }) => value);
+}
+
+function subtractionLengths(range: RangeKey, lengths: OperandLengths | undefined, count: 2 | 3) {
+  if (lengths?.mode === "different") {
+    return getAdditionLengthCombinations(lengths.lengths, count)
+      .map((pair) => [...pair].sort((a, b) => b - a));
+  }
+  const available = range === "off" ? [1, 2, 3, 4] : [String(range.split("-")[1]).length];
+  return available.map((length) => Array<number>(count).fill(length));
+}
+
+function canBorrowAt(lengths: number[], minimumDigits: number) {
+  return lengths[0] > minimumDigits && lengths[1] >= minimumDigits;
+}
+
+export function getAvailableSubtractionBorrowPlaces(range: RangeKey, lengths: OperandLengths | undefined, count: 2 | 3): AdditionCarryPlace[] {
+  const combinations = subtractionLengths(range, lengths, count);
+  const supported = additionCarryPlaceOptions.filter(({ minimumDigits }) =>
+    combinations.some((pair) => canBorrowAt(pair, minimumDigits)),
+  );
+  return supported.length ? ["any", ...supported.map(({ value }) => value)] : [];
+}
+
+function subtractionPlan(settings: SubtractionSettings, range: RangeKey, size: OperandLengths | undefined, history: GeneratorHistory): Plan {
+  const count = settings.mode === "mixed" ? 2 : settings.operands;
+  const combinations = subtractionLengths(range, size, count);
+  const target = settings.borrowPlace === "any" ? undefined
+    : additionCarryPlaceOptions.find(({ value }) => value === settings.borrowPlace);
+  const borrowing = settings.mode === "mixed" ? "any" : settings.borrow;
+  const matching = borrowing === "yes"
+    ? combinations.filter((lengths) => canBorrowAt(lengths, target?.minimumDigits ?? 1))
+    : combinations;
+  const key = choice(history, "subtraction-lengths", (matching.length ? matching : combinations).map((lengths) => lengths.join(",")));
+  const lengths = key.split(",").map(Number);
+  const missing = settings.mode === "mixed"
+    ? choice(history, "subtraction-kind", ["difference", "missing"]) === "missing"
+    : settings.taskKind === "missing";
+  const actualBorrowing = matching.length ? borrowing : "no";
+  const make = (terms: number[], missingIndex?: number): Problem | undefined => {
+    const difference = subtractionDifference(terms);
+    if (difference <= 0) return undefined;
+    const places = actualBorrowing !== "any" ? subtractionBorrowPlaces(terms) : [];
+    if (actualBorrowing === "no" && places.length) return undefined;
+    if (actualBorrowing === "yes" && (!places.length || (target && !places.includes(target.value)))) return undefined;
+    return {
+      operation: "subtraction", left: terms[0], right: terms[1], terms,
+      answer: missingIndex === undefined ? difference : terms[missingIndex],
+      missingAddendIndex: missingIndex,
+    };
+  };
+  return {
+    key: `subtraction:format:${key}:${actualBorrowing}:${target?.value ?? "any"}:${missing ? "missing" : "difference"}`,
+    operation: "subtraction", digits: lengths[0], answerMin: 1, answerMax: bounds(lengths[0]).max,
+    finite: lengths.reduce((sum, length) => sum + length, 0) <= 4 ? () => {
+      const problems: Problem[] = [];
+      const visit = (terms: number[]) => {
+        if (terms.length === lengths.length) {
+          if (lengths.length === 3 && lengths[1] === lengths[2] && terms[1] > terms[2]) return;
+          const problem = make(terms, missing ? integer(history, 0, terms.length - 1) : undefined);
+          if (problem) problems.push(problem);
+          return;
+        }
+        const { min, max } = bounds(lengths[terms.length]);
+        for (let term = min; term <= max; term += 1) visit([...terms, term]);
+      };
+      visit([]);
+      return problems;
+    } : undefined,
+    generate: () => {
+      if (actualBorrowing !== "no") {
+        return make(lengths.map((length) => variedNumber(history, length)), missing ? integer(history, 0, count - 1) : undefined);
+      }
+      // Build no-borrow exercises column by column so even three long operands are practical.
+      const terms = lengths.map(() => 0);
+      for (let column = lengths[0] - 1; column >= 0; column -= 1) {
+        const place = 10 ** column;
+        const rightLengths = lengths.slice(1);
+        const options = rightLengths.some((length) => length > column)
+          ? columns(rightLengths, column)
+          : [rightLengths.map(() => 0)];
+        const tuple = options[integer(history, 0, options.length - 1)];
+        const sum = tuple.reduce((total, digit) => total + digit, 0);
+        const min = Math.max(sum, column === lengths[0] - 1 ? 1 : 0);
+        terms[0] += integer(history, min, 9) * place;
+        tuple.forEach((digit, index) => { terms[index + 1] += digit * place; });
+      }
+      return make(terms, missing ? integer(history, 0, count - 1) : undefined);
+    },
+  };
+}
+
 function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan {
   const enabled = operations.filter((operation) => settings.enabled[operation]);
   const operation = choice(history, "operations", enabled) as Operation;
   const range = settings.ranges[operation];
+  if (operation === "subtraction" && settings.subtraction) {
+    return subtractionPlan(settings.subtraction, range, settings.operandLengths?.subtraction, history);
+  }
   const digits = range === "off"
     ? Number(choice(history, `digits:${operation}`, ["1", "2", "3", "4"]))
     : range === "1-9" ? 1 : range === "10-99" ? 2 : range === "100-999" ? 3 : 4;
@@ -523,6 +657,9 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
       hiddenDigits,
     };
   }
+  const lengthSettings = settings.operandLengths?.[operation];
+  const selectedLengths = lengthSettings?.mode === "different" ? lengthSettings.lengths : [];
+  const combinations = getAdditionLengthCombinations(selectedLengths, 2);
   if (operation === "multiplication") {
     const modes = [
       ...settings.multiplication.methods.map((method) => `method:${method}`),
@@ -533,6 +670,7 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
       const mode = choice(history, "multiplication-mode", modes);
       let pairs: number[][];
       let modeKey = mode;
+      let operandDigits = digits;
       if (mode === "method:two-digit-by-11") {
         pairs = Array.from({ length: 90 }, (_, i) => [i + 10, 11]);
       } else if (mode === "method:two-digit-ending-in-1") {
@@ -542,12 +680,16 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
         pairs = Array.from({ length: 8 }, (_, i) => [i + 2, Number(mode.split(":")[1])]);
       } else {
         const right = Number(mode.split(":")[1]);
-        pairs = Array.from({ length: max - min + 1 }, (_, i) => [min + i, right]);
-        modeKey = `${mode}:${digits}`;
+        if (combinations.length) {
+          operandDigits = Number(choice(history, "fixed-multiplier-lengths", [...new Set(selectedLengths)].map(String)));
+        }
+        const leftBounds = bounds(operandDigits);
+        pairs = Array.from({ length: leftBounds.max - leftBounds.min + 1 }, (_, i) => [leftBounds.min + i, right]);
+        modeKey = `${mode}:${operandDigits}`;
       }
       const finite = () => pairs.map((pair) => buildProblem(operation, pair));
       return {
-        operation, digits, key: `multiplication:${modeKey}`, finite,
+        operation, digits: operandDigits, key: `multiplication:${modeKey}`, finite,
         generate: () => buildProblem(operation, pairs[integer(history, 0, pairs.length - 1)]),
         answerMin: Math.min(...pairs.map(([left, right]) => left * right)),
         answerMax: Math.max(...pairs.map(([left, right]) => left * right)),
@@ -557,18 +699,69 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
       };
     }
   }
+  if (combinations.length) {
+    const [shortLength, longLength] = choice(history, `${operation}-operand-lengths`, combinations.map((pair) => pair.join(",")))
+      .split(",").map(Number);
+    const short = bounds(shortLength);
+    const long = bounds(longLength);
+    const base = { operation, digits: longLength, key: `${operation}:mixed:${shortLength},${longLength}` };
+    if (operation === "division") {
+      const minDivisor = Math.max(2, short.min);
+      return {
+        ...base,
+        answerMin: Math.max(2, Math.ceil(long.min / short.max)),
+        answerMax: Math.floor(long.max / minDivisor),
+        finite: () => {
+          const problems: Problem[] = [];
+          for (let divisor = minDivisor; divisor <= short.max; divisor += 1) {
+            for (let quotient = Math.max(2, Math.ceil(long.min / divisor)); quotient <= Math.floor(long.max / divisor); quotient += 1) {
+              problems.push(buildProblem(operation, [divisor * quotient, divisor]));
+            }
+          }
+          return problems;
+        },
+      };
+    }
+
+    const multiply = operation === "multiplication";
+    return {
+      ...base,
+      answerMin: multiply ? long.min * Math.max(2, short.min) : long.min - short.max,
+      answerMax: multiply ? long.max * short.max : long.max - short.min,
+      finite: shortLength + longLength <= 4 ? () => {
+        const problems: Problem[] = [];
+        for (let left = long.min; left <= long.max; left += 1) {
+          for (let right = short.min; right <= short.max; right += 1) {
+            problems.push(buildProblem(operation, [left, right]));
+          }
+        }
+        return problems;
+      } : undefined,
+      generate: () => buildProblem(operation, [variedNumber(history, longLength), variedNumber(history, shortLength)]),
+    };
+  }
   const key = `${operation}:${digits}`;
+  if (operation === "division") {
+    const quotientMax = Math.floor(max / min);
+    return {
+      operation, digits, key,
+      answerMin: 2,
+      answerMax: quotientMax,
+      finite: () => {
+        const problems: Problem[] = [];
+        for (let quotient = 2; quotient <= quotientMax; quotient += 1) {
+          for (let divisor = Math.max(2, min); divisor <= Math.floor(max / quotient); divisor += 1) {
+            problems.push(buildProblem(operation, [divisor * quotient, divisor]));
+          }
+        }
+        return problems;
+      },
+    };
+  }
   const generate = () => {
     let left = variedNumber(history, digits);
     let right = variedNumber(history, digits);
     if (operation === "subtraction" && left < right) [left, right] = [right, left];
-    if (operation === "division") {
-      // Both operands obey the selected range; construct exact integer divisions.
-      const quotientMax = Math.floor(max / min);
-      const quotient = integer(history, 2, quotientMax);
-      right = integer(history, min, Math.floor(max / quotient));
-      left = right * quotient;
-    }
     return buildProblem(operation, [left, right]);
   };
   const finite = digits <= 2 ? () => {
@@ -577,7 +770,6 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
       for (let right = min; right <= max; right += 1) {
         if (operation === "subtraction" && left <= right) continue;
         if (operation === "multiplication" && left > right) continue;
-        if (operation === "division" && (right === 1 || left <= right || left % right !== 0)) continue;
         result.push(buildProblem(operation, [left, right]));
       }
     }
@@ -585,8 +777,8 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
   } : undefined;
   return {
     operation, digits, key, finite, generate,
-    answerMin: operation === "multiplication" ? min * min : operation === "division" ? 2 : 1,
-    answerMax: operation === "multiplication" ? max * max : operation === "division" ? Math.floor(max / min) : max - min,
+    answerMin: operation === "multiplication" ? min * min : 1,
+    answerMax: operation === "multiplication" ? max * max : max - min,
   };
 }
 
@@ -635,8 +827,13 @@ function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Pro
     const minimumUsage = Math.min(...usages);
     available = available.filter((_, index) => usages[index] <= minimumUsage + 1);
   }
+  const operationPrefix = `${plan.operation}:`;
+  const recentOperands = new Set(history.recentKeys.slice(-12)
+    .filter((key) => key.startsWith(operationPrefix))
+    .slice(-5)
+    .flatMap((key) => key.slice(operationPrefix.length).split(",").map(Number)));
   const freshOperands = available.filter((problem) => operands(problem).every((value, index) =>
-    (plan.operation === "multiplication" && index === 1) || !pool.recentOperands.includes(value),
+    (plan.fixedRight && index === 1) || !recentOperands.has(value),
   ));
   if (freshOperands.length) available = freshOperands;
   const freshAnswers = available.filter((problem) => !operationAnswers.slice(-5).includes(problem.answer));
@@ -655,6 +852,9 @@ function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Pro
     const selectedBand = leastUsed[integer(history, 0, leastUsed.length - 1)];
     available = available.filter((problem) => answerBand(displayedResult(problem), plan) === selectedBand);
   }
+  // Prefer operands whose leading digits differ from recent exercises of the same operation.
+  const recentPrefixes = new Set([...recentOperands].filter((term) => term >= 100 && Number.isInteger(term))
+    .map((term) => String(term).slice(0, -1)));
   const score = (problem: Problem) => {
     let value = (pool.answerCounts.get(problem.answer) ?? 0) * 4;
     if (problem.operation === "addition") {
@@ -664,18 +864,22 @@ function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Pro
         value += (pool.digitCounts.get(`total:${place}:${digit}`) ?? 0) * 2;
       });
     }
-    for (const term of operands(problem)) {
-      if (pool.recentOperands.includes(term)) value += 3;
+    operands(problem).forEach((term, index) => {
+      if (plan.fixedRight && index === 1) return;
+      if (recentOperands.has(term)) value += 8;
+      if (term >= 100 && recentPrefixes.has(String(term).slice(0, -1))) value += 12;
       [...String(Math.abs(term))].reverse().forEach((digit, place) => {
-        value += (pool.digitCounts.get(`${place}:${digit}`) ?? 0) * 0.04;
+        value += (pool.digitCounts.get(`${place}:${digit}`) ?? 0) * 0.4;
       });
-    }
+    });
     return value;
   };
   // Weighted randomness among the best few avoids deterministic low/high walks.
-  available.sort((a, b) => score(a) - score(b));
-  const shortlist = available.slice(0, Math.min(8, available.length));
-  return shortlist[integer(history, 0, shortlist.length - 1)];
+  const ranked = available.map((problem) => ({ problem, score: score(problem) }));
+  ranked.sort((a, b) => a.score - b.score);
+  const shortlist = ranked.slice(0, Math.min(8, ranked.length))
+    .filter(({ score }) => score <= ranked[0].score + 7);
+  return shortlist[integer(history, 0, shortlist.length - 1)].problem;
 }
 
 export function rememberGeneratedProblem(problem: Problem, history: GeneratorHistory, band?: number) {
@@ -743,11 +947,14 @@ export function nextProblem(settings: GeneratorSettings, history: GeneratorHisto
       }
       pool.remaining = shuffle(history, pool.remaining);
     }
-    candidates = pool.remaining;
+    // Division pools can be large. Their initial shuffle keeps each window representative.
+    candidates = (plan.operation === "division" || plan.key.includes(":mixed:")) && pool.remaining.length > CANDIDATES * 2
+      ? pool.remaining.slice(0, CANDIDATES * 2)
+      : pool.remaining;
   } else {
     const unique = new Map<string, Problem>();
     // Bounded work, no recursion or unbounded rejection loops.
-    for (let attempt = 0; attempt < CANDIDATES * 5 && unique.size < CANDIDATES; attempt += 1) {
+    for (let attempt = 0; attempt < CANDIDATES * (plan.key.startsWith("subtraction:format:") ? 16 : 5) && unique.size < CANDIDATES; attempt += 1) {
       const problem = plan.generate();
       if (!problem || problem.answer <= 0 || !eligible(problem, plan)) continue;
       problem.fixedRight = plan.fixedRight;
@@ -778,6 +985,16 @@ export function nextProblem(settings: GeneratorSettings, history: GeneratorHisto
       result.missingAddendIndex === undefined ? undefined : order.indexOf(result.missingAddendIndex));
     result.poolKey = plan.key;
     result.digitLength = plan.digits;
+  }
+  if (result.operation === "multiplication" || result.operation === "division") {
+    const task = settings.productTasks?.[result.operation] ?? "result";
+    const format = task === "mixed"
+      ? choice(history, `${result.operation}-task`, ["result", "missing-left", "missing-right"])
+      : task === "missing" ? choice(history, `${result.operation}-missing-side`, ["missing-left", "missing-right"]) : task;
+    if (format !== "result") {
+      const index = format === "missing-left" ? 0 : 1;
+      result = { ...result, missingAddendIndex: index, answer: index === 0 ? result.left : result.right };
+    }
   }
   rememberGeneratedProblem(result, history, answerBand(displayedResult(result), plan));
   return result;

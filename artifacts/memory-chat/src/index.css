@@ -72,7 +72,6 @@ button { color: inherit; }
 .tab.selected { color: #25436f; font-weight: 600; }
 .tab.selected::after { content: ''; position: absolute; height: 2px; left: 0; right: 0; bottom: -1px; background: #5a9de2; }
 .setting-band { min-height: 51px; background: #f7f7f8; display: flex; align-items: center; padding: 0 11px; font-size: 14px; font-weight: 600; }
-.save-state { margin-left: auto; font-weight: 400; color: #b4b7bc; }
 .setting-row { min-height: 41px; display: flex; align-items: center; padding: 0 11px; font-size: 14px; font-weight: 500; }
 .switch { margin-left: auto; width: 35px; height: 18px; border-radius: 20px; border: 0; padding: 0; background: #e1e3e6; cursor: pointer; position: relative; }
 .switch::after { content: ''; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px #0002; transition: transform .16s ease; }

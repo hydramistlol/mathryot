@@ -6,7 +6,7 @@ import { createStaticAdditionPreview } from "./addition-preview.ts";
 import {
   additionCarryPlaces, additionHasCarry, additionHasCarryAtPlace,
   createGeneratorHistory, exerciseKey, getAvailableAdditionCarryPlaces,
-  nextProblem, operands, operandQuality, restoreGenerator, snapshotGenerator, displayedResult,
+  nextProblem, operands, operandQuality, restoreGenerator, snapshotGenerator, displayedResult, subtractionBorrowPlaces,
 } from "./arithmetic-generator.ts";
 import type { GeneratorSettings, Operation, Problem, RangeKey } from "./arithmetic-generator.ts";
 
@@ -646,5 +646,47 @@ test("large domains do not repeat a task during a 1000-exercise session", () => 
     const duration = performance.now() - started;
     console.log(`${operation}: 1000 unique exercises, ${(duration / 1000).toFixed(2)} ms/exercise`);
     assert.ok(duration < 30000, `Generation too slow: ${duration}ms`);
+  }
+});
+
+test("three-digit division exhausts all valid pairs before repeating, including after reload", () => {
+  const config = settings("division", "100-999");
+  const distinct = (value: number) => new Set(String(value)).size === 3;
+  const expected = new Set<string>();
+  for (let divisor = 100; divisor <= 499; divisor += 1) {
+    for (let dividend = divisor * 2; dividend <= 999; dividend += divisor) {
+      if (distinct(dividend) && distinct(divisor)) expected.add(`division:${dividend},${divisor}`);
+    }
+  }
+  let history = createGeneratorHistory(seeded(2026));
+  const shown = new Set<string>();
+  for (let index = 0; index < expected.size; index += 1) {
+    if (index === Math.floor(expected.size / 2)) history = restoreGenerator(snapshotGenerator(history));
+    const key = exerciseKey(nextProblem(config, history));
+    assert.ok(expected.has(key));
+    assert.ok(!shown.has(key), `pair repeated before exhaustion: ${key}`);
+    shown.add(key);
+  }
+  assert.equal(shown.size, expected.size);
+  assert.ok(expected.has(exerciseKey(nextProblem(config, history))));
+});
+
+test("three-number subtraction preserves missing operands and selected borrowing", () => {
+  const config = settings("subtraction");
+  config.operandLengths = { subtraction: { mode: "different", lengths: [2, 4] } };
+  for (const borrow of ["no", "yes"] as const) {
+    config.subtraction = { mode: "custom", taskKind: "missing", operands: 3, borrow, borrowPlace: "tens" };
+    const history = createGeneratorHistory(seeded(96));
+    for (let index = 0; index < 30; index++) {
+      const problem = nextProblem(config, history);
+      const terms = operands(problem);
+      assert.equal(terms.length, 3);
+      assert.deepEqual([...new Set(terms.map((term) => String(term).length))].sort(), [2, 4]);
+      assert.equal(problem.answer, terms[problem.missingAddendIndex!]);
+      assert.ok(displayedResult(problem) > 0);
+      const borrowPlaces = subtractionBorrowPlaces(terms);
+      if (borrow === "no") assert.deepEqual(borrowPlaces, []);
+      else assert.ok(borrowPlaces.includes("tens"));
+    }
   }
 });
