@@ -20,12 +20,40 @@
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
+  --color-accent: hsl(var(--ring));
   --color-accent-foreground: hsl(var(--accent-foreground));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
+  --color-bg-base: hsl(var(--background));
+  --color-bg-surface: hsl(var(--card));
+  --color-bg-elevated: hsl(var(--popover));
+  --color-border-subtle: hsl(var(--border));
+  --color-border-default: hsl(var(--input));
+  --color-text-primary: hsl(var(--foreground));
+  --color-text-secondary: hsl(var(--muted-foreground));
+  --color-text-on-solid: var(--switch-thumb-checked);
+  --color-accent-subtle-hover: hsl(var(--accent));
+  --color-menu-selected: var(--menu-selected);
+  --color-menu-hover: var(--control-selected);
+  --color-menu-selected-hover: var(--menu-selected-hover);
+  --color-control-selected: var(--control-selected);
+  --color-control-selected-hover: var(--control-selected-hover);
+  --color-control-selected-border: var(--control-selected-border);
+  --color-task-tab-bg: var(--task-tab-bg);
+  --color-task-tab-text: var(--task-tab-text);
+  --color-task-tab-border: var(--task-tab-border);
+  --color-action-bg: hsl(var(--card));
+  --color-action-hover: hsl(var(--popover));
+  --color-action-border: hsl(var(--input));
+  --color-action-text: hsl(var(--foreground));
+  --color-progress-track: var(--progress-track);
+  --color-switch-thumb: var(--switch-thumb);
+  --color-overlay: var(--overlay);
+  --color-switch-on: var(--switch-on);
+  --color-switch-on-hover: var(--switch-on-hover);
+  --color-shadow: var(--elevate-2);
   --color-ring: hsl(var(--ring));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
@@ -69,8 +97,22 @@
   --text-9xl--line-height: 1;
 }
 
-/* LIGHT MODE - Default theme with placeholder values */
+/* Light palette for the component preview surface. */
 :root {
+  --overlay: #152a6366;
+  --menu-selected: #f0f6ff;
+  --menu-selected-hover: #e2effa;
+  --control-selected: #eef1f5;
+  --control-selected-hover: #e6ebf0;
+  --control-selected-border: var(--color-border-subtle);
+  --task-tab-bg: transparent;
+  --task-tab-border: var(--color-accent);
+  --task-tab-text: hsl(var(--foreground));
+  --progress-track: #dfe7ef;
+  --switch-thumb: var(--switch-thumb-checked);
+  --switch-on: #0969da;
+  --switch-on-hover: #085cbe;
+  --switch-thumb-checked: #fff;
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
   --opaque-button-border-intensity: -8;
@@ -78,25 +120,25 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 0 0% 100%;
-  --foreground: 240 10% 3.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 10% 3.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 3.9%;
-  --primary: 240 5.9% 10%;
-  --primary-foreground: 0 0% 98%;
+  --background: 214.286 53.846% 97.451%;
+  --foreground: 213.443 45.865% 26.078%;
+  --card: 0.000 0.000% 100.000%;
+  --card-foreground: 213.443 45.865% 26.078%;
+  --popover: 210.000 50.000% 94.510%;
+  --popover-foreground: 213.443 45.865% 26.078%;
+  --primary: var(--ring);
+  --primary-foreground: 0 0% 100%;
   --secondary: 240 4.8% 95.9%;
   --secondary-foreground: 240 5.9% 10%;
   --muted: 240 4.8% 95.9%;
-  --muted-foreground: 240 3.8% 46.1%;
-  --accent: 240 4.8% 95.9%;
+  --muted-foreground: 210.000 25.234% 41.961%;
+  --accent: 207.500 70.588% 93.333%;
   --accent-foreground: 240 5.9% 10%;
-  --destructive: 0 84.2% 60.2%;
+  --destructive: 349 63% 40%;
   --destructive-foreground: 0 0% 98%;
-  --border: 240 5.9% 90%;
-  --input: 240 5.9% 90%;
-  --ring: 240 5.9% 10%;
+  --border: 212.500 35.294% 86.667%;
+  --input: 212.308 16.738% 54.314%;
+  --ring: 212.440 92.070% 44.510%;
   --chart-1: 12 76% 61%;
   --chart-2: 173 58% 39%;
   --chart-3: 197 37% 24%;
@@ -120,6 +162,19 @@
 
 /* DARK MODE */
 .dark {
+  --overlay: #010409b3;
+  --menu-selected: #1c2837;
+  --menu-selected-hover: #233a55;
+  --control-selected: #1c2837;
+  --control-selected-hover: #233a55;
+  --control-selected-border: #2f81f7;
+  --task-tab-bg: var(--control-selected);
+  --task-tab-border: var(--control-selected-border);
+  --task-tab-text: hsl(var(--foreground));
+  --progress-track: #465568;
+  --switch-thumb: hsl(var(--muted-foreground));
+  --switch-on: #1f6feb;
+  --switch-on-hover: #2264d0;
   --button-outline: rgba(255,255,255, .10);
   --badge-outline: rgba(255,255,255, .05);
   --opaque-button-border-intensity: 9;
@@ -129,23 +184,23 @@
 
   --background: 240 10% 3.9%;
   --foreground: 0 0% 98%;
-  --card: 240 10% 3.9%;
+  --card: 216 21% 11%;
   --card-foreground: 0 0% 98%;
-  --popover: 240 10% 3.9%;
+  --popover: 216 18% 15%;
   --popover-foreground: 0 0% 98%;
   --primary: 0 0% 98%;
   --primary-foreground: 240 5.9% 10%;
   --secondary: 240 3.7% 15.9%;
   --secondary-foreground: 0 0% 98%;
   --muted: 240 3.7% 15.9%;
-  --muted-foreground: 240 5% 64.9%;
+  --muted-foreground: 213 14% 68%;
   --accent: 240 3.7% 15.9%;
   --accent-foreground: 0 0% 98%;
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 98%;
-  --border: 240 3.7% 15.9%;
-  --input: 240 3.7% 15.9%;
-  --ring: 240 4.9% 83.9%;
+  --border: 215 15% 34%;
+  --input: 214 15% 47%;
+  --ring: 211.976 100.000% 67.255%;
   --chart-1: 220 70% 50%;
   --chart-2: 160 60% 45%;
   --chart-3: 30 80% 55%;
@@ -182,4 +237,17 @@
     color: hsl(var(--muted-foreground));
     pointer-events: none;
   }
+}
+
+/* Keyboard focus for native controls and composite controls, including portaled menus. */
+:where(a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable="true"],
+  [tabindex]:not([tabindex="-1"]), [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"],
+  [role="option"], [role="tab"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Keep the keyboard outline inside scrollable popup rows. */
+:where([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):focus-visible {
+  outline-offset: -2px;
 }

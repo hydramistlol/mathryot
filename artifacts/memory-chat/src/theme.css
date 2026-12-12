@@ -1,0 +1,219 @@
+/* Keyboard focus for native controls and composite controls, including portaled menus. */
+:where(a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable="true"],
+  [tabindex]:not([tabindex="-1"]), [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"],
+  [role="option"], [role="tab"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Keep the keyboard outline inside scrollable popup rows. */
+:where([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):focus-visible {
+  outline-offset: -2px;
+}
+
+:root:not([data-theme="dark"]) .masikov-refined.focus-experience {
+  background: var(--color-bg-base);
+}
+
+:root:not([data-theme="dark"]) {
+  .math-category-card,
+  .problems-controls,
+  .problems-card,
+  .settings-stage,
+  .session-complete-card {
+    border-color: var(--color-border-default);
+  }
+
+  .math-category-card-active {
+    background: var(--color-bg-surface);
+    box-shadow: none;
+  }
+
+  .math-category-card-active:hover {
+    transform: none;
+    background: var(--color-bg-subtle);
+  }
+
+  .math-category-card-active .math-category-card-arrow-badge,
+  .math-category-card-active .math-category-card-mark,
+  .timer-picker-trigger svg,
+  .adaptive-range-trigger svg {
+    color: var(--color-text-secondary);
+  }
+
+  .math-category-card-active .math-category-card-arrow-badge,
+  .math-category-card-active .math-category-card-mark {
+    border-color: transparent;
+    background: var(--color-bg-subtle);
+  }
+
+  .home-entry-logo {
+    background: var(--color-bg-elevated);
+    color: var(--color-text-primary);
+  }
+
+  .addition-format-option small,
+  .addition-number-tiles small,
+  .addition-panel-hint,
+  .addition-preview-heading > span,
+  .addition-preview-meta,
+  .quiet-countdown-copy strong,
+  .quiet-tool:is(:hover, .is-open),
+  .quiet-pause-button:hover:not(:disabled),
+  .quiet-mobile-key:hover:not(:disabled),
+  .quiet-mobile-keypad-skip:hover:not(:disabled),
+  .practice-help-close:hover,
+  .practice-help-step-number,
+  .practice-help-icon {
+    color: var(--color-text-secondary);
+  }
+
+  .quiet-pause-button,
+  .quiet-pause-button:hover:not(:disabled) {
+    background: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
+
+  .masikov-refined .primary-button,
+  .quiet-series-actions .quiet-series-submit {
+    box-shadow: none;
+  }
+
+  .quiet-series-actions .quiet-series-submit:disabled {
+    color: var(--color-text-secondary);
+    opacity: .7;
+  }
+}
+
+:root[data-theme="dark"] :is(.settings-stage, .addition-example-equation-updated) {
+  animation: none;
+}
+
+:root[data-theme="dark"] .addition-workbench-controls > .addition-panel {
+  background: var(--color-bg-subtle);
+}
+
+:root[data-theme="dark"] .topbar a.nav-item:hover {
+  color: var(--color-accent-hover);
+}
+
+:root[data-theme="dark"] :is(.quiet-tool, .theme-toggle) svg {
+  color: var(--color-accent);
+}
+
+:root[data-theme="dark"] .quiet-answer-field .quiet-answer:where(:not(.feedback-correct, .feedback-incorrect)) {
+  background-color: var(--color-bg-surface);
+  border-bottom-color: var(--color-border-default);
+}
+
+:root[data-theme="dark"] .quiet-answer-field .quiet-answer:focus:where(:not(.feedback-correct, .feedback-incorrect)) {
+  border-bottom-color: var(--color-accent);
+}
+
+:root[data-theme="dark"] .quiet-series-actions button:disabled {
+  opacity: 1;
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+:root.theme-changing *,
+:root.theme-changing *::before,
+:root.theme-changing *::after {
+  transition: none !important;
+}
+
+.header-account,
+.problems-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-account {
+  justify-self: end;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.problems-toolbar {
+  justify-content: space-between;
+}
+
+.theme-toggle,
+.problems-toolbar .theme-toggle {
+  display: inline-grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 7px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  border-color: var(--color-border-default);
+  color: var(--color-text-primary);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.theme-fallback {
+  position: relative;
+  min-height: 100dvh;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+}
+
+.theme-fallback-copy {
+  color: var(--color-text-secondary);
+}
+
+.theme-fallback-card {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface);
+}
+
+.theme-fallback-icon {
+  color: var(--color-danger);
+}
+
+.theme-fallback-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+@media (max-width: 420px) {
+  .masikov-refined .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: 34px 25px;
+    min-height: 84px;
+    align-content: center;
+    gap: 0 10px;
+  }
+
+  .masikov-refined .topbar .brand {
+    grid-area: 1 / 1;
+  }
+
+  .masikov-refined .topbar .header-account {
+    grid-area: 1 / 2;
+  }
+
+  .masikov-refined .topbar .nav-links {
+    grid-area: 2 / 1 / 3 / -1;
+    height: 25px;
+  }
+}

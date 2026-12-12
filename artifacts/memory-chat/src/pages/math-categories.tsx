@@ -1,3 +1,4 @@
+import ThemeToggle from "../components/theme-toggle";
 import { ArrowRight, Puzzle } from "lucide-react";
 import { Link } from "wouter";
 import "./math-categories.css";
@@ -22,7 +23,10 @@ export default function MathCategoriesPage() {
           <span className="nav-item">Справка</span>
           <span className="nav-item">Подписка</span>
         </nav>
-        <span className="login-label" data-testid="text-login">Войти</span>
+        <div className="header-account">
+          <ThemeToggle />
+          <span className="login-label" data-testid="text-login">Войти</span>
+        </div>
       </header>
 
       <section className="math-categories-content" aria-labelledby="math-categories-title">

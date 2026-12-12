@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 
-import './index.css';
+import { ThemeProvider } from './theme/ThemeProvider';
+import './styles/index.css';
 
 /**
  * Подключает стили и запускает React-приложение в корневом элементе страницы.
@@ -15,7 +16,9 @@ createRoot(document.getElementById('root')!, {
     console.error(error, errorInfo.componentStack);
   },
 }).render(
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>,
+  <ThemeProvider>
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  </ThemeProvider>,
 );

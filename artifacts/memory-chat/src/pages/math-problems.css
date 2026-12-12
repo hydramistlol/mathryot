@@ -1,5 +1,5 @@
 .problems-page {
-  color: #1e355d;
+  color: var(--color-text-primary);
 }
 
 .problems-shell {
@@ -14,7 +14,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #315779;
+  color: var(--color-text-primary);
   text-decoration: none;
 }
 
@@ -27,9 +27,9 @@
 
 .problems-controls,
 .problems-card {
-  border: 1px solid #dce7f1;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 16px;
-  background: #fff;
+  background: var(--color-bg-surface);
 }
 
 .problems-controls { padding: clamp(12px, 3vw, 20px); }
@@ -52,23 +52,24 @@
 
 .problems-levels button,
 .problems-numbers button {
+  border-color: var(--color-border-default);
   display: grid;
   place-items: center;
-  background: #f5f8fc;
-  color: #375878;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
 .problems-levels button:hover,
 .problems-numbers button:hover {
-  border-color: #98b9da;
+  border-color: var(--color-control-hover-border);
 }
 
 .problems-levels button[aria-pressed="true"],
 .problems-numbers button[aria-current="step"] {
-  border-color: #7ba9d2;
-  background: #e5f0fb;
-  color: #1c4c79;
+  border-color: var(--color-control-selected-border);
+  background: var(--color-control-selected);
+  color: var(--color-text-primary);
 }
 
 .problems-picker { margin-top: 16px; }
@@ -77,7 +78,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-  color: #4d6580;
+  color: var(--color-text-primary);
   font-size: .875rem;
 }
 
@@ -89,7 +90,7 @@
 .problems-meta,
 .problems-source,
 .problems-proof-hint {
-  color: #506983;
+  color: var(--color-text-primary);
   font-size: .9rem;
   line-height: 1.55;
 }
@@ -109,7 +110,13 @@
 }
 
 .problems-source { margin-top: 12px; }
-.problems-source a { color: #315779; text-decoration: underline; }
+.problems-source a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.problems-source a:hover { color: var(--color-accent-hover); }
 
 .problems-form,
 .problems-proof-hint { margin-top: 22px; }
@@ -118,28 +125,23 @@
 .problems-answer-row { display: flex; gap: 8px; max-width: 410px; }
 .problems-answer-row input {
   min-width: 0;
+  min-height: 44px;
   flex: 1;
-  border: 1px solid #adbed0;
   border-radius: 8px;
-  padding: 8px 12px;
-  color: #1e355d;
-  background: #fff;
   font-size: 1rem;
 }
 
-.problems-primary { background: #245781; color: #fff; font-weight: 600; }
-.problems-primary:hover { background: #194467; }
-.problems-feedback { color: #9b392d; margin-top: 6px; }
-.problems-feedback[data-correct="true"] { color: #226347; }
+.problems-feedback { color: var(--color-danger); margin-top: 6px; }
+.problems-feedback[data-correct="true"] { color: var(--color-success); }
 
-.problems-solution-toggle { margin-top: 12px; background: #f4f8fc; }
+.problems-solution-toggle { margin-top: 12px; background: var(--color-bg-subtle); }
 .problems-solution-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.problems-solution-toggle:hover, .problems-navigation button:hover:not(:disabled) { border-color: #98b9da; }
+.problems-solution-toggle:hover, .problems-navigation button:hover:not(:disabled) { border-color: var(--color-accent); }
 .problems-solution {
   margin-top: 8px;
   border-radius: 10px;
   padding: 12px 16px;
-  background: #f4f8fc;
+  background: var(--color-bg-subtle);
   line-height: 1.6;
 }
 .problems-solution ol { list-style: decimal; padding-inline-start: 20px; margin: 0; }
@@ -149,12 +151,13 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  border-top: 1px solid #e4ecf4;
+  border-top: 1px solid var(--color-border-subtle);
   margin-top: 18px;
   padding-top: 10px;
 }
+.problems-navigation button { background: var(--color-bg-subtle); }
 .problems-navigation button:disabled { opacity: .48; cursor: default; }
-.problems-shell :focus-visible { outline: 2px solid #3875ad; outline-offset: 2px; }
+.problems-shell :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 @media (max-width: 540px) {
   .problems-numbers { grid-template-columns: repeat(5, minmax(0, 1fr)); }
