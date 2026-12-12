@@ -1,3 +1,6 @@
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import ThemeToggle from "../components/theme-toggle";
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { Link } from "wouter";
@@ -49,7 +52,10 @@ export default function MathProblemsPage() {
   return (
     <main className="memory-page masikov-refined problems-page">
       <div className="problems-shell">
-        <Link className="problems-back" href="/math"><ArrowLeft size={17} aria-hidden="true" /> Математика</Link>
+        <div className="problems-toolbar">
+          <Link className="problems-back" href="/math"><ArrowLeft size={17} aria-hidden="true" /> Математика</Link>
+          <ThemeToggle />
+        </div>
         <h1>Задачи</h1>
         <section className="problems-controls" aria-label="Выбор задачи">
           <div className="problems-levels" role="group" aria-label="Уровень сложности">
@@ -92,10 +98,10 @@ export default function MathProblemsPage() {
             <form className="problems-form" onSubmit={checkAnswer}>
               <label htmlFor="problem-answer">Ваш ответ</label>
               <div className="problems-answer-row">
-                <input id="problem-answer" type="text" inputMode="numeric" autoComplete="off"
-                  value={answer} maxLength={24} aria-describedby={feedback ? "problem-feedback" : undefined}
+                <Input id="problem-answer" type="text" inputMode="numeric" autoComplete="off"
+                  value={answer} maxLength={24} aria-invalid={Boolean(feedback && feedback !== "Верно!")} aria-describedby={feedback ? "problem-feedback" : undefined}
                   onChange={(event) => { setAnswer(event.target.value); setFeedback(""); }} />
-                <button type="submit" className="problems-primary">Проверить</button>
+                <Button type="submit" variant="primary">Проверить</Button>
               </div>
               <div id="problem-feedback" role="status" className="problems-feedback" data-correct={feedback === "Верно!"}>{feedback}</div>
             </form>
@@ -108,10 +114,10 @@ export default function MathProblemsPage() {
           <div id="problem-solution" className="problems-solution" hidden={!solutionOpen}>
             <ol>{problem.steps.map((step) => <li key={step}>{step}</li>)}</ol>
             {problem.kind === "proof" && (
-              <button type="button" className="problems-primary" aria-pressed={isSolved}
+              <Button type="button" variant="primary" aria-pressed={isSolved}
                 onClick={() => setSolved((previous) => ({ ...previous, [problem.id]: !previous[problem.id] }))}>
                 {isSolved ? "Отмечена как решённая" : "Отметить как решённую"}
-              </button>
+              </Button>
             )}
           </div>
 

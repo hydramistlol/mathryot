@@ -6,7 +6,7 @@
 
 .math-categories-content h1 {
   margin: 0 0 22px;
-  color: #1e355d;
+  color: var(--color-text-primary);
   font-size: 25px;
   font-weight: 600;
   letter-spacing: -.6px;
@@ -25,21 +25,21 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  border: 1px solid #e5ebf2;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 20px;
-  background: #fff;
-  color: #1e355d;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
   text-align: left;
   text-decoration: none;
 }
 
 .math-category-card-active {
   overflow: hidden;
-  border-color: #cfe1f1;
+  border-color: var(--color-border-subtle);
   border-radius: 13px;
-  background: linear-gradient(132deg, #f2f8fe 0%, #fbfdff 58%, #fff 100%);
-  box-shadow: inset 3px 0 0 #74afe3, 0 5px 16px #1e355d0a;
+  background: linear-gradient(132deg, var(--color-bg-subtle) 0%, var(--color-bg-subtle) 58%, var(--color-bg-surface) 100%);
+  box-shadow: inset 3px 0 0 var(--color-accent), 0 5px 16px var(--color-shadow-subtle);
   cursor: pointer;
   transition:
     border-color .18s ease,
@@ -50,15 +50,15 @@
 
 .math-category-card-active:hover {
   transform: translateY(-2px);
-  border-color: #8fb9df;
-  background: linear-gradient(132deg, #edf6ff 0%, #f9fcff 58%, #fff 100%);
-  box-shadow: inset 3px 0 0 #4d9de8, 0 10px 22px #1e355d14;
+  border-color: var(--color-accent);
+  background: linear-gradient(132deg, var(--color-accent-subtle) 0%, var(--color-bg-subtle) 58%, var(--color-bg-surface) 100%);
+  box-shadow: inset 3px 0 0 var(--color-accent), 0 10px 22px var(--color-shadow-subtle);
 }
 
 .math-category-card-active:focus-visible {
-  outline: 2px solid #4d9de8;
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
-  box-shadow: inset 3px 0 0 #4d9de8, 0 0 0 5px #4d9de81a;
+  box-shadow: inset 3px 0 0 var(--color-accent), 0 0 0 5px var(--color-focus-halo);
 }
 
 .math-category-card-active .math-category-card-mark {
@@ -66,11 +66,11 @@
   align-items: center;
   min-height: 25px;
   margin-bottom: 12px;
-  border: 1px solid #dbeaf7;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 7px;
   padding: 3px 8px;
-  background: #f7fbff;
-  color: #639dce;
+  background: var(--color-bg-subtle);
+  color: var(--color-accent);
   font-size: 14px;
   letter-spacing: .1em;
 }
@@ -84,14 +84,14 @@
 .math-category-card-active .math-category-card-description {
   max-width: 270px;
   margin-top: 6px;
-  color: #617890;
+  color: var(--color-text-secondary);
   font-size: 12.5px;
   line-height: 1.55;
 }
 
 .math-category-card-mark {
   margin-bottom: 14px;
-  color: #6da6d8;
+  color: var(--color-accent);
   font-size: 17px;
   font-weight: 600;
   letter-spacing: .08em;
@@ -106,7 +106,7 @@
 .math-category-card-description {
   max-width: 250px;
   margin-top: 7px;
-  color: #8190a2;
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -115,7 +115,7 @@
   position: absolute;
   right: 18px;
   bottom: 18px;
-  color: #6c9fce;
+  color: var(--color-accent);
 }
 
 .math-category-card-arrow-badge {
@@ -126,25 +126,25 @@
   width: 31px;
   height: 31px;
   place-items: center;
-  border: 1px solid #dbeaf7;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 50%;
-  background: #f4f9fe;
-  color: #478fd2;
+  background: var(--color-bg-subtle);
+  color: var(--color-accent);
   transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease;
 }
 
 .math-category-card-active:hover .math-category-card-arrow-badge {
   transform: translateX(2px);
-  border-color: #c1dcf3;
-  background: #eaf4fd;
-  color: #1678ed;
+  border-color: var(--color-border-default);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
 }
 
 .math-category-card-soon {
   align-items: center;
   border-style: dashed;
-  background: #fafbfd;
-  color: #a0aab6;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
   cursor: not-allowed;
   font: inherit;
 }

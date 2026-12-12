@@ -1,8 +1,8 @@
 /* Оформление минимальной публичной главной страницы: бренд и переход внутрь сайта. */
 .home-entry {
   min-height: 100dvh;
-  background: #fff;
-  color: #1e355d;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
   font-family: "Inter", sans-serif;
 }
 
@@ -27,14 +27,14 @@
   display: inline-grid;
   place-items: center;
   border-radius: 7px;
-  background: #4d9de8;
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-text-on-solid);
   font-size: 16px;
   font-weight: 700;
 }
 
 .home-entry-name {
-  color: #1e355d;
+  color: var(--color-text-primary);
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -.6px;
@@ -44,11 +44,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5ebf2;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 7px;
   padding: 7px 13px;
-  color: #344967;
-  background: #fff;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
@@ -56,12 +56,12 @@
 }
 
 .home-entry-login:hover {
-  border-color: #cbdceb;
-  background: #f8fbfe;
+  border-color: var(--color-border-default);
+  background: var(--color-bg-subtle);
 }
 
 .home-entry-login:focus-visible {
-  outline: 2px solid #4d9de8;
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 

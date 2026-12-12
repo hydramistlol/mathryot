@@ -21,10 +21,10 @@ function _resolveComponent(
 
 function PreviewRenderer({
   componentPath,
-  modules,
+  loader,
 }: {
   componentPath: string;
-  modules: ModuleMap;
+  loader: ModuleMap[string];
 }) {
   const [Component, setComponent] = useState<ComponentType | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,13 +36,6 @@ function PreviewRenderer({
     setError(null);
 
     async function loadComponent(): Promise<void> {
-      const key = `./components/mockups/${componentPath}.tsx`;
-      const loader = modules[key];
-      if (!loader) {
-        setError(`No component found at ${componentPath}.tsx`);
-        return;
-      }
-
       try {
         const mod = await loader();
         if (cancelled) {
@@ -72,11 +65,11 @@ function PreviewRenderer({
     return () => {
       cancelled = true;
     };
-  }, [componentPath, modules]);
+  }, [componentPath, loader]);
 
   if (error) {
     return (
-      <pre style={{ color: "red", padding: "2rem", fontFamily: "system-ui" }}>
+      <pre className="p-8 font-sans text-destructive">
         {error}
       </pre>
     );
@@ -98,20 +91,24 @@ function getPreviewExamplePath(): string {
 
 function Gallery() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
+    <div className="min-h-screen bg-background flex items-center justify-center p-8">
       <div className="text-center max-w-md">
-        <h1 className="text-2xl font-semibold text-gray-900 mb-3">
+        <h1 className="text-2xl font-semibold text-foreground mb-3">
           Component Preview Server
         </h1>
-        <p className="text-gray-500 mb-4">
+        <p className="text-muted-foreground mb-4">
           This server renders individual components for the workspace canvas.
         </p>
-        <p className="text-sm text-gray-400">
-          Access component previews at{" "}
-          <code className="bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">
-            {getPreviewExamplePath()}
-          </code>
-        </p>
+        {Object.keys(discoveredModules).length === 0 ? (
+          <p className="text-sm text-muted-foreground">Нет доступных макетов.</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Адрес предпросмотра{" "}
+            <code className="bg-muted px-1.5 py-0.5 rounded text-foreground">
+              {getPreviewExamplePath()}
+            </code>
+          </p>
+        )}
       </div>
     </div>
   );
@@ -132,11 +129,19 @@ function App() {
   const previewPath = getPreviewPath();
 
   if (previewPath) {
+    const loader = discoveredModules[`./components/mockups/${previewPath}.tsx`];
+    if (loader) return <PreviewRenderer componentPath={previewPath} loader={loader} />;
+
     return (
-      <PreviewRenderer
-        componentPath={previewPath}
-        modules={discoveredModules}
-      />
+      <main className="min-h-screen bg-background flex items-center justify-center p-8">
+        <div className="text-center max-w-md">
+          <h1 className="text-2xl font-semibold text-foreground mb-3">Макет недоступен</h1>
+          <p className="text-muted-foreground mb-4">Этот макет был удалён или адрес предпросмотра изменился.</p>
+          <a className="text-foreground underline underline-offset-2" href={`${getBasePath()}/`}>
+            Вернуться в галерею
+          </a>
+        </div>
+      </main>
     );
   }
 

@@ -1,5 +1,6 @@
+import ThemeToggle from "./components/theme-toggle";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   ArrowRight,
   Check,
@@ -9,6 +10,7 @@ import {
   Pause,
   Play,
   Settings,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { Link, Route, Switch } from "wouter";
@@ -19,6 +21,9 @@ import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
 import FittedEquation from "./components/fitted-equation";
 import { SessionResults, type ExerciseResult } from "./components/session-results";
+import { Button } from "./components/ui/button";
+import { Switch as SettingSwitch } from "./components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import { createStaticAdditionPreview } from "./lib/addition-preview";
 import {
   additionCarryPlaceOptions,
@@ -38,6 +43,11 @@ import type {
   AdditionSettings, GeneratorHistory, MultiplicationMethodId, MultiplicationSettings,
   OperandLengths, OperandOperation, Operation, Problem, ProductOperation, ProductTask, RangeKey, StoredGeneratorHistory, SubtractionSettings,
 } from "./lib/arithmetic-generator";
+import {
+  adaptivePlan, adaptiveRanges, adaptiveRangeLabel, chooseAdaptiveExercise, defaultAdaptiveOptions,
+  newAdaptiveProgress, readAdaptiveOptions, readAdaptiveProfiles, recordAdaptiveAnswer, storeAdaptiveProfiles,
+  type AdaptiveExercise, type AdaptiveLocks, type AdaptiveOptions, type AdaptiveRange,
+} from "./lib/adaptive-practice";
 import "./settings-redesign.css";
 import "./addition-settings-refined.css";
 import "./practice-session.css";
@@ -54,6 +64,7 @@ type SeriesStage = { operation: Operation; length: SeriesLength };
 type AnswerTimes = Record<Operation, number | null>;
 type SettingsState = {
   enabled: Record<Operation, boolean>;
+  adaptive: Record<Operation, AdaptiveOptions>;
   ranges: Record<Operation, RangeKey>;
   operandLengths: Record<OperandOperation, OperandLengths>;
   answerTimes: AnswerTimes;
@@ -64,12 +75,20 @@ type SettingsState = {
   subtraction: SubtractionSettings;
   productTasks: Record<ProductOperation, ProductTask>;
 };
+const settingsNoticeText = {
+  saved: "Настройки сохранены",
+  restarted: "Серия начата заново",
+  resetApplied: "Прогресс сложности сброшен",
+} as const;
+type SettingsNotice = keyof typeof settingsNoticeText | "";
+
 type AnswerFeedback = "correct" | "incorrect" | "skipped" | null;
 
 /** Снимок сессии в sessionStorage, позволяющий продолжить тренировку после обновления вкладки. */
 type StoredPracticeSession = {
   version: 1;
   started: true;
+  completed?: boolean;
   paused: boolean;
   resumeAfterSettings?: boolean;
   problem: Problem;
@@ -83,6 +102,8 @@ type StoredPracticeSession = {
   seriesStartIndex?: number;
   results?: ExerciseResult[];
   problemMilliseconds?: number;
+  adaptiveExercise?: AdaptiveExercise;
+  adaptiveLocks?: AdaptiveLocks;
 };
 
 // Ключ отделяет текущую сессию от других данных в sessionStorage.
@@ -133,6 +154,8 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
     if (
       candidate.version !== 1 ||
       candidate.started !== true ||
+      (candidate.completed !== undefined && typeof candidate.completed !== "boolean") ||
+      (candidate.completed && candidate.seriesPlan === undefined) ||
       typeof candidate.paused !== "boolean" ||
       (candidate.resumeAfterSettings !== undefined && typeof candidate.resumeAfterSettings !== "boolean") ||
       !isStoredProblem(candidate.problem) ||
@@ -155,6 +178,18 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
       (candidate.seriesStartIndex !== undefined && (
         !Number.isInteger(candidate.seriesStartIndex) || candidate.seriesStartIndex < 0 ||
         candidate.seriesStartIndex > (candidate.results?.length ?? 0)
+      )) ||
+      (candidate.adaptiveExercise !== undefined && (
+        !candidate.adaptiveExercise || typeof candidate.adaptiveExercise.key !== "string" ||
+        !Number.isInteger(candidate.adaptiveExercise.index) || candidate.adaptiveExercise.index < 0 ||
+        !Number.isInteger(candidate.adaptiveExercise.base) || candidate.adaptiveExercise.base < 0 ||
+        typeof candidate.adaptiveExercise.probe !== "boolean" || typeof candidate.adaptiveExercise.review !== "boolean"
+      )) ||
+      (candidate.adaptiveLocks !== undefined && (
+        !candidate.adaptiveLocks || typeof candidate.adaptiveLocks !== "object" ||
+        Object.values(candidate.adaptiveLocks).some((lock) =>
+          !lock || typeof lock.key !== "string" || !Number.isInteger(lock.index) || lock.index < 0
+        )
       )) ||
       (candidate.seriesPlan !== undefined && !isStoredSeries(candidate))
     ) {
@@ -189,7 +224,8 @@ function isStoredSeries(session: Partial<StoredPracticeSession>) {
       !validSeriesLengths.has(stage.length)) return false;
     seen.add(stage.operation);
   }
-  return getSeriesProgress(seriesPlan, countResultsByOperation(results.slice(session.seriesStartIndex ?? 0)))?.stage.operation === problem.operation;
+  const progress = getSeriesProgress(seriesPlan, countResultsByOperation(results.slice(session.seriesStartIndex ?? 0)));
+  return session.completed ? progress === null : progress?.stage.operation === problem.operation;
 }
 
 function countResultsByOperation(results: ExerciseResult[]): Record<Operation, number> {
@@ -222,7 +258,7 @@ function readProblemMilliseconds(clock: { ms: number; since: number | null }) {
 }
 
 /**
- * Удаляет сохранённую тренировку после её завершения или размонтирования экрана.
+ * Удаляет сохранённую тренировку после выхода из тренировки.
  * Аргументы не нужны; при недоступном sessionStorage безопасно ничего не делает.
  */
 function clearStoredPracticeSession() {
@@ -353,6 +389,8 @@ function normalizeSubtraction(settings: SubtractionSettings, range: RangeKey, le
 
 const initialSettings: SettingsState = {
   enabled: { addition: true, subtraction: false, multiplication: false, division: false },
+  adaptive: { addition: defaultAdaptiveOptions, subtraction: defaultAdaptiveOptions,
+    multiplication: defaultAdaptiveOptions, division: defaultAdaptiveOptions },
   ranges: { addition: "1-9", subtraction: "1-9", multiplication: "1-9", division: "1-9" },
   subtraction: defaultSubtraction,
   productTasks: { multiplication: "result", division: "result" },
@@ -407,6 +445,8 @@ function readSettings(): SettingsState {
     const legacyAnswerTime = normalizeAnswerTime(parsed.answerTime, 30);
     return {
       enabled: { ...initialSettings.enabled, ...parsed.enabled },
+      adaptive: { addition: readAdaptiveOptions(parsed.adaptive?.addition), subtraction: readAdaptiveOptions(parsed.adaptive?.subtraction),
+        multiplication: readAdaptiveOptions(parsed.adaptive?.multiplication), division: readAdaptiveOptions(parsed.adaptive?.division) },
       ranges: { ...initialSettings.ranges, ...parsed.ranges },
       productTasks: {
         multiplication: readProductTask(parsed.productTasks?.multiplication),
@@ -435,7 +475,8 @@ function readSettings(): SettingsState {
         operands: parsed.subtraction?.operands === 3 ? 3 : 2,
         borrow: parsed.subtraction?.borrow === "yes" || parsed.subtraction?.borrow === "no" ? parsed.subtraction.borrow : "any",
         borrowPlace: isAdditionCarryPlace(parsed.subtraction?.borrowPlace) ? parsed.subtraction.borrowPlace : "any",
-      }, parsed.ranges?.subtraction ?? initialSettings.ranges.subtraction, readOperandLengths(parsed.operandLengths?.subtraction)),
+      }, parsed.adaptive?.subtraction?.enabled ? readAdaptiveOptions(parsed.adaptive.subtraction).ceiling
+        : parsed.ranges?.subtraction ?? initialSettings.ranges.subtraction, readOperandLengths(parsed.operandLengths?.subtraction)),
       multiplication: {
         methods: Array.isArray(savedMultiplication.methods)
           ? savedMultiplication.methods.filter((method): method is MultiplicationMethodId => validMultiplicationMethods.has(method))
@@ -551,7 +592,7 @@ function AdditionSettingsPreview({ range, addition }: { range: RangeKey; additio
         <span>{terms.length} слагаемых</span>
       </div>
       {(mixed || chooseCarry) && (
-        <div className="addition-preview-variants addition-choice-row" role="group" aria-label="Вариант образца">
+        <div className="addition-preview-variants addition-choice-row task-variant-tabs" role="group" aria-label="Вариант образца">
           <button type="button" aria-pressed={!variant} onClick={() => setVariant(false)}>
             {mixed ? "Найти сумму" : "Без переноса"}
           </button>
@@ -617,7 +658,7 @@ function SubtractionPreview({ settings }: { settings: SettingsState }) {
         <span>{getProblemOperands(problem).length} числа</span>
       </div>
       {(mixed || canChooseBorrow) && (
-        <div className="addition-preview-variants addition-choice-row" role="group" aria-label="Вариант образца">
+        <div className="addition-preview-variants addition-choice-row task-variant-tabs" role="group" aria-label="Вариант образца">
           <button type="button" aria-pressed={!variant} onClick={() => setVariant(false)}>
             {mixed ? "Найти разность" : "Без заимствования"}
           </button>
@@ -684,11 +725,16 @@ function createStaticPreviewProblem(settings: SettingsState, operation: OperandO
   };
 }
 
+function formatRange(settings: SettingsState, operation: Operation) {
+  return settings.adaptive[operation].enabled ? settings.adaptive[operation].ceiling : settings.ranges[operation];
+}
+
 /** Сериализует только настройки, влияющие на генерацию; возвращает ключ для сравнения снимков. */
 function problemSettingsKey(settings: SettingsState) {
   const enabledOperations = operations.filter((operation) => settings.enabled[operation]);
   return JSON.stringify({
     enabledOperations,
+    adaptive: enabledOperations.map((operation) => settings.adaptive[operation]),
     ranges: enabledOperations.map((operation) => [operation, settings.ranges[operation]]),
     operandLengths: enabledOperations.filter((operation) => operation !== "addition")
       .map((operation) => [operation, settings.operandLengths[operation]]),
@@ -713,14 +759,25 @@ function formatClock(seconds: number) {
 function ArithmeticPage() {
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
   const [restoredPracticeSession] = useState(readStoredPracticeSession);
-  const shouldRestoreSettingsOpen = hasSettingsPanelQuery();
+  const shouldRestoreSettingsOpen = !restoredPracticeSession?.completed && hasSettingsPanelQuery();
   const [savedSettings, setSavedSettings] = useState<SettingsState>(readSettings);
   const [draftSettings, setDraftSettings] = useState<SettingsState | null>(null);
   const settings = draftSettings ?? savedSettings;
   const settingsRef = useRef(savedSettings);
+  const [storedAdaptiveProfiles] = useState(readAdaptiveProfiles);
+  const adaptiveProfiles = useRef(storedAdaptiveProfiles);
+  const adaptiveLocks = useRef<AdaptiveLocks>(restoredPracticeSession?.adaptiveLocks ?? {});
+  const adaptiveExercise = useRef(restoredPracticeSession?.adaptiveExercise);
+  const [difficultyNotice, setDifficultyNotice] = useState<{ operation: Operation; text: string } | null>(null);
+  useEffect(() => {
+    if (!difficultyNotice) return;
+    const timeout = window.setTimeout(() => setDifficultyNotice(null), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [difficultyNotice]);
   const [settingsSaveError, setSettingsSaveError] = useState(false);
   const [confirmSeriesRestart, setConfirmSeriesRestart] = useState(false);
-  const [settingsNotice, setSettingsNotice] = useState("");
+  const [settingsNotice, setSettingsNotice] = useState<SettingsNotice>("");
+  const isResetNotice = settingsNotice === "resetApplied";
   useEffect(() => {
     if (!settingsNotice) return;
     const timeout = window.setTimeout(() => setSettingsNotice(""), 3500);
@@ -745,9 +802,9 @@ function ArithmeticPage() {
   const [openTimer, setOpenTimer] = useState(false);
   const [timerMenuDirection, setTimerMenuDirection] = useState<"up" | "down">("down");
   const [timerMenuMaxHeight, setTimerMenuMaxHeight] = useState(320);
-  const [started, setStarted] = useState(() => restoredPracticeSession?.started ?? false);
+  const [started, setStarted] = useState(() => Boolean(restoredPracticeSession && !restoredPracticeSession.completed));
   const [paused, setPaused] = useState(() => restoredPracticeSession?.paused ?? false);
-  const [sessionComplete, setSessionComplete] = useState(false);
+  const [sessionComplete, setSessionComplete] = useState(restoredPracticeSession?.completed ?? false);
   useEffect(() => {
     if (sessionComplete) window.scrollTo({ top: 0, behavior: "instant" });
   }, [sessionComplete]);
@@ -874,7 +931,7 @@ function ArithmeticPage() {
 
   // Сохраняет прогресс текущей тренировки, чтобы восстановить его после обновления страницы.
   useEffect(() => {
-    if (!started) {
+    if (!started && !sessionComplete) {
       clearStoredPracticeSession();
       return;
     }
@@ -883,6 +940,7 @@ function ArithmeticPage() {
     const snapshot: StoredPracticeSession = {
       version: 1,
       started: true,
+      completed: sessionComplete,
       paused,
       resumeAfterSettings: settingsOpen && resumeAfterSettingsRef.current,
       problem,
@@ -896,6 +954,8 @@ function ArithmeticPage() {
       results,
       seriesStartIndex,
       problemMilliseconds: readProblemMilliseconds(problemClock.current),
+      adaptiveExercise: adaptiveExercise.current,
+      adaptiveLocks: adaptiveLocks.current,
     };
     try {
       sessionStorage.setItem(practiceSessionStorageKey, JSON.stringify(snapshot));
@@ -903,7 +963,7 @@ function ArithmeticPage() {
       // Тренировка продолжает работать, даже если браузер запретил хранилище.
     }
   }, [
-    started, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect,
+    started, sessionComplete, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect,
     answerFeedback, seriesPlan, results, seriesStartIndex, generatorHistorySnapshot,
   ]);
 
@@ -1030,9 +1090,10 @@ function ArithmeticPage() {
       }
       closeMenus();
     };
+    const mobileTimer = window.matchMedia("(max-width: 760px)");
     const scrollPosition = window.scrollY;
     const closeOnPageScroll = () => {
-      if (window.scrollY !== scrollPosition) closeMenus();
+      if (!mobileTimer.matches && window.scrollY !== scrollPosition) closeMenus();
     };
     window.addEventListener("scroll", closeOnPageScroll, { passive: true });
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -1140,7 +1201,12 @@ function ArithmeticPage() {
     resumeAfterSettingsRef.current = false;
   }
 
+  const unavailableAdaptiveOperation = operations.find((operation) =>
+    settings.enabled[operation] && adaptivePlan(settings, operation, settings.adaptive[operation])?.levels.length === 0,
+  );
+
   function persistSettings() {
+    if (unavailableAdaptiveOperation) return false;
     try {
       localStorage.setItem("masikov-settings", JSON.stringify(settings));
     } catch {
@@ -1148,8 +1214,15 @@ function ArithmeticPage() {
       return false;
     }
 
+    const resetOperations = operations.filter((operation) => settings.adaptive[operation].reset !== savedSettings.adaptive[operation].reset);
+    if (resetOperations.length) {
+      adaptiveProfiles.current = Object.fromEntries(Object.entries(adaptiveProfiles.current).filter(([key]) =>
+        !resetOperations.some((operation) => key.startsWith(`${operation}:`)),
+      ));
+      storeAdaptiveProfiles(adaptiveProfiles.current);
+    }
     setSavedSettings(settings);
-    setSettingsNotice("Настройки сохранены");
+    setSettingsNotice(resetOperations.length ? "resetApplied" : "saved");
     return true;
   }
 
@@ -1169,6 +1242,8 @@ function ArithmeticPage() {
     const nextPlan = makeSeriesPlan(settings);
     const enteringSeries = nextPlan.length > 0 && seriesPlan.length === 0;
     const nextStage = enteringSeries ? nextPlan[0] : getSeriesProgress(nextPlan, completedByOperation)?.stage;
+    if (enteringSeries) lockAdaptiveLevels(settings, nextPlan);
+    else if (!nextPlan.length) adaptiveLocks.current = {};
     if (enteringSeries) setSeriesStartIndex(results.length);
     setSeriesPlan(nextPlan);
     if (nextPlan.length && !nextStage) {
@@ -1178,12 +1253,12 @@ function ArithmeticPage() {
     }
 
     const operation = problem.operation;
-    const canKeepProblem = settings.enabled[operation] &&
+    const canKeepProblem = !enteringSeries && settings.enabled[operation] &&
       (!nextStage || nextStage.operation === operation) &&
       problemSettingsKey(restrictToOperation(settings, operation)) ===
         problemSettingsKey(restrictToOperation(savedSettings, operation));
     if (!canKeepProblem) {
-      advanceToNextProblem(nextStage?.operation, settings);
+      advanceToNextProblem(nextStage?.operation, settings, nextPlan.length > 0);
       setAnswerFeedback(null);
     } else if (settings.answerTimes[operation] !== savedSettings.answerTimes[operation]) {
       setAnswerTimeRemaining(settings.answerTimes[operation] ?? 30);
@@ -1252,7 +1327,7 @@ function ArithmeticPage() {
   function updateAdditionSettings(addition: Partial<AdditionSettings>) {
     const nextAddition = reconcileAdditionCarryPlace(
       { ...settings.addition, ...addition },
-      settings.ranges.addition,
+      formatRange(settings, "addition"),
     );
     setDraftSettings({ ...settings, addition: nextAddition });
   }
@@ -1365,7 +1440,7 @@ function ArithmeticPage() {
 
   /** Открывает или закрывает список времени ответа с учётом свободного места на экране. */
   function openTimerMenu() {
-    if (!openTimer && timerButtonRef.current) {
+    if (!openTimer && timerButtonRef.current && !window.matchMedia("(max-width: 760px)").matches) {
       const rect = timerButtonRef.current.getBoundingClientRect();
       const menuHeaderHeight = 48;
       const optionsHeight = 252;
@@ -1386,7 +1461,7 @@ function ArithmeticPage() {
     setDraftSettings({
       ...settings, operandLengths: { ...settings.operandLengths, [operation]: choice },
       subtraction: operation === "subtraction"
-        ? normalizeSubtraction(settings.subtraction, settings.ranges.subtraction, choice) : settings.subtraction,
+        ? normalizeSubtraction(settings.subtraction, formatRange(settings, "subtraction"), choice) : settings.subtraction,
     });
   }
 
@@ -1422,12 +1497,47 @@ function ArithmeticPage() {
     beginSession();
   }
 
+  function lockAdaptiveLevels(config: SettingsState, stages: SeriesStage[]) {
+    const locks: AdaptiveLocks = {};
+    for (const { operation } of stages) {
+      const plan = adaptivePlan(config, operation, config.adaptive[operation]);
+      if (!plan?.levels.length) continue;
+      locks[operation] = { key: plan.key, index: adaptiveProfiles.current[plan.key]?.index ?? 0 };
+    }
+    adaptiveLocks.current = locks;
+  }
+
+  function generatePracticeProblem(config: SettingsState, series: boolean, first = false) {
+    adaptiveExercise.current = undefined;
+    return makeNextExercise(config, problemHistoryRef.current!, (operation) => {
+      const plan = adaptivePlan(config, operation, config.adaptive[operation]);
+      if (!plan?.levels.length) return undefined;
+      let lock = series ? adaptiveLocks.current[operation] : undefined;
+      if (series && lock?.key !== plan.key) {
+        lock = { key: plan.key, index: adaptiveProfiles.current[plan.key]?.index ?? 0 };
+        adaptiveLocks.current[operation] = lock;
+      }
+      const progress = adaptiveProfiles.current[plan.key] ?? newAdaptiveProgress();
+      const exercise = chooseAdaptiveExercise(plan.levels, plan.key, progress, lock?.index, first);
+      if (progress.shown !== exercise.base) {
+        if (progress.shown !== undefined) setDifficultyNotice({ operation,
+          text: exercise.base > progress.shown ? "Сложность повышена" : "Сложность снижена" });
+        adaptiveProfiles.current = { ...adaptiveProfiles.current, [plan.key]: { ...progress, shown: exercise.base } };
+        storeAdaptiveProfiles(adaptiveProfiles.current);
+      }
+      adaptiveExercise.current = exercise;
+      return plan.levels[exercise.index].settings;
+    });
+  }
+
   function beginSession() {
-    if (!hasEnabledOperation) return;
+    if (!hasEnabledOperation || unavailableAdaptiveOperation) return;
     problemHistoryRef.current = createGeneratorHistory();
     const plan = makeSeriesPlan(settings);
     const firstSettings = plan[0] ? restrictToOperation(settings, plan[0].operation) : settings;
-    const firstProblem = makeNextExercise(firstSettings, problemHistoryRef.current);
+    setDifficultyNotice(null);
+    lockAdaptiveLevels(settings, plan);
+    const firstProblem = generatePracticeProblem(firstSettings, plan.length > 0, true);
     problemClock.current = { ms: 0, since: null };
     setSeriesPlan(plan);
     setResults([]);
@@ -1456,7 +1566,7 @@ function ArithmeticPage() {
     if (draftSettings && !persistSettings()) return;
     closeSettings(false);
     beginSession();
-    setSettingsNotice("Серия начата заново");
+    setSettingsNotice((notice) => notice === "resetApplied" ? notice : "restarted");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -1471,10 +1581,9 @@ function ArithmeticPage() {
   }
 
   /** Генерирует следующий пример по последним настройкам и обновляет таймер ответа. */
-  function advanceToNextProblem(operation?: Operation, currentSettings = settingsRef.current) {
-    const nextProblem = makeNextExercise(
-      operation ? restrictToOperation(currentSettings, operation) : currentSettings,
-      problemHistoryRef.current!,
+  function advanceToNextProblem(operation?: Operation, currentSettings = settingsRef.current, series = isSeries) {
+    const nextProblem = generatePracticeProblem(
+      operation ? restrictToOperation(currentSettings, operation) : currentSettings, series,
     );
     problemClock.current = { ms: 0, since: null };
     setProblem(nextProblem);
@@ -1491,6 +1600,18 @@ function ArithmeticPage() {
   }
 
   function completeCurrentProblem(isCorrect: boolean, submittedAnswer: string | null, milliseconds = readProblemMilliseconds(problemClock.current)) {
+    const exercise = adaptiveExercise.current;
+    if (exercise?.key.startsWith(`${problem.operation}:`)) {
+      const previous = adaptiveProfiles.current[exercise.key];
+      const current = recordAdaptiveAnswer(previous, exercise, {
+        correct: isCorrect, ms: milliseconds,
+        format: `${exercise.index}:${problem.poolKey ?? ""}:${problem.missingAddendIndex ?? "result"}`,
+      });
+      if (current !== previous) {
+        adaptiveProfiles.current = { ...adaptiveProfiles.current, [exercise.key]: current };
+        storeAdaptiveProfiles(adaptiveProfiles.current);
+      }
+    }
     if (isCorrect) setCorrect((value) => value + 1);
     else setIncorrect((value) => value + 1);
 
@@ -1681,7 +1802,7 @@ function ArithmeticPage() {
                 id="timer-picker-list"
                 ref={timerMenuRef}
                 className="timer-picker-options"
-                style={{ maxHeight: timerMenuMaxHeight }}
+                style={{ "--timer-options-height": `${timerMenuMaxHeight}px` } as CSSProperties}
                 role="listbox"
                 aria-label="Время ответа"
                 data-testid="list-answer-times"
@@ -1784,7 +1905,85 @@ function ArithmeticPage() {
   );
 
 
-  const rangeChoices = (
+  const selectedAdaptive = settings.adaptive[selectedTab];
+  const savedAdaptiveReset = savedSettings.adaptive[selectedTab].reset;
+  const adaptiveResetPending = selectedAdaptive.reset !== savedAdaptiveReset;
+  const hasAdaptiveProgress = Object.entries(adaptiveProfiles.current).some(([key, progress]) =>
+    key.startsWith(`${selectedTab}:`) &&
+    (progress.index > 0 || progress.recent.length > 0 || progress.probes.length > 0 ||
+      Object.values(progress.pace).some((times) => times.length > 0)),
+  );
+  const canResetAdaptiveProgress = hasAdaptiveProgress && !adaptiveResetPending;
+  function changeAdaptive(update: Partial<AdaptiveOptions>) {
+    const next = { ...settings, adaptive: { ...settings.adaptive,
+      [selectedTab]: readAdaptiveOptions({ ...selectedAdaptive, ...update }),
+    } };
+    if (update.enabled === false && selectedTab === "addition") {
+      next.addition = reconcileAdditionCarryPlace(next.addition, next.ranges.addition);
+    } else if (update.enabled === false && selectedTab === "subtraction") {
+      next.subtraction = normalizeSubtraction(next.subtraction, next.ranges.subtraction, next.operandLengths.subtraction);
+    }
+    setDraftSettings(next);
+  }
+
+  const firstAdaptiveRange = adaptivePlan(settings, selectedTab, selectedAdaptive)?.levels[0]?.range;
+  const adaptiveSettings = (
+    <section className="addition-panel adaptive-settings" aria-label="Адаптивная сложность">
+      <div className="adaptive-settings-heading">
+        <h2>Адаптивная сложность</h2>
+        <SettingSwitch aria-label="Адаптивная сложность" checked={selectedAdaptive.enabled}
+          onCheckedChange={(enabled) => changeAdaptive({ enabled })} />
+      </div>
+      {selectedAdaptive.enabled && (
+        <>
+          <div className="adaptive-settings-ranges">
+            {([["start", "Стартовая ступень"], ["ceiling", "Верхняя граница"]] as const).map(([field, label]) => {
+              const id = `adaptive-range-${field}`;
+              const options = field === "start" ? adaptiveRanges
+                : adaptiveRanges.slice(adaptiveRanges.indexOf(selectedAdaptive.start));
+              return (
+                <div className="adaptive-range-field" key={field}>
+                  <label htmlFor={id}>{label}</label>
+                  <Select value={selectedAdaptive[field]}
+                    onValueChange={(range) => changeAdaptive({ [field]: range as AdaptiveRange })}>
+                    <SelectTrigger id={id} className="adaptive-range-trigger">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="adaptive-range-menu" align="start" collisionPadding={12}>
+                      {options.map((range) => (
+                        <SelectItem className="adaptive-range-option" key={range} value={range}>
+                          {adaptiveRangeLabel(range)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            })}
+          </div>
+          <p className="addition-panel-hint">Разрядность меняется в этих границах. Форматы и приёмы берутся из выбранных настроек.</p>
+          {firstAdaptiveRange && firstAdaptiveRange !== selectedAdaptive.start && (
+            <p className="addition-panel-hint">Первый доступный диапазон для выбранных форматов — {adaptiveRangeLabel(firstAdaptiveRange)}.</p>
+          )}
+          <div className="addition-choice-row">
+            <button type="button" className="adaptive-reset-button" disabled={!canResetAdaptiveProgress}
+              onClick={() => changeAdaptive({ reset: selectedAdaptive.reset + 1 })}>
+              Сбросить прогресс сложности
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+
+  const activeAdaptivePlan = adaptivePlan(savedSettings, problem.operation, savedSettings.adaptive[problem.operation]);
+  const activeAdaptive = adaptiveExercise.current;
+  const activeLevel = activeAdaptive && activeAdaptivePlan?.key === activeAdaptive.key
+    ? activeAdaptivePlan.levels[activeAdaptive.base] : undefined;
+  const activeOptions = savedSettings.adaptive[problem.operation];
+  const activeRanges = adaptiveRanges.slice(adaptiveRanges.indexOf(activeOptions.start), adaptiveRanges.indexOf(activeOptions.ceiling) + 1);
+  const adaptiveRangeHint = <p className="addition-panel-hint">Диапазон задаётся в блоке «Адаптивная сложность».</p>;
+  const rangeChoices = selectedAdaptive.enabled ? adaptiveRangeHint : (
     <div className="addition-choice-row addition-range-options" role="group" aria-label="Диапазон чисел">
       {rangeOptions.map(({ id, display }) => (
         <button key={id} type="button" aria-pressed={currentRange === id}
@@ -1839,11 +2038,11 @@ function ArithmeticPage() {
   );
 
   const subtraction = settings.subtraction;
-  const borrowPlaces = getAvailableSubtractionBorrowPlaces(settings.ranges.subtraction, settings.operandLengths.subtraction, subtraction.operands);
+  const borrowPlaces = getAvailableSubtractionBorrowPlaces(formatRange(settings, "subtraction"), settings.operandLengths.subtraction, subtraction.operands);
   function updateSubtraction(choice: Partial<SubtractionSettings>) {
     setDraftSettings({
       ...settings,
-      subtraction: normalizeSubtraction({ ...subtraction, ...choice }, settings.ranges.subtraction, settings.operandLengths.subtraction),
+      subtraction: normalizeSubtraction({ ...subtraction, ...choice }, formatRange(settings, "subtraction"), settings.operandLengths.subtraction),
     });
   }
 
@@ -1864,7 +2063,7 @@ function ArithmeticPage() {
         <div className="addition-custom-fields">
           <div>
             <h3>Что найти</h3>
-            <div className="addition-choice-row" role="group" aria-label="Что найти в примере">
+            <div className="addition-choice-row task-variant-tabs" role="group" aria-label="Что найти в примере">
               {([["difference", "Разность"], ["missing", "Пропущенное число"]] as const).map(([taskKind, label]) => (
                 <button key={taskKind} type="button" aria-pressed={subtraction.taskKind === taskKind}
                   onClick={() => updateSubtraction({ taskKind })} data-testid={`subtraction-task-${taskKind}`}>{label}</button>
@@ -2038,7 +2237,7 @@ function ArithmeticPage() {
       {productTask !== "mixed" && (
         <div>
           <h3>Что найти</h3>
-          <div className="addition-choice-row" role="group" aria-label="Что найти в примере">
+          <div className="addition-choice-row task-variant-tabs" role="group" aria-label="Что найти в примере">
             {productChoices.map(([task, label]) => (
               <button key={task} type="button" aria-pressed={productTask === task}
                 onClick={() => updateProductTask(productOperation, task)} data-testid={`product-task-${task}`}>{label}</button>
@@ -2052,7 +2251,7 @@ function ArithmeticPage() {
     <aside className="addition-live-preview" aria-label="Образец задания">
       <div className="addition-preview-heading"><h2>Как выглядит задание</h2></div>
       {productTask === "mixed" && (
-        <div className="addition-preview-variants addition-choice-row" role="group" aria-label="Вариант образца">
+        <div className="addition-preview-variants addition-choice-row task-variant-tabs" role="group" aria-label="Вариант образца">
           {productChoices.map(([task, label]) => (
             <button type="button" key={task} aria-pressed={productPreviewTask === task}
               onClick={() => setProductPreviewTask(task)}>{label}</button>
@@ -2078,14 +2277,17 @@ function ArithmeticPage() {
           <span className="nav-item" data-testid="text-nav-help">Справка</span>
           <span className="nav-item" data-testid="text-nav-subscription">Подписка</span>
         </nav>
-        <span className="login-label" data-testid="text-login">Войти</span>
+        <div className="header-account">
+          <ThemeToggle />
+          <span className="login-label" data-testid="text-login">Войти</span>
+        </div>
       </header>
 
       <div role="status" className="settings-save-status">
         {settingsNotice && (
-          <span className="settings-save-confirmation">
-            <Check size={17} aria-hidden="true" />
-            {settingsNotice}
+          <span className={`settings-save-confirmation${isResetNotice ? " is-warning" : ""}`}>
+            {isResetNotice ? <TriangleAlert size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}
+            {settingsNoticeText[settingsNotice]}
           </span>
         )}
       </div>
@@ -2120,7 +2322,11 @@ function ArithmeticPage() {
           </div>
           <div className="setting-row addition-enable-row">
             <span>{operationNames[selectedTab]} {settings.enabled[selectedTab] ? "включено" : "выключено"}</span>
-            <button className={`switch ${settings.enabled[selectedTab] ? "on" : ""}`} role="switch" aria-checked={settings.enabled[selectedTab]} aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`} title={isLastEnabledOperation(selectedTab) ? "Должен остаться хотя бы один включённый режим" : undefined} disabled={isLastEnabledOperation(selectedTab)} data-testid={`switch-${selectedTab}`} onClick={() => toggleOperation(selectedTab)} />
+            <SettingSwitch className="ms-auto" checked={settings.enabled[selectedTab]}
+              aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`}
+              title={isLastEnabledOperation(selectedTab) ? "Должен остаться хотя бы один включённый режим" : undefined}
+              disabled={isLastEnabledOperation(selectedTab)} data-testid={`switch-${selectedTab}`}
+              onCheckedChange={() => toggleOperation(selectedTab)} />
           </div>
           {selectedTab === "addition" && (
             <section className="addition-workbench" aria-label="Настройки сложения" data-testid="addition-practice-settings">
@@ -2149,7 +2355,7 @@ function ArithmeticPage() {
                     <div className="addition-custom-fields" data-testid="addition-custom-settings">
                       <div>
                         <h3>Что найти</h3>
-                        <div className="addition-choice-row" role="group" aria-label="Что найти в примере">
+                        <div className="addition-choice-row task-variant-tabs" role="group" aria-label="Что найти в примере">
                           {([["sum", "Сумму"], ["missing", "Пропущенное число"]] as const).map(([taskKind, label]) => (
                             <button key={taskKind} type="button" aria-pressed={settings.addition.taskKind === taskKind}
                               onClick={() => updateAdditionSettings({ taskKind })} data-testid={`addition-task-${taskKind}`}>{label}</button>
@@ -2204,7 +2410,7 @@ function ArithmeticPage() {
                   ) : (
                     <>
                       {rangeChoices}
-                      {currentRange === "off" && <p className="addition-panel-hint">Разрядность меняется между заданиями. Внутри одного примера длина слагаемых одинаковая.</p>}
+                      {!selectedAdaptive.enabled && currentRange === "off" && <p className="addition-panel-hint">Разрядность меняется между заданиями. Внутри одного примера длина слагаемых одинаковая.</p>}
                     </>
                   )}
                 </section>
@@ -2222,7 +2428,7 @@ function ArithmeticPage() {
                       <>
                         <h3>Из какого разряда</h3>
                         <div className="addition-choice-row" role="group" aria-label="Разряд переноса">
-                          {getAvailableAdditionCarryPlaces(currentRange, settings.addition).map((carryPlace) => (
+                          {getAvailableAdditionCarryPlaces(formatRange(settings, "addition"), settings.addition).map((carryPlace) => (
                             <button key={carryPlace} type="button" aria-pressed={settings.addition.carryPlace === carryPlace}
                               onClick={() => updateAdditionSettings({ carryPlace })} data-testid={`addition-carry-place-${carryPlace}`}>
                               {additionCarryPlaceOptions.find((option) => option.value === carryPlace)?.label ?? "Из любого"}
@@ -2239,6 +2445,7 @@ function ArithmeticPage() {
                   {timerSettings}
                   {seriesSettings}
                 </section>
+                {adaptiveSettings}
               </div>
             </section>
           )}
@@ -2255,10 +2462,16 @@ function ArithmeticPage() {
                   {timerSettings}
                   {seriesSettings}
                 </section>
+                {adaptiveSettings}
               </div>
             </section>
           ) : null}
-          <div className="close-row settings-actions" ref={settingsActionsRef}>
+          <div className={`close-row settings-actions${started ? "" : " settings-actions-start"}`} ref={settingsActionsRef}>
+            {unavailableAdaptiveOperation && (
+              <span className="settings-save-error" role="alert">
+                {operationNames[unavailableAdaptiveOperation]}. Для выбранных форматов нет примеров в границах сложности.
+              </span>
+            )}
             {settingsSaveError && (
               <span className="settings-save-error" role="alert">Не удалось сохранить настройки. Попробуйте ещё раз.</span>
             )}
@@ -2268,12 +2481,13 @@ function ArithmeticPage() {
               </button>
             )}
             {started ? (
-              <button type="button" className="primary-button close-button" onClick={saveSettings} data-testid="button-save-settings">
+              <Button type="button" variant="save" className="settings-save-button" onClick={saveSettings}
+                disabled={Boolean(unavailableAdaptiveOperation)} data-testid="button-save-settings">
                 Сохранить и применить
-              </button>
+              </Button>
             ) : (
               <button type="button" className="primary-button close-button settings-start-button" onClick={startFromSettings}
-                disabled={!hasEnabledOperation} data-testid="button-start">
+                disabled={!hasEnabledOperation || Boolean(unavailableAdaptiveOperation)} data-testid="button-start">
                 {draftSettings ? "Сохранить и начать" : "Начать тренировку"}
               </button>
             )}
@@ -2329,6 +2543,25 @@ function ArithmeticPage() {
                 </div>
               )}
             </div>
+
+            {activeLevel && (
+              <div className="adaptive-practice-meter" data-testid="adaptive-practice-meter">
+                <div className="adaptive-meter-heading">
+                  <strong>Сложность · {adaptiveRangeLabel(activeLevel.range)}{activeLevel.label && ` · ${activeLevel.label}`}</strong>
+                  <span role="status">{difficultyNotice?.operation === problem.operation ? difficultyNotice.text : ""}</span>
+                </div>
+                <div className="adaptive-meter-track mt-[7px] h-2 overflow-hidden rounded-full bg-progress-track outline-1 outline-border-default" role="meter" aria-label="Текущая сложность"
+                  aria-valuemin={1} aria-valuemax={activeRanges.length}
+                  aria-valuenow={activeRanges.indexOf(activeLevel.range) + 1}
+                  aria-valuetext={adaptiveRangeLabel(activeLevel.range)}>
+                  <span className="block h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+                    style={{ width: `${100 * (activeRanges.indexOf(activeLevel.range) + 1) / activeRanges.length}%` }} />
+                </div>
+                <div className="adaptive-meter-ranges text-text-secondary" aria-hidden="true">
+                  {activeRanges.map((range) => <span key={range} data-active={range === activeLevel.range}>{adaptiveRangeLabel(range)}</span>)}
+                </div>
+              </div>
+            )}
 
             <div className="quiet-main">
               <div className="quiet-context">
@@ -2403,7 +2636,7 @@ function ArithmeticPage() {
                       aria-valuemax={answerDuration}
                       aria-valuenow={remaining}
                     >
-                      <span style={{ transform: `scaleX(${progress})` }} data-testid="progress-answer-time" />
+                      <span style={{ width: `${100 * progress}%` }} data-testid="progress-answer-time" />
                     </div>
                   </div>
                 )}

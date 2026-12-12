@@ -35,6 +35,7 @@ export type ProductOperation = "multiplication" | "division";
 export type ProductTask = "result" | "mixed" | "missing-left" | "missing-right" | "missing";
 
 export type GeneratorSettings = {
+  adaptiveDigits?: number;
   enabled: Record<Operation, boolean>;
   ranges: Record<Operation, RangeKey>;
   multiplication: MultiplicationSettings;
@@ -509,9 +510,10 @@ export function getAvailableSubtractionBorrowPlaces(range: RangeKey, lengths: Op
   return supported.length ? ["any", ...supported.map(({ value }) => value)] : [];
 }
 
-function subtractionPlan(settings: SubtractionSettings, range: RangeKey, size: OperandLengths | undefined, history: GeneratorHistory): Plan {
+function subtractionPlan(settings: SubtractionSettings, range: RangeKey, size: OperandLengths | undefined, history: GeneratorHistory, adaptiveDigits?: number): Plan {
   const count = settings.mode === "mixed" ? 2 : settings.operands;
-  const combinations = subtractionLengths(range, size, count);
+  const combinations = subtractionLengths(range, size, count)
+    .filter((lengths) => adaptiveDigits === undefined || Math.max(...lengths) === adaptiveDigits);
   const target = settings.borrowPlace === "any" ? undefined
     : additionCarryPlaceOptions.find(({ value }) => value === settings.borrowPlace);
   const borrowing = settings.mode === "mixed" ? "any" : settings.borrow;
@@ -577,12 +579,10 @@ function subtractionPlan(settings: SubtractionSettings, range: RangeKey, size: O
   };
 }
 
-function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan {
-  const enabled = operations.filter((operation) => settings.enabled[operation]);
-  const operation = choice(history, "operations", enabled) as Operation;
+function makePlan(settings: GeneratorSettings, history: GeneratorHistory, operation: Operation): Plan {
   const range = settings.ranges[operation];
   if (operation === "subtraction" && settings.subtraction) {
-    return subtractionPlan(settings.subtraction, range, settings.operandLengths?.subtraction, history);
+    return subtractionPlan(settings.subtraction, range, settings.operandLengths?.subtraction, history, settings.adaptiveDigits);
   }
   const digits = range === "off"
     ? Number(choice(history, `digits:${operation}`, ["1", "2", "3", "4"]))
@@ -610,7 +610,8 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
     if (addition.digitLengthMode === "different") {
       const allowed = [...new Set(addition.digitLengths)].filter((value) => value >= 1 && value <= 4);
       if (allowed.length < 2) throw new Error("Выберите хотя бы две разрядности");
-      let combinations = getAdditionLengthCombinations(allowed, count);
+      let combinations = getAdditionLengthCombinations(allowed, count)
+        .filter((lengths) => settings.adaptiveDigits === undefined || Math.max(...lengths) === settings.adaptiveDigits);
       if (targetCarryPlace !== "any") {
         const minimumDigits = Math.log10(getAdditionCarryPlaceValue(targetCarryPlace)!)+ 1;
         combinations = combinations.filter((candidate) =>
@@ -659,7 +660,8 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
   }
   const lengthSettings = settings.operandLengths?.[operation];
   const selectedLengths = lengthSettings?.mode === "different" ? lengthSettings.lengths : [];
-  const combinations = getAdditionLengthCombinations(selectedLengths, 2);
+  const combinations = getAdditionLengthCombinations(selectedLengths, 2)
+    .filter((lengths) => settings.adaptiveDigits === undefined || Math.max(...lengths) === settings.adaptiveDigits);
   if (operation === "multiplication") {
     const modes = [
       ...settings.multiplication.methods.map((method) => `method:${method}`),
@@ -680,8 +682,11 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
         pairs = Array.from({ length: 8 }, (_, i) => [i + 2, Number(mode.split(":")[1])]);
       } else {
         const right = Number(mode.split(":")[1]);
-        if (combinations.length) {
-          operandDigits = Number(choice(history, "fixed-multiplier-lengths", [...new Set(selectedLengths)].map(String)));
+        const fixedLengths = [...new Set(selectedLengths)].filter((length) =>
+          settings.adaptiveDigits === undefined || Math.max(length, String(right).length) === settings.adaptiveDigits,
+        );
+        if (fixedLengths.length && (settings.adaptiveDigits !== undefined || combinations.length)) {
+          operandDigits = Number(choice(history, "fixed-multiplier-lengths", fixedLengths.map(String)));
         }
         const leftBounds = bounds(operandDigits);
         pairs = Array.from({ length: leftBounds.max - leftBounds.min + 1 }, (_, i) => [leftBounds.min + i, right]);
@@ -689,7 +694,7 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory): Plan 
       }
       const finite = () => pairs.map((pair) => buildProblem(operation, pair));
       return {
-        operation, digits: operandDigits, key: `multiplication:${modeKey}`, finite,
+        operation, digits: settings.adaptiveDigits ?? operandDigits, key: `multiplication:${modeKey}`, finite,
         generate: () => buildProblem(operation, pairs[integer(history, 0, pairs.length - 1)]),
         answerMin: Math.min(...pairs.map(([left, right]) => left * right)),
         answerMax: Math.max(...pairs.map(([left, right]) => left * right)),
@@ -930,9 +935,15 @@ export function rememberGeneratedProblem(problem: Problem, history: GeneratorHis
   }
 }
 
-export function nextProblem(settings: GeneratorSettings, history: GeneratorHistory): Problem {
+export function nextProblem(
+  settings: GeneratorSettings, history: GeneratorHistory,
+  adapt?: (operation: Operation) => GeneratorSettings | undefined,
+): Problem {
   upgradeHistory(history);
-  const plan = makePlan(settings, history);
+  const enabled = operations.filter((operation) => settings.enabled[operation]);
+  const operation = choice(history, "operations", enabled) as Operation;
+  settings = adapt?.(operation) ?? settings;
+  const plan = makePlan(settings, history, operation);
   const pool = getPool(history, plan.key);
   const prepare = (problems: Problem[]) => problems
     .filter((problem) => eligible(problem, plan))

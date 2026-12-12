@@ -1,3 +1,4 @@
+import ThemeToggle from "../components/theme-toggle";
 import { Link } from "wouter";
 import "./home.css";
 
@@ -13,9 +14,10 @@ export default function HomePage() {
           <span className="home-entry-logo" aria-hidden="true">M</span>
           <span className="home-entry-name" data-testid="text-site-name">Masikov</span>
         </div>
-        <Link className="home-entry-login" href="/math" data-testid="link-login">
-          Войти
-        </Link>
+        <div className="header-account">
+          <ThemeToggle />
+          <Link className="home-entry-login" href="/math" data-testid="link-login">Войти</Link>
+        </div>
       </header>
     </main>
   );

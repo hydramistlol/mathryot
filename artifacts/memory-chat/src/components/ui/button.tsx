@@ -4,27 +4,19 @@ import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0' +
-    ' hover-elevate active-elevate-2',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-bg-surface disabled:text-text-secondary disabled:border-border-subtle [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default:
-          // @replit: no hover, and add primary border
-          'bg-primary text-primary-foreground border border-primary-border',
-        destructive:
-          'bg-destructive text-destructive-foreground shadow-sm border-destructive-border',
-        outline:
-          // @replit Shows the background color of whatever card / sidebar / accent background it is inside of.
-          // Inherits the current text color. Uses shadow-xs. no shadow on active
-          // No hover state
-          ' border [border-color:var(--button-outline)] shadow-xs active:shadow-none ',
-        secondary:
-          // @replit border, no hover, no shadow, secondary border.
-          'border bg-secondary text-secondary-foreground border border-secondary-border ',
-        // @replit no hover, transparent border
-        ghost: 'border border-transparent',
-        link: 'text-primary underline-offset-4 hover:underline',
+        save: 'border border-transparent bg-save-bg text-save-text font-semibold shadow-sm enabled:hover:bg-save-hover enabled:active:bg-save-active',
+        primary: 'border border-action-border bg-action-bg text-action-text enabled:hover:bg-action-hover enabled:active:bg-action-active',
+        default: 'border border-action-border bg-action-bg text-action-text enabled:hover:bg-action-hover enabled:active:bg-action-active',
+        danger: 'border border-transparent bg-danger-fill text-text-on-solid hover:bg-danger-fill-hover active:bg-danger-fill-active',
+        destructive: 'border border-transparent bg-danger-fill text-text-on-solid hover:bg-danger-fill-hover active:bg-danger-fill-active',
+        outline: 'border border-border-default bg-transparent text-text-primary hover:bg-bg-subtle',
+        secondary: 'border border-border-default bg-bg-surface text-text-primary hover:bg-bg-subtle active:bg-bg-elevated',
+        ghost: 'border border-transparent text-text-primary hover:bg-bg-subtle',
+        link: 'text-accent underline-offset-4 hover:underline',
       },
       size: {
         // @replit changed sizes

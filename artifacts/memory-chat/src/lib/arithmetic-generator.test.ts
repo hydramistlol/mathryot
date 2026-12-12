@@ -690,3 +690,40 @@ test("three-number subtraction preserves missing operands and selected borrowing
     }
   }
 });
+
+test("adaptive probes advance a level for the next series and keep the current series locked", async () => {
+  const { adaptivePlan, chooseAdaptiveExercise, newAdaptiveProgress, recordAdaptiveAnswer } = await import("./adaptive-practice.ts");
+  const plan = adaptivePlan({
+    enabled: { addition: true, subtraction: false, multiplication: false, division: false },
+    ranges: { addition: "1-9", subtraction: "1-9", multiplication: "1-9", division: "1-9" },
+    multiplication: { methods: [], tables: [], multipliers: [] },
+    addition: { mode: "custom", carry: "no", carryPlace: "any", taskKind: "sum", addends: 2,
+      digitLengthMode: "same", digitLengths: [1, 2, 3, 4] },
+  }, "addition", { enabled: true, start: "1-9", ceiling: "10-99", reset: 0 })!;
+  const regular = { correct: true, ms: 1000, format: "base" };
+  let progress = newAdaptiveProgress();
+  for (let index = 0; index < 8; index++) {
+    const exercise = chooseAdaptiveExercise(plan.levels, plan.key, progress, 0, false);
+    assert.equal(exercise.probe, false);
+    progress = recordAdaptiveAnswer(progress, exercise, regular);
+  }
+  for (let index = 0; index < 3; index++) {
+    const probe = chooseAdaptiveExercise(plan.levels, plan.key, progress, 0, false);
+    assert.equal(probe.index, 1);
+    assert.equal(probe.probe, true);
+    progress = recordAdaptiveAnswer(progress, probe, { correct: index !== 1, ms: 1500, format: "probe" });
+    if (index === 2) continue;
+    for (let gap = 0; gap < 2; gap++) {
+      const exercise = chooseAdaptiveExercise(plan.levels, plan.key, progress, 0, false);
+      assert.equal(exercise.probe, false);
+      progress = recordAdaptiveAnswer(progress, exercise, regular);
+    }
+  }
+  assert.equal(chooseAdaptiveExercise(plan.levels, plan.key, progress, 0, false).base, 0);
+  assert.equal(chooseAdaptiveExercise(plan.levels, plan.key, progress, undefined, true).base, 1);
+  for (let index = 0; index < 8 && progress.index > 0; index++) {
+    const exercise = chooseAdaptiveExercise(plan.levels, plan.key, progress, undefined, false);
+    progress = recordAdaptiveAnswer(progress, exercise, { correct: false, ms: 1000, format: "probe" });
+  }
+  assert.equal(progress.index, 0);
+});
