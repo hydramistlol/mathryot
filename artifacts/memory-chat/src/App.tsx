@@ -21,8 +21,6 @@ import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
 import FittedEquation from "./components/fitted-equation";
 import { SessionResults, type ExerciseResult } from "./components/session-results";
-import { Button } from "./components/ui/button";
-import { Switch as SettingSwitch } from "./components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import { createStaticAdditionPreview } from "./lib/addition-preview";
 import {
@@ -614,16 +612,20 @@ function AdditionPreviewEquation({ problem, task }: { problem: Problem; task: st
   const [revealed, setRevealed] = useState(false);
   const expression = getProblemExpression(problem);
   const prompt = problem.missingAddendIndex === undefined ? `${expression} = ?` : expression;
+  const answer = formatMathNumber(problem.answer);
   return (
     <>
       <div className="addition-preview-example">
         <span className="addition-preview-task" data-testid="addition-example-note">{task}</span>
         <FittedEquation>
-          <div className="addition-preview-equation" aria-label={revealed ? prompt.replace("?", formatMathNumber(problem.answer)) : prompt}
+          <div className="addition-preview-equation" aria-label={revealed ? prompt.replace("?", answer) : prompt}
             data-testid="addition-example-preview">
-            <OperandEquation problem={problem} answerField={revealed
-              ? <span className="addition-preview-revealed">{formatMathNumber(problem.answer)}</span>
-              : undefined} />
+            <OperandEquation problem={problem} answerField={
+              <span className="addition-answer-slot addition-preview-slot" aria-hidden="true">
+                <span className="addition-preview-slot-value" data-visible={revealed}>{answer}</span>
+                {!revealed && <span>?</span>}
+              </span>
+            } />
           </div>
         </FittedEquation>
       </div>
@@ -1931,8 +1933,9 @@ function ArithmeticPage() {
     <section className="addition-panel adaptive-settings" aria-label="Адаптивная сложность">
       <div className="adaptive-settings-heading">
         <h2>Адаптивная сложность</h2>
-        <SettingSwitch aria-label="Адаптивная сложность" checked={selectedAdaptive.enabled}
-          onCheckedChange={(enabled) => changeAdaptive({ enabled })} />
+        <button type="button" className={selectedAdaptive.enabled ? "switch on" : "switch"}
+          role="switch" aria-label="Адаптивная сложность" aria-checked={selectedAdaptive.enabled}
+          onClick={() => changeAdaptive({ enabled: !selectedAdaptive.enabled })} />
       </div>
       {selectedAdaptive.enabled && (
         <>
@@ -2087,7 +2090,7 @@ function ArithmeticPage() {
   const subtractionBorrow = subtraction.mode === "custom" && (
     <section className="addition-panel" aria-labelledby="subtraction-borrow-title">
       <h2 id="subtraction-borrow-title">Заимствование между разрядами</h2>
-      <div className="addition-choice-row" role="group" aria-label="Заимствование между разрядами">
+      <div className="addition-choice-row addition-choice-cards" role="group" aria-label="Заимствование между разрядами">
         {([["any", "Любое"], ["no", "Без заимствования"], ["yes", "С заимствованием"]] as const).map(([borrow, label]) => (
           <button key={borrow} type="button" aria-pressed={subtraction.borrow === borrow}
             disabled={borrow === "yes" && !borrowPlaces.length}
@@ -2322,11 +2325,7 @@ function ArithmeticPage() {
           </div>
           <div className="setting-row addition-enable-row">
             <span>{operationNames[selectedTab]} {settings.enabled[selectedTab] ? "включено" : "выключено"}</span>
-            <SettingSwitch className="ms-auto" checked={settings.enabled[selectedTab]}
-              aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`}
-              title={isLastEnabledOperation(selectedTab) ? "Должен остаться хотя бы один включённый режим" : undefined}
-              disabled={isLastEnabledOperation(selectedTab)} data-testid={`switch-${selectedTab}`}
-              onCheckedChange={() => toggleOperation(selectedTab)} />
+            <button className={`switch ${settings.enabled[selectedTab] ? "on" : ""}`} role="switch" aria-checked={settings.enabled[selectedTab]} aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`} title={isLastEnabledOperation(selectedTab) ? "Должен остаться хотя бы один включённый режим" : undefined} disabled={isLastEnabledOperation(selectedTab)} data-testid={`switch-${selectedTab}`} onClick={() => toggleOperation(selectedTab)} />
           </div>
           {selectedTab === "addition" && (
             <section className="addition-workbench" aria-label="Настройки сложения" data-testid="addition-practice-settings">
@@ -2418,7 +2417,7 @@ function ArithmeticPage() {
                 {settings.addition.mode === "custom" && (
                   <section className="addition-panel" aria-labelledby="addition-carry-title">
                     <h2 id="addition-carry-title">Перенос между разрядами</h2>
-                    <div className="addition-choice-row" role="group" aria-label="Перенос между разрядами">
+                    <div className="addition-choice-row addition-choice-cards" role="group" aria-label="Перенос между разрядами">
                       {([["any", "Любой"], ["no", "Без переноса"], ["yes", "С переносом"]] as const).map(([carry, label]) => (
                         <button key={carry} type="button" aria-pressed={settings.addition.carry === carry}
                           onClick={() => updateAdditionSettings({ carry })} data-testid={`addition-carry-${carry}`}>{label}</button>
@@ -2481,10 +2480,10 @@ function ArithmeticPage() {
               </button>
             )}
             {started ? (
-              <Button type="button" variant="save" className="settings-save-button" onClick={saveSettings}
+              <button type="button" className="primary-button close-button" onClick={saveSettings}
                 disabled={Boolean(unavailableAdaptiveOperation)} data-testid="button-save-settings">
                 Сохранить и применить
-              </Button>
+              </button>
             ) : (
               <button type="button" className="primary-button close-button settings-start-button" onClick={startFromSettings}
                 disabled={!hasEnabledOperation || Boolean(unavailableAdaptiveOperation)} data-testid="button-start">
@@ -2550,14 +2549,14 @@ function ArithmeticPage() {
                   <strong>Сложность · {adaptiveRangeLabel(activeLevel.range)}{activeLevel.label && ` · ${activeLevel.label}`}</strong>
                   <span role="status">{difficultyNotice?.operation === problem.operation ? difficultyNotice.text : ""}</span>
                 </div>
-                <div className="adaptive-meter-track mt-[7px] h-2 overflow-hidden rounded-full bg-progress-track outline-1 outline-border-default" role="meter" aria-label="Текущая сложность"
+                <div className="adaptive-meter-track" role="meter" aria-label="Текущая сложность"
                   aria-valuemin={1} aria-valuemax={activeRanges.length}
                   aria-valuenow={activeRanges.indexOf(activeLevel.range) + 1}
                   aria-valuetext={adaptiveRangeLabel(activeLevel.range)}>
-                  <span className="block h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+                  <span
                     style={{ width: `${100 * (activeRanges.indexOf(activeLevel.range) + 1) / activeRanges.length}%` }} />
                 </div>
-                <div className="adaptive-meter-ranges text-text-secondary" aria-hidden="true">
+                <div className="adaptive-meter-ranges" aria-hidden="true">
                   {activeRanges.map((range) => <span key={range} data-active={range === activeLevel.range}>{adaptiveRangeLabel(range)}</span>)}
                 </div>
               </div>
@@ -2636,7 +2635,7 @@ function ArithmeticPage() {
                       aria-valuemax={answerDuration}
                       aria-valuenow={remaining}
                     >
-                      <span style={{ width: `${100 * progress}%` }} data-testid="progress-answer-time" />
+                      <span style={{ transform: `scaleX(${progress})` }} data-testid="progress-answer-time" />
                     </div>
                   </div>
                 )}

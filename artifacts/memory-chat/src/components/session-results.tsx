@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Check, ChevronDown, Clock3, ListChecks, RotateCcw, X } from "lucide-react";
 import type { Operation, Problem } from "../lib/arithmetic-generator";
 
@@ -21,7 +21,6 @@ type SessionResultsProps = {
 
 function formatAnswerDuration(milliseconds: number) {
   const seconds = Math.floor(milliseconds / 1000);
-  if (!seconds) return `${(milliseconds / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} сек`;
   const minutes = Math.floor(seconds / 60);
   return minutes ? `${minutes} мин ${seconds % 60} сек` : `${seconds} сек`;
 }
@@ -49,8 +48,8 @@ function ResultRow({ result, getExpression, formatNumber }: {
       title={revealed ? "Вернуть ваш ответ" : "Показать правильный ответ"}
       onClick={() => setRevealed(!revealed)}
     >
-      {revealed ? expectedAnswer : submittedAnswer}
-      <ChevronDown size={12} strokeWidth={2.5} aria-hidden="true" />
+      <span>{revealed ? expectedAnswer : submittedAnswer}</span>
+      <ChevronDown size={12} aria-hidden="true" />
     </button>
   );
   const [before, after] = expression.split("?");
@@ -59,7 +58,6 @@ function ResultRow({ result, getExpression, formatNumber }: {
       <td className="session-result-expression">{before}{answer}{after}</td>
       <td className={correct ? "session-result-correct" : "session-result-incorrect"}>
         <span className="session-result-status">
-          {correct && <Check size={12} aria-hidden="true" />}
           {correct ? "Верно" : "Неверно"}
         </span>
       </td>
@@ -73,27 +71,6 @@ export function SessionResults({
 }: SessionResultsProps) {
   const categories = [...new Set(results.map(({ problem }) => problem.operation))];
   const [category, setCategory] = useState(categories[0]);
-  const categoriesRef = useRef<HTMLDivElement>(null);
-  const [indicator, setIndicator] = useState({ left: 0, top: 0, width: 0 });
-
-  useLayoutEffect(() => {
-    const group = categoriesRef.current;
-    const selected = group?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-    if (!group || !selected) return;
-
-    const updateIndicator = () => setIndicator({
-      left: selected.offsetLeft,
-      top: selected.offsetTop + selected.offsetHeight,
-      width: selected.offsetWidth,
-    });
-
-    updateIndicator();
-    const observer = new ResizeObserver(updateIndicator);
-    observer.observe(group);
-    for (const button of group.querySelectorAll("button")) observer.observe(button);
-    return () => observer.disconnect();
-  }, [category]);
-
   const categoryResults = results.filter(({ problem }) => problem.operation === category);
   const correctCount = results.filter((result) => result.correct).length;
   const accuracy = results.length ? Math.round(correctCount * 100 / results.length) : 0;
@@ -111,14 +88,12 @@ export function SessionResults({
             <span>Точность</span>
           </div>
         </header>
-        <div className="session-result-categories" ref={categoriesRef} role="group" aria-label="Категории результатов">
+        <div className="session-result-categories" role="group" aria-label="Категории результатов">
           {categories.map((operation) => (
             <button type="button" key={operation} aria-pressed={category === operation} onClick={() => setCategory(operation)}>
               {operationNames[operation]}
             </button>
           ))}
-          <span className="tab-indicator" aria-hidden="true"
-            style={{ top: indicator.top - 3, width: indicator.width, transform: `translateX(${indicator.left}px)` }} />
         </div>
         <div className="session-result-table-wrap">
           <table className="session-result-table" aria-label={operationNames[category]}>
@@ -157,7 +132,7 @@ export function SessionResults({
           </div>
         </section>
         <div className="session-complete-actions">
-          <button className="primary-button" type="button" onClick={onRestart} data-testid="button-session-restart">
+          <button className="secondary-button" type="button" onClick={onRestart} data-testid="button-session-restart">
             <RotateCcw size={16} aria-hidden="true" /> Повторить серию
           </button>
           <button className="secondary-button" type="button" onClick={onFinish} data-testid="button-session-finish">

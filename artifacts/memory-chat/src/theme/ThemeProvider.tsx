@@ -3,7 +3,6 @@ import { ThemeContext } from "./useTheme";
 import type { Theme } from "./types";
 
 const themeKey = "masikov-theme";
-const schemeQuery = "(prefers-color-scheme: dark)";
 
 function savedTheme(): Theme | null {
   try {
@@ -24,35 +23,38 @@ function applyTheme(theme: Theme) {
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   const [theme, setCurrentTheme] = useState<Theme>(() => document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-  const [explicit, setExplicit] = useState(() => savedTheme() !== null);
-
   useEffect(() => {
-    const scheme = window.matchMedia(schemeQuery);
-    function syncTheme() {
-      const current = savedTheme();
-      setExplicit(current !== null);
-      const next = current ?? (scheme.matches ? "dark" : "light");
+    function syncStorage(event: StorageEvent) {
+      if (event.key !== themeKey && event.key !== null) return;
+      const next = savedTheme() ?? "light";
       applyTheme(next);
       setCurrentTheme(next);
     }
-    function syncSystem() {
-      if (!explicit) syncTheme();
-    }
-    function syncStorage(event: StorageEvent) {
-      if (event.key === themeKey || event.key === null) syncTheme();
-    }
-    scheme.addEventListener("change", syncSystem);
     window.addEventListener("storage", syncStorage);
+    return () => window.removeEventListener("storage", syncStorage);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const navigationKeys = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
+    function trackKeyboard(event: KeyboardEvent) {
+      if (navigationKeys.has(event.key)) root.dataset.keyboardNavigation = "";
+    }
+    function trackPointer() {
+      delete root.dataset.keyboardNavigation;
+    }
+    window.addEventListener("keydown", trackKeyboard, true);
+    window.addEventListener("pointerdown", trackPointer, true);
     return () => {
-      scheme.removeEventListener("change", syncSystem);
-      window.removeEventListener("storage", syncStorage);
+      window.removeEventListener("keydown", trackKeyboard, true);
+      window.removeEventListener("pointerdown", trackPointer, true);
+      trackPointer();
     };
-  }, [explicit]);
+  }, []);
 
   function setTheme(next: Theme) {
     applyTheme(next);
     setCurrentTheme(next);
-    setExplicit(true);
     try {
       localStorage.setItem(themeKey, next);
     } catch {

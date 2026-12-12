@@ -1,28 +1,32 @@
+.masikov-refined.focus-experience {
+  --settings-top-gap: 28px;
+}
+
 .masikov-addition-refined {
-  --refined-ink: var(--color-text-primary);
-  --refined-muted: var(--color-text-secondary);
-  --refined-line: var(--color-border-subtle);
-  --refined-paper: var(--color-bg-subtle);
-  --refined-blue: var(--color-accent);
-  background: var(--color-bg-base);
+  --refined-ink: light-dark(var(--ui-light-243f61), var(--ui-text-primary));
+  --refined-muted: light-dark(var(--ui-light-77899e), var(--ui-text-secondary));
+  --refined-line: light-dark(var(--ui-light-e4ebf2), var(--ui-border-subtle));
+  --refined-paper: light-dark(var(--ui-light-fbfcfe), var(--ui-bg-surface));
+  --refined-blue: light-dark(var(--ui-light-438dcc), var(--ui-focus-ring));
+  background: light-dark(var(--ui-light-f8fafc), var(--ui-bg-base));
   color: var(--refined-ink);
 }
 
 .masikov-addition-refined .topbar {
-  background: var(--color-bg-surface);
-  border-bottom-color: var(--color-border-subtle);
+  background: light-dark(var(--ui-light-fffffff0), var(--ui-bg-surface));
+  border-bottom-color: light-dark(var(--ui-light-e8edf3), var(--ui-border-subtle));
 }
 
 .masikov-addition-refined .settings-stage {
   width: min(748px, calc(100% - 36px));
   max-width: 748px;
-  margin: 28px auto 56px;
+  margin: var(--settings-top-gap) auto 56px;
   padding: 21px 25px 8px;
   overflow: visible;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid light-dark(var(--ui-light-e2e9f0), var(--ui-border-subtle));
   border-radius: 12px;
-  background: var(--color-bg-surface);
-  box-shadow: 0 10px 30px var(--color-shadow-subtle);
+  background: var(--ui-bg-surface);
+  box-shadow: 0 10px 30px light-dark(var(--ui-light-233f5e0b), var(--ui-shadow));
 }
 
 .masikov-addition-refined .tabs {
@@ -33,13 +37,13 @@
 
 .masikov-addition-refined .tab {
   padding-bottom: 12px;
-  color: var(--color-text-secondary);
+  color: light-dark(var(--ui-light-73859a), var(--ui-text-secondary));
   font-size: 13px;
   font-weight: 500;
 }
 
 .masikov-addition-refined .tab.selected {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-2d5278), var(--ui-text-primary));
 }
 
 .masikov-addition-refined .tab-indicator {
@@ -54,8 +58,8 @@
   border: 1px solid var(--refined-line);
   border-bottom: 0;
   border-radius: 9px 9px 0 0;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+  background: light-dark(var(--ui-light-f6f9fc), var(--ui-bg-surface));
+  color: light-dark(var(--ui-light-365575), var(--ui-text-primary));
   font-size: 13px;
 }
 
@@ -64,7 +68,7 @@
   padding: 0 15px;
   border: 1px solid var(--refined-line);
   border-radius: 0 0 9px 9px;
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-415b77), var(--ui-text-primary));
   font-size: 13px;
 }
 
@@ -85,7 +89,7 @@
 }
 
 .masikov-addition-refined .addition-practice-title {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-29496b), var(--ui-text-primary));
   font-size: 16px;
   font-weight: 650;
   line-height: 1.3;
@@ -108,14 +112,14 @@
   min-height: 68px;
   gap: 11px;
   padding: 11px 13px;
-  border-color: var(--color-border-subtle);
+  border-color: light-dark(var(--ui-light-e2e9f0), var(--ui-border-subtle));
   border-radius: 8px;
-  background: var(--color-bg-surface);
+  background: var(--ui-bg-surface);
 }
 
 .masikov-addition-refined .addition-mode-option[data-active="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-bg-subtle);
+  border-color: light-dark(var(--ui-light-9fc3e2), var(--ui-selection-border));
+  background: light-dark(var(--ui-light-f2f8fd), var(--ui-bg-selected));
 }
 
 .masikov-addition-refined .addition-mode-copy {
@@ -123,7 +127,7 @@
 }
 
 .masikov-addition-refined .addition-mode-copy strong {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-315171), var(--ui-text-primary));
   font-size: 13px;
   line-height: 1.3;
 }
@@ -143,7 +147,7 @@
   padding: 16px;
   border: 1px solid var(--refined-line);
   border-radius: 9px;
-  background: var(--color-bg-subtle);
+  background: light-dark(var(--ui-light-fbfcfe), var(--ui-bg-surface));
 }
 
 .masikov-addition-refined .addition-settings-group {
@@ -151,7 +155,7 @@
 }
 
 .masikov-addition-refined .addition-settings-group-title {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-365778), var(--ui-text-primary));
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
@@ -166,7 +170,7 @@
 }
 
 .masikov-addition-refined .addition-control-label {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-4a6480), var(--ui-text-primary));
   font-size: 12px;
   font-weight: 600;
 }
@@ -174,17 +178,17 @@
 .masikov-addition-refined .addition-option-button {
   min-height: 37px;
   padding: 0 12px;
-  border-color: var(--color-border-subtle);
+  border-color: light-dark(var(--ui-light-dfe7ef), var(--ui-border-subtle));
   border-radius: 7px;
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-526c87), var(--ui-text-primary));
   font-size: 12px;
   transition: border-color .16s ease, background .16s ease, color .16s ease;
 }
 
 .masikov-addition-refined .addition-option-button[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  border-color: light-dark(var(--ui-light-8cb7dc), var(--ui-selection-border));
+  background: light-dark(var(--ui-light-eaf4fc), var(--ui-bg-selected));
+  color: light-dark(var(--ui-light-2c6eaa), var(--ui-text-primary));
 }
 
 .masikov-addition-refined .addition-number-settings {
@@ -204,7 +208,7 @@
   padding: 0 13px;
   border: 1px solid var(--refined-line);
   border-radius: 8px;
-  background: var(--color-bg-surface);
+  background: var(--ui-bg-surface);
 }
 
 .masikov-addition-refined .addition-digit-length-control .addition-control-options {
@@ -214,13 +218,13 @@
 .masikov-addition-refined .addition-digit-card {
   flex-basis: 68px;
   min-height: 78px;
-  border-color: var(--color-border-subtle);
+  border-color: light-dark(var(--ui-light-e1e8ef), var(--ui-border-subtle));
   border-radius: 8px;
 }
 
 .masikov-addition-refined .addition-digit-card[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-bg-elevated);
+  border-color: light-dark(var(--ui-light-9abfe0), var(--ui-selection-border));
+  background: light-dark(var(--ui-light-f0f7fd), var(--ui-bg-selected));
 }
 
 .masikov-addition-refined .addition-digit-mode-content > .setting-row {
@@ -229,7 +233,7 @@
   padding: 10px 13px;
   border: 1px solid var(--refined-line);
   border-radius: 8px;
-  background: var(--color-bg-surface);
+  background: var(--ui-bg-surface);
 }
 
 .masikov-addition-refined .range-control,
@@ -239,10 +243,10 @@
 
 .masikov-addition-refined .select-trigger {
   height: 42px;
-  border-color: var(--color-border-subtle);
+  border-color: light-dark(var(--ui-light-dce5ee), var(--ui-border-subtle));
   border-radius: 7px;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+  background: light-dark(var(--ui-light-f7f9fc), var(--ui-bg-surface));
+  color: light-dark(var(--ui-light-315474), var(--ui-text-primary));
   box-shadow: none;
   font-size: 13px;
 }
@@ -251,7 +255,7 @@
   margin: 0 0 16px;
   padding: 15px 16px;
   border-color: var(--refined-line);
-  background: var(--color-bg-surface);
+  background: var(--ui-bg-surface);
 }
 
 .masikov-addition-refined .addition-carry-settings .addition-settings-group {
@@ -261,30 +265,30 @@
 .masikov-addition-refined .addition-example-card {
   margin-top: 0;
   padding: 14px 16px;
-  border-color: var(--color-border-subtle);
+  border-color: light-dark(var(--ui-light-d8e6f2), var(--ui-border-subtle));
   border-radius: 9px;
-  background: var(--color-bg-subtle);
+  background: light-dark(var(--ui-light-f5f9fd), var(--ui-bg-surface));
 }
 
 .masikov-addition-refined .addition-example-heading > span {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-315474), var(--ui-text-primary));
   font-size: 12px;
 }
 
 .masikov-addition-refined .addition-example-heading small {
-  color: var(--color-text-secondary);
+  color: light-dark(var(--ui-light-778da3), var(--ui-text-secondary));
   font-size: 11px;
 }
 
 .masikov-addition-refined .addition-example-equation {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-284968), var(--ui-text-primary));
 }
 
 .masikov-addition-refined .addition-example-length-note {
   display: grid;
   gap: 6px;
   padding-top: 10px;
-  border-top-color: var(--color-border-subtle);
+  border-top-color: light-dark(var(--ui-light-e0eaf3), var(--ui-border-subtle));
 }
 
 .masikov-addition-refined .addition-example-length-note p {
@@ -292,14 +296,14 @@
 }
 
 .masikov-addition-refined .addition-length-details {
-  color: var(--color-text-secondary);
+  color: light-dark(var(--ui-light-6f8297), var(--ui-text-secondary));
   font-size: 11px;
   line-height: 1.4;
 }
 
 .masikov-addition-refined .addition-length-details summary {
   width: fit-content;
-  color: var(--color-accent);
+  color: light-dark(var(--ui-light-3978ae), var(--ui-focus-ring));
   cursor: pointer;
   font-weight: 600;
 }
@@ -314,8 +318,8 @@
   padding: 0 15px;
   border: 1px solid var(--refined-line);
   border-radius: 8px 8px 0 0;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+  background: light-dark(var(--ui-light-f6f9fc), var(--ui-bg-surface));
+  color: light-dark(var(--ui-light-365575), var(--ui-text-primary));
 }
 
 .masikov-addition-refined .timer-row {
@@ -325,11 +329,11 @@
   border: 1px solid var(--refined-line);
   border-top: 0;
   border-radius: 0 0 8px 8px;
-  background: var(--color-bg-surface);
+  background: var(--ui-bg-surface);
 }
 
 .masikov-addition-refined .timer-copy {
-  color: var(--color-text-primary);
+  color: light-dark(var(--ui-light-415b77), var(--ui-text-primary));
   font-size: 13px;
 }
 
@@ -341,18 +345,27 @@
   min-width: 130px;
   height: 40px;
   border-radius: 7px;
+  background: light-dark(var(--ui-light-438dcc), var(--ui-bg-surface));
   box-shadow: none;
 }
 
+.masikov-addition-refined .close-button:hover {
+  background: light-dark(var(--ui-light-347cb8), var(--ui-bg-hover));
+}
+
 .masikov-addition-refined :where(button, summary):focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid light-dark(var(--ui-light-438dcc8c), var(--ui-focus-ring));
   outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
+  .masikov-refined.focus-experience {
+    --settings-top-gap: 16px;
+  }
+
   .masikov-addition-refined .settings-stage {
     width: calc(100% - 24px);
-    margin: 16px auto 32px;
+    margin: var(--settings-top-gap) auto 32px;
     padding: 15px 14px 5px;
     border-radius: 10px;
   }

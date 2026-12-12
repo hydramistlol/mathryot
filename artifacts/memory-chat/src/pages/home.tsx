@@ -16,7 +16,9 @@ export default function HomePage() {
         </div>
         <div className="header-account">
           <ThemeToggle />
-          <Link className="home-entry-login" href="/math" data-testid="link-login">Войти</Link>
+          <Link className="home-entry-login" href="/math" data-testid="link-login">
+            Войти
+          </Link>
         </div>
       </header>
     </main>
