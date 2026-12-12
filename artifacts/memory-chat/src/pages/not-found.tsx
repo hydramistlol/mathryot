@@ -8,18 +8,18 @@ import { AlertCircle } from 'lucide-react';
  */
 export default function NotFound() {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center theme-fallback">
+    <div className="min-h-screen w-full flex items-center justify-center bg-bg-base theme-fallback">
       <div className="theme-fallback-toggle"><ThemeToggle /></div>
-      <Card className="w-full max-w-md mx-4 theme-fallback-card">
+      <Card className="w-full max-w-md mx-4 bg-bg-surface border-border-subtle">
         <CardContent className="pt-6">
           <div className="flex mb-4 gap-2">
-            <AlertCircle className="h-8 w-8 theme-fallback-icon" />
-            <h1 className="text-2xl font-bold">
+            <AlertCircle className="h-8 w-8 text-danger" />
+            <h1 className="text-2xl font-bold text-text-primary">
               404 Page Not Found
             </h1>
           </div>
 
-          <p className="mt-4 text-sm theme-fallback-copy">
+          <p className="mt-4 text-sm text-text-secondary">
             Did you forget to add the page to the router?
           </p>
         </CardContent>

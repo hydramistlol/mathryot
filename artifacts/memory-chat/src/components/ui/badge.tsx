@@ -5,18 +5,22 @@ import { cva, type VariantProps } from 'class-variance-authority';
 const badgeVariants = cva(
   // @replit
   // Whitespace-nowrap: Badges should never wrap.
-  'whitespace-nowrap inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'whitespace-nowrap inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2' +
+    ' hover-elevate ',
   {
     variants: {
       variant: {
-        accent: 'border-control-selected-border bg-accent-subtle text-accent',
-        success: 'border-success-border bg-success-subtle text-success',
-        danger: 'border-danger-border bg-danger-subtle text-danger',
-        warning: 'border-warning-border bg-warning-subtle text-warning',
-        default: 'border-control-selected-border bg-accent-subtle text-accent',
-        secondary: 'border-border-subtle bg-bg-subtle text-text-secondary',
-        destructive: 'border-danger-border bg-danger-subtle text-danger',
-        outline: 'border-border-default text-text-primary',
+        default:
+          // @replit shadow-xs instead of shadow, no hover because we use hover-elevate
+          'border-transparent bg-primary text-primary-foreground shadow-xs',
+        secondary:
+          // @replit no hover because we use hover-elevate
+          'border-transparent bg-secondary text-secondary-foreground',
+        destructive:
+          // @replit shadow-xs instead of shadow, no hover because we use hover-elevate
+          'border-transparent bg-destructive text-destructive-foreground shadow-xs',
+        // @replit shadow-xs" - use badge outline variable
+        outline: 'text-foreground border [border-color:var(--badge-outline)]',
       },
     },
     defaultVariants: {

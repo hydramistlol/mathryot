@@ -1,5 +1,3 @@
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
 import ThemeToggle from "../components/theme-toggle";
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
@@ -98,10 +96,10 @@ export default function MathProblemsPage() {
             <form className="problems-form" onSubmit={checkAnswer}>
               <label htmlFor="problem-answer">Ваш ответ</label>
               <div className="problems-answer-row">
-                <Input id="problem-answer" type="text" inputMode="numeric" autoComplete="off"
-                  value={answer} maxLength={24} aria-invalid={Boolean(feedback && feedback !== "Верно!")} aria-describedby={feedback ? "problem-feedback" : undefined}
+                <input id="problem-answer" type="text" inputMode="numeric" autoComplete="off"
+                  value={answer} maxLength={24} aria-describedby={feedback ? "problem-feedback" : undefined}
                   onChange={(event) => { setAnswer(event.target.value); setFeedback(""); }} />
-                <Button type="submit" variant="primary">Проверить</Button>
+                <button type="submit" className="problems-primary">Проверить</button>
               </div>
               <div id="problem-feedback" role="status" className="problems-feedback" data-correct={feedback === "Верно!"}>{feedback}</div>
             </form>
@@ -114,10 +112,10 @@ export default function MathProblemsPage() {
           <div id="problem-solution" className="problems-solution" hidden={!solutionOpen}>
             <ol>{problem.steps.map((step) => <li key={step}>{step}</li>)}</ol>
             {problem.kind === "proof" && (
-              <Button type="button" variant="primary" aria-pressed={isSolved}
+              <button type="button" className="problems-primary" aria-pressed={isSolved}
                 onClick={() => setSolved((previous) => ({ ...previous, [problem.id]: !previous[problem.id] }))}>
                 {isSolved ? "Отмечена как решённая" : "Отметить как решённую"}
-              </Button>
+              </button>
             )}
           </div>
 

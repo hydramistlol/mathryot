@@ -1,4 +1,3 @@
-import { Button } from "./ui/button";
 import {
   Component,
   type ComponentType,
@@ -48,22 +47,28 @@ function toError(value: unknown): Error {
  */
 function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center theme-fallback p-6">
+    <div className="min-h-screen w-full flex items-center justify-center bg-bg-base p-6">
       <div className="max-w-lg w-full text-center">
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-xl font-semibold text-text-primary">
           Something went wrong
         </h1>
-        <p className="mt-2 text-sm theme-fallback-copy">
+        <p className="mt-2 text-sm text-text-secondary">
           This part of the app hit an error. The rest of the app is still
           running.
         </p>
         {/* В режиме разработки показывает подробности; в production они скрыты. */}
         {import.meta.env.DEV ? (
-          <pre className="mt-4 overflow-x-auto rounded theme-fallback-card p-3 text-left text-xs theme-fallback-copy">
+          <pre className="mt-4 overflow-x-auto rounded bg-bg-elevated p-3 text-left text-xs text-text-primary">
             {error.message || String(error)}
           </pre>
         ) : null}
-        <Button type="button" className="mt-4" onClick={resetError}>Try again</Button>
+        <button
+          type="button"
+          onClick={resetError}
+          className="mt-4 rounded bg-bg-elevated px-4 py-2 text-sm text-text-primary hover:bg-bg-hover"
+        >
+          Try again
+        </button>
       </div>
     </div>
   );
