@@ -691,9 +691,11 @@
 .settings-stage-addition :is(.addition-workbench-controls > .addition-panel, .addition-live-preview) {
   padding: calc(var(--spacing) * 6);
   border: 0;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--radius-xl);
+  background: light-dark(
+    color-mix(in srgb, var(--ui-bg-elevated) 40%, var(--ui-bg-surface)),
+    color-mix(in srgb, var(--ui-bg-surface) 40%, var(--ui-bg-base))
+  );
   box-shadow: none;
   line-height: var(--leading-relaxed);
 }
@@ -704,6 +706,7 @@
 
 .settings-stage-addition .addition-preview-heading h2,
 .settings-stage-addition .addition-workbench-controls > .addition-panel > h2 {
+  color: var(--ui-text-primary);
   font-size: var(--text-xl);
   font-weight: var(--font-weight-semibold);
 }
@@ -751,7 +754,7 @@
 ) {
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--ui-bg-elevated);
   color: var(--ui-text-secondary);
 }
 
@@ -761,6 +764,7 @@
   .addition-number-tiles button[aria-pressed="true"]
 ) {
   border-color: var(--ui-border-selected-soft);
+  background: var(--ui-bg-selected);
   color: var(--ui-text-primary);
 }
 
