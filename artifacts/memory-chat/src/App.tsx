@@ -2257,6 +2257,19 @@ function ArithmeticPage() {
     </aside>
   );
 
+  const sessionPanel = (
+    <section className="addition-panel addition-session-panel settings-session-layout" aria-labelledby="settings-session-title">
+      <h2 id="settings-session-title">Параметры занятия</h2>
+      <div className="settings-session-columns grid gap-4 md:grid-cols-2">
+        {seriesSettings}
+        <div className="min-w-0">
+          {timerSettings}
+          {adaptiveSettings}
+        </div>
+      </div>
+    </section>
+  );
+
   // Разметка меняется между настройками, активной тренировкой и итогами.
   return (
     <main className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined" : ""} ${started ? "is-practicing" : ""}`}>
@@ -2285,6 +2298,10 @@ function ArithmeticPage() {
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
         <section className="settings-stage" id="panel-settings" data-testid="panel-settings">
+          <div className="mb-4">
+            <h1 className="m-0 text-2xl font-semibold text-text-primary">Настройка занятия</h1>
+            <p className="mt-2 mb-0 text-sm text-text-secondary">Выберите, какие примеры войдут в тренировку.</p>
+          </div>
           <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
             {tabs.map((tab) => (
               <button
@@ -2426,13 +2443,8 @@ function ArithmeticPage() {
                     )}
                   </section>
                 )}
-                <section className="addition-panel addition-session-panel" aria-labelledby="addition-session-title">
-                  <h2 id="addition-session-title">Параметры занятия</h2>
-                  {timerSettings}
-                  {seriesSettings}
-                </section>
-                {adaptiveSettings}
               </div>
+              {sessionPanel}
             </section>
           )}
           {usesOperationWorkbench ? (
@@ -2443,13 +2455,8 @@ function ArithmeticPage() {
                 {selectedTab === "multiplication" && multiplicationPanels}
                 {rangeSettings}
                 {selectedTab === "subtraction" && subtractionBorrow}
-                <section className="addition-panel addition-session-panel" aria-labelledby="operation-session-title">
-                  <h2 id="operation-session-title">Параметры занятия</h2>
-                  {timerSettings}
-                  {seriesSettings}
-                </section>
-                {adaptiveSettings}
               </div>
+              {sessionPanel}
             </section>
           ) : null}
           <div className={`close-row settings-actions${started ? "" : " settings-actions-start"}`} ref={settingsActionsRef}>
