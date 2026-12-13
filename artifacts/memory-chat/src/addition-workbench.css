@@ -327,33 +327,6 @@
   background: light-dark(var(--ui-light-f6f9fc), var(--ui-bg-surface));
 }
 
-.masikov-addition-refined .addition-session-panel .answer-time-caption {
-  display: none;
-}
-
-.masikov-addition-refined .addition-session-panel .timer-row {
-  margin: 0;
-  padding: 5px 0 10px;
-  border: 0;
-  background: none;
-}
-
-.masikov-addition-refined .addition-session-panel .session-series-settings {
-  margin: 0;
-  padding: 10px 0 0;
-  border: 0;
-  border-top: 1px solid light-dark(var(--ui-light-dfeaf3), var(--ui-border-subtle));
-  border-radius: 0;
-  background: none;
-}
-
-@media (min-width: 375px) and (max-width: 760px) {
-  .addition-custom-fields {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 7px;
-  }
-}
-
 .addition-choice-row.session-series-options {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -679,39 +652,43 @@
 }
 
 .masikov-addition-refined .settings-stage.arithmetic-settings-layout {
+  width: min(var(--container-5xl), calc(100% - var(--spacing) * 6));
+  max-width: var(--container-5xl);
+  margin-inline: auto;
   border: 0;
   background: var(--ui-bg-base);
   box-shadow: none;
 }
 
 .arithmetic-settings-layout :is(.addition-workbench, .addition-workbench-controls) {
-  gap: calc(var(--spacing) * 8);
+  gap: calc(var(--spacing) * 6);
 }
 
 @media (min-width: 761px) {
   .arithmetic-settings-layout .addition-workbench {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 340px;
   }
 }
 
-.arithmetic-settings-layout :is(.addition-workbench-controls .addition-panel, .addition-live-preview) {
-  padding: 0 0 calc(var(--spacing) * 6);
+.arithmetic-settings-layout :is(.addition-workbench-controls > .addition-panel, .multiplication-panels > .addition-panel, .addition-live-preview) {
+  padding: calc(var(--spacing) * 6);
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--radius-xl);
+  background: var(--ui-bg-surface);
   box-shadow: none;
 }
 
-.arithmetic-settings-layout .addition-workbench-controls > :is(.addition-panel, .multiplication-panels) {
-  border-bottom: 1px solid var(--ui-border-subtle);
-  padding-bottom: calc(var(--spacing) * 6);
+.arithmetic-settings-layout .multiplication-panels {
+  gap: calc(var(--spacing) * 6);
 }
 
-.arithmetic-settings-layout .addition-workbench-controls > :last-child {
-  border-bottom: 0;
+/* В светлой теме поверхность карточки и фон страницы совпадают. */
+:root:not([data-theme="dark"]) .arithmetic-settings-layout :is(.addition-workbench-controls > .addition-panel, .multiplication-panels > .addition-panel, .addition-live-preview) {
+  box-shadow: 0 1px 3px var(--ui-shadow);
 }
 
 .arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading) > h2 {
+  margin-bottom: calc(var(--spacing) * 4);
   color: var(--ui-text-primary);
   font-size: var(--text-lg);
   font-weight: var(--font-weight-semibold);
@@ -723,36 +700,40 @@
 
 .arithmetic-settings-layout :is(
   .addition-format-option,
-  .addition-choice-row:not(.addition-preview-variants) button[aria-pressed],
+  .addition-choice-row:not(.addition-preview-variants, .task-variant-tabs, .addition-choice-length) button[aria-pressed],
   .addition-number-tiles button[aria-pressed],
   .multiplication-select-all
 ) {
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-md);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
   background: transparent;
   color: var(--ui-text-secondary);
 }
 
 .arithmetic-settings-layout :is(
-  .addition-format-option:has(input:checked),
-  .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="true"],
+  .addition-choice-row:not(.addition-preview-variants, .task-variant-tabs, .addition-choice-length) button[aria-pressed="true"],
   .addition-number-tiles button[aria-pressed="true"],
   .multiplication-select-all[aria-pressed="true"]
 ) {
-  border-color: var(--ui-border-selected-soft);
   background: var(--ui-bg-selected);
   color: var(--ui-text-primary);
 }
 
 @media (hover: hover) {
   .arithmetic-settings-layout :is(
-    .addition-format-option:not(:has(input:checked)),
-    .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="false"],
+    .addition-format-option:not(:has(input:checked), :where(.addition-format-panel *)),
+    .addition-choice-row:not(.addition-preview-variants, .task-variant-tabs, .addition-choice-length) button[aria-pressed="false"],
     .addition-number-tiles button[aria-pressed="false"],
     .multiplication-select-all[aria-pressed="false"]
   ):hover:not(:disabled) {
     border-color: transparent;
-    background: var(--ui-bg-hover);
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+
+  .arithmetic-settings-layout :is(.addition-choice-length, .task-variant-tabs) button[aria-pressed]:hover:not(:disabled) {
+    background: transparent;
     color: var(--ui-text-primary);
   }
 }
@@ -764,7 +745,6 @@
 
 .arithmetic-settings-layout .addition-preview-equation {
   color: var(--ui-text-primary);
-  font-family: 'JetBrains Mono', monospace;
   font-size: var(--text-4xl);
   font-variant-numeric: tabular-nums;
 }
@@ -806,4 +786,569 @@
   .arithmetic-settings-layout .addition-live-preview {
     position: static;
   }
+}
+
+.arithmetic-settings-layout .arithmetic-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 200px);
+  align-items: start;
+  gap: calc(var(--spacing) * 4);
+}
+
+.arithmetic-settings-layout :is(.arithmetic-setting-row .timer-title, .arithmetic-setting-row .session-series-heading h2, .adaptive-settings-heading h2) {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.arithmetic-settings-layout .arithmetic-setting-description {
+  margin: calc(var(--spacing) * 1) 0 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-relaxed);
+}
+
+.arithmetic-settings-layout .arithmetic-setting-row .settings-timer {
+  width: 100%;
+  max-width: 200px;
+  margin: 0;
+  justify-self: end;
+}
+
+.arithmetic-settings-layout .arithmetic-setting-row .timer-picker-trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.arithmetic-settings-layout .session-series-plan {
+  margin-top: calc(var(--spacing) * 4);
+  padding-top: 0;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .arithmetic-settings-layout .arithmetic-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arithmetic-settings-layout .arithmetic-setting-row .settings-timer {
+    justify-self: start;
+  }
+}
+
+.arithmetic-settings-layout .addition-format-options {
+  align-items: stretch;
+  gap: calc(var(--spacing) * 3);
+}
+
+.arithmetic-settings-layout :is(.addition-choice-length, .task-variant-tabs) button[aria-pressed] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.arithmetic-settings-layout :is(.addition-choice-length, .task-variant-tabs) button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--ui-accent-tab);
+  color: var(--ui-text-primary);
+}
+
+.arithmetic-settings-layout .addition-choice-length + :is(.addition-range-options, .addition-number-tiles) {
+  margin-top: calc(var(--spacing) * 4);
+}
+
+.arithmetic-settings-layout :is(.addition-range-options, .session-series-options, .addition-number-tiles) button[aria-pressed] {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+}
+
+.arithmetic-settings-layout .addition-number-tiles button small {
+  color: inherit;
+}
+
+.arithmetic-settings-layout .addition-choice-row.session-series-options {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: calc(var(--spacing) * 2);
+}
+
+.arithmetic-settings-layout :is(.session-series-heading h2, .session-series-plan h3) {
+  color: var(--ui-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.arithmetic-settings-layout .session-launch-modes li {
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--ui-bg-surface);
+  box-shadow: 0 1px 3px var(--ui-shadow);
+}
+
+.arithmetic-settings-layout .session-launch-modes li::before {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.arithmetic-settings-layout .addition-preview-meta > span {
+  font-size: var(--text-sm);
+}
+
+.masikov-refined .arithmetic-settings-layout .settings-actions {
+  position: sticky;
+  bottom: 0;
+  border-top: 0;
+}
+
+.arithmetic-settings-summary {
+  margin: 0 auto 0 0;
+}
+
+.masikov-refined .arithmetic-settings-layout .settings-actions :is(.close-button, .settings-cancel-button) {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 480px) {
+  .arithmetic-settings-summary {
+    flex-basis: 100%;
+  }
+}
+
+.arithmetic-settings-layout .addition-format-options .addition-format-option:has(input:checked) {
+  border: 0;
+  background: var(--ui-bg-selected);
+  color: var(--ui-text-primary);
+}
+
+.arithmetic-settings-layout .addition-format-option input {
+  accent-color: var(--ui-text-secondary);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option input:checked {
+  border-color: var(--ui-text-secondary);
+  background: var(--ui-text-secondary);
+  color: var(--ui-bg-base);
+}
+
+:root .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled) {
+  background: var(--ui-text-secondary);
+}
+
+:root .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled)::after {
+  background: var(--ui-text-on-accent);
+}
+
+.arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger):is(.open, [data-state="open"], [aria-expanded="true"]) {
+  background: var(--ui-bg-elevated);
+}
+
+.addition-format-icon {
+  display: none;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-format-panel, .addition-digits-panel, .addition-carry-panel, .timer-settings-panel, .session-series-settings, .adaptive-settings) {
+  padding: calc(var(--spacing) * 6);
+  border: 1px solid var(--ui-format-border);
+  border-radius: var(--radius-xl);
+  /* Figma: ось начинается за верхним левым углом и заканчивается внутри панели. */
+  background: linear-gradient(
+    121deg,
+    var(--ui-format-gradient-start) calc(-222px + 365px * .07),
+    var(--ui-format-gradient-middle) calc(-222px + 365px * .58),
+    var(--ui-format-gradient-end) calc(-222px + 365px)
+  );
+}
+
+:root[data-theme="dark"] :is(.addition-format-panel, .addition-digits-panel, .addition-carry-panel, .timer-settings-panel, .session-series-settings, .adaptive-settings) > h2 {
+  margin-bottom: calc(var(--spacing) * 6);
+  color: var(--ui-format-text);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel .addition-format-options .addition-format-option {
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-format-muted);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel .addition-format-options .addition-format-option:has(input:checked) {
+  color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-format-option:has(input:focus-visible) {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 4px;
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-format-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-format-icon {
+  display: block;
+  flex: none;
+  color: var(--ui-format-icon);
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-format-option strong {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-format-option > span {
+  gap: calc(var(--spacing) * 2.5);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel .addition-format-option small {
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-normal);
+  line-height: 150%;
+}
+
+@media (max-width: 480px) {
+  :root[data-theme="dark"] .addition-format-panel .addition-format-options {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(var(--spacing) * 4);
+  }
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-custom-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 3);
+  margin-top: calc(var(--spacing) * 6);
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-custom-fields h3,
+:root[data-theme="dark"] .addition-carry-panel > h3 {
+  margin: 0 0 calc(var(--spacing) * 3);
+  color: var(--ui-format-field-label);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-theme="dark"] .addition-format-panel .addition-custom-fields .addition-choice-row {
+  gap: calc(var(--spacing) * 2) calc(var(--spacing) * 6);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel .addition-custom-fields button[aria-pressed] {
+  min-width: calc(var(--spacing) * 11);
+  min-height: 0;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-format-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-normal);
+  text-align: left;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel .addition-custom-fields button[aria-pressed="true"] {
+  border-bottom-color: var(--ui-format-check-fill);
+  color: var(--ui-format-text);
+}
+
+@media (max-width: 480px) {
+  :root[data-theme="dark"] .addition-format-panel .addition-custom-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(var(--spacing) * 4);
+  }
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel .addition-addend-tabs button[aria-pressed] {
+  text-align: center;
+  min-width: calc(var(--spacing) * 11);
+}
+
+:root[data-theme="dark"] .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs) {
+  --task-first-width: calc(var(--spacing) * 11);
+  --task-tab-gap: calc(var(--spacing) * 6);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--task-first-width) minmax(0, max-content);
+  column-gap: var(--task-tab-gap);
+  width: fit-content;
+  max-width: 100%;
+  align-items: end;
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs) button[aria-pressed]:hover {
+    color: var(--ui-format-text);
+  }
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs) button[aria-pressed] {
+  transition: color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs) button[aria-pressed] {
+  border-bottom-color: transparent;
+}
+
+:root[data-theme="dark"] .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs)::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--task-first-width);
+  height: 2px;
+  background: var(--ui-format-check-fill);
+  content: "";
+  pointer-events: none;
+  transition: transform 180ms ease, width 180ms ease;
+}
+
+:root[data-theme="dark"] .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs):has(button:nth-child(2)[aria-pressed="true"])::after {
+  width: calc(100% - var(--task-first-width) - var(--task-tab-gap));
+  transform: translateX(calc(var(--task-first-width) + var(--task-tab-gap)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs) button[aria-pressed] {
+    transition: none;
+  }
+
+  :root[data-theme="dark"] .addition-format-panel :is(.addition-task-tabs, .addition-addend-tabs)::after {
+    transition: none;
+  }
+}
+
+:root[data-theme="dark"] .addition-digits-panel .addition-choice-length {
+  --length-tab-gap: calc(var(--spacing) * 6);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--length-tab-gap);
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0;
+  align-items: end;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-digits-panel .addition-choice-length button[aria-pressed] {
+  min-height: 0;
+  padding: 0 0 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-format-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-normal);
+  transition: color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-digits-panel .addition-choice-length button[aria-pressed="true"] {
+  color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .addition-digits-panel .addition-choice-length::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc((100% - var(--length-tab-gap)) / 2);
+  height: 2px;
+  background: var(--ui-format-check-fill);
+  content: "";
+  pointer-events: none;
+  transition: transform 180ms ease;
+}
+
+:root[data-theme="dark"] .addition-digits-panel .addition-choice-length:has(button:nth-child(2)[aria-pressed="true"])::after {
+  transform: translateX(calc(100% + var(--length-tab-gap)));
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-digits-panel :is(.addition-range-options, .addition-number-tiles) button[aria-pressed] {
+  color: var(--ui-format-muted);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-digits-panel :is(.addition-range-options, .addition-number-tiles) button[aria-pressed="true"] {
+  background: var(--ui-digits-selected-bg);
+  color: var(--ui-format-text);
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .addition-digits-panel :is(.addition-choice-length, .addition-range-options, .addition-number-tiles) button[aria-pressed]:hover:not(:disabled) {
+    color: var(--ui-format-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .addition-digits-panel button[aria-pressed],
+  :root[data-theme="dark"] .addition-digits-panel .addition-choice-length::after {
+    transition: none;
+  }
+}
+
+.arithmetic-settings-layout .sliding-choice-row {
+  position: relative;
+  isolation: isolate;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .sliding-choice-row:has(button[aria-pressed="true"]) {
+  &::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: var(--range-indicator-width, 0px);
+    height: var(--range-indicator-height, 0px);
+    transform: translate(var(--range-indicator-x, 0px), var(--range-indicator-y, 0px));
+    border-radius: var(--radius-md);
+    background: var(--ui-digits-selected-bg);
+    content: "";
+    pointer-events: none;
+    transition: transform 220ms ease, width 220ms ease, height 220ms ease;
+  }
+
+  & button[aria-pressed="true"] {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .sliding-choice-row:has(button[aria-pressed="true"])::before {
+    transition: none;
+  }
+}
+
+:root[data-theme="dark"] .addition-carry-panel > h3 {
+  margin-top: calc(var(--spacing) * 6);
+}
+
+:root[data-theme="dark"] .addition-carry-panel .sliding-choice-row {
+  gap: calc(var(--spacing) * 2);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-carry-panel .sliding-choice-row button[aria-pressed] {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding-inline: calc(var(--spacing) * 2);
+  color: var(--ui-format-muted);
+  transition: color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-carry-panel .sliding-choice-row button[aria-pressed="true"] {
+  color: var(--ui-format-text);
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .addition-carry-panel .sliding-choice-row button[aria-pressed]:hover {
+    color: var(--ui-format-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .addition-carry-panel .sliding-choice-row button[aria-pressed] {
+    transition: none;
+  }
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout :is(.session-series-plan h3, .adaptive-range-field label) {
+  color: var(--ui-format-field-label);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout :is(.arithmetic-setting-description, .session-series-heading p) {
+  color: var(--ui-format-muted);
+  font-size: var(--text-xs);
+  line-height: 150%;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger) {
+  border-color: var(--ui-format-border);
+  background: var(--ui-digits-selected-bg);
+  color: var(--ui-format-text);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-options {
+  gap: calc(var(--spacing) * 2);
+  margin-inline-start: calc(var(--spacing) * -3);
+}
+
+.arithmetic-settings-layout .session-series-heading h2 + p {
+  margin-top: calc(var(--spacing) * 6);
+}
+
+/* Промежуток сетки 8px и верхний отступ 2px дают 10px после описания. */
+.arithmetic-settings-layout .session-series-heading + .session-series-options {
+  margin-top: calc(var(--spacing) * .5);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-options.sliding-choice-row:has(button[aria-pressed="true"])::before {
+  height: 2px;
+  transform: translate(
+    var(--range-indicator-x, 0px),
+    calc(var(--range-indicator-y, 0px) + var(--range-indicator-height, 0px) - 2px)
+  );
+  border-radius: 0;
+  background: var(--ui-format-check-fill);
+}
+
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-options button[aria-pressed] {
+  padding: 0 calc(var(--spacing) * 3) calc(var(--spacing) * 3);
+  color: var(--ui-format-muted);
+  transition: color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-options button[aria-pressed="true"] {
+  color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-plan {
+  margin-top: calc(var(--spacing) * 6);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-launch-modes li {
+  background: var(--ui-digits-selected-bg);
+  color: var(--ui-format-muted);
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .session-series-options button[aria-pressed]:hover {
+    color: var(--ui-format-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .session-series-options button[aria-pressed] {
+    transition: none;
+  }
+}
+
+.masikov-addition-refined .arithmetic-settings-layout .timer-settings-panel .timer-row {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.arithmetic-settings-layout :is(.timer-settings-panel .timer-title, .session-series-heading h2, .adaptive-settings-heading h2) {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout :is(.timer-settings-panel .timer-title, .session-series-heading h2, .adaptive-settings-heading h2) {
+  color: var(--ui-format-text);
 }

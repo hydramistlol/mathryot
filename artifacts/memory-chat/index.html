@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <script>
       try {
-        if (localStorage.getItem("masikov-theme") === "dark") {
-          document.documentElement.dataset.theme = "dark";
+        if (localStorage.getItem("masikov-theme") === "light") {
+          document.documentElement.dataset.theme = "light";
         }
       } catch {
-        // The default light theme remains available when storage is blocked.
+        // The default dark theme remains available when storage is blocked.
       }
     </script>
     <title>Что запоминаем?</title>
