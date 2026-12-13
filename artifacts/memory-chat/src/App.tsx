@@ -609,30 +609,17 @@ function AdditionSettingsPreview({ range, addition }: { range: RangeKey; additio
 }
 
 function AdditionPreviewEquation({ problem, task }: { problem: Problem; task: string }) {
-  const [revealed, setRevealed] = useState(false);
   const expression = getProblemExpression(problem);
   const prompt = problem.missingAddendIndex === undefined ? `${expression} = ?` : expression;
-  const answer = formatMathNumber(problem.answer);
   return (
-    <>
-      <div className="addition-preview-example">
-        <span className="addition-preview-task" data-testid="addition-example-note">{task}</span>
-        <FittedEquation>
-          <div className="addition-preview-equation" aria-label={revealed ? prompt.replace("?", answer) : prompt}
-            data-testid="addition-example-preview">
-            <OperandEquation problem={problem} answerField={
-              <span className="addition-answer-slot addition-preview-slot" aria-hidden="true">
-                <span className="addition-preview-slot-value" data-visible={revealed}>{answer}</span>
-                {!revealed && <span>?</span>}
-              </span>
-            } />
-          </div>
-        </FittedEquation>
-      </div>
-      <button className="addition-preview-answer" type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
-        {revealed ? "Скрыть ответ" : "Показать ответ"}
-      </button>
-    </>
+    <div className="addition-preview-example">
+      <span className="addition-preview-task" data-testid="addition-example-note">{task}</span>
+      <FittedEquation>
+        <div className="addition-preview-equation" aria-label={prompt} data-testid="addition-example-preview">
+          <OperandEquation problem={problem} />
+        </div>
+      </FittedEquation>
+    </div>
   );
 }
 

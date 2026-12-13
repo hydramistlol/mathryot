@@ -52,6 +52,8 @@
   color-scheme: light;
   --ui-bg-base: #fff;
   --ui-bg-surface: #fff;
+  --ui-preview-caption-bg-top: var(--ui-bg-surface);
+  --ui-preview-caption-bg-bottom: var(--ui-bg-surface);
   --ui-bg-elevated: #eef1f4;
   --ui-bg-hover: #f3f4f6;
   --ui-bg-selected: #ebf5fd;
@@ -96,6 +98,8 @@
   --soft: var(--ui-bg-surface);
   --ui-bg-base: #0d1117;
   --ui-bg-surface: #161b22;
+  --ui-preview-caption-bg-top: #1c232b;
+  --ui-preview-caption-bg-bottom: #14191e;
   --ui-bg-elevated: #21262d;
   --ui-bg-hover: #262d36;
   --ui-bg-selected: #1c2837;
