@@ -684,20 +684,51 @@
   box-shadow: none;
 }
 
-.settings-stage-addition :is(.addition-workbench-controls > .addition-panel, .addition-live-preview) {
-  padding: calc(var(--spacing) * 5);
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--ui-bg-surface);
-  box-shadow: 0 1px 3px var(--ui-shadow);
+.settings-stage-addition :is(.addition-workbench, .addition-workbench-controls) {
+  gap: calc(var(--spacing) * 8);
 }
 
-.settings-stage-addition :is(.addition-preview-example, .addition-preview-meta, .addition-answer-slot, .session-launch-modes li) {
+.settings-stage-addition :is(.addition-workbench-controls > .addition-panel, .addition-live-preview) {
+  padding: calc(var(--spacing) * 6);
   border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  line-height: var(--leading-relaxed);
+}
+
+.settings-stage-addition .addition-live-preview {
+  position: static;
+}
+
+.settings-stage-addition .addition-preview-heading h2,
+.settings-stage-addition .addition-workbench-controls > .addition-panel > h2 {
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-stage-addition :is(.addition-preview-example, .addition-preview-meta, .addition-answer-slot, .session-launch-modes li),
+.settings-stage-addition .session-launch-modes li::before {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-stage-addition :is(.session-launch-modes li, .session-launch-modes li::before) {
+  color: var(--ui-text-primary);
+  font-size: var(--text-sm);
+}
+
+:root .settings-stage-addition .addition-preview-meta {
+  background: transparent;
+  color: var(--ui-text-secondary);
 }
 
 .masikov-addition-refined .settings-stage-addition :is(.tabs, .settings-actions, .session-series-plan, .session-restart-confirmation) {
   border: 0;
+  background: var(--ui-bg-base);
 }
 
 .masikov-addition-refined .settings-stage-addition .addition-session-panel .session-series-settings,
@@ -708,8 +739,9 @@
 }
 
 .settings-stage-addition :is(.timer-title, .session-series-heading h2, .session-series-plan h3) {
-  color: var(--ui-text-primary);
-  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .settings-stage-addition :is(
@@ -717,9 +749,9 @@
   .addition-choice-row:not(.addition-preview-variants) button[aria-pressed],
   .addition-number-tiles button[aria-pressed]
 ) {
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--ui-bg-surface);
+  background: transparent;
   color: var(--ui-text-secondary);
 }
 
@@ -728,8 +760,13 @@
   .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="true"],
   .addition-number-tiles button[aria-pressed="true"]
 ) {
-  background: var(--ui-bg-selected);
+  border-color: var(--ui-border-selected-soft);
   color: var(--ui-text-primary);
+}
+
+.settings-stage-addition :is(.addition-choice-row, .addition-number-tiles) button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
 }
 
 @media (hover: hover) {
@@ -739,6 +776,14 @@
     .addition-number-tiles button[aria-pressed]
   ):hover:not(:disabled) {
     background: var(--ui-bg-hover);
+    color: var(--ui-text-primary);
+  }
+  .settings-stage-addition :is(
+    .addition-format-option:not(:has(input:checked)),
+    .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="false"],
+    .addition-number-tiles button[aria-pressed="false"]
+  ):hover {
+    border-color: transparent;
   }
 }
 
@@ -753,4 +798,26 @@
 
 .masikov-refined .settings-stage-addition .settings-actions .close-button:hover:not(:disabled) {
   background: var(--ui-accent-action-hover);
+}
+
+.masikov-addition-refined .settings-stage-addition .addition-enable-row {
+  background: transparent;
+}
+
+:root .settings-stage-addition button.switch[aria-checked="true"]:not(:disabled) {
+  background: var(--ui-text-secondary);
+}
+
+:root .settings-stage-addition button.switch:not(:disabled)::after {
+  background: var(--ui-text-on-accent);
+}
+
+:root .settings-stage-addition .addition-format-option input {
+  accent-color: var(--ui-text-secondary);
+}
+
+:root[data-theme="dark"] .settings-stage-addition .addition-format-option input:checked {
+  border-color: var(--ui-text-secondary);
+  background: var(--ui-text-secondary);
+  color: var(--ui-bg-base);
 }
