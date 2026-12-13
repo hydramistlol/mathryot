@@ -1,5 +1,6 @@
 @layer theme, base, components, utilities;
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./light-palette.css";
@@ -236,4 +237,9 @@ button { color: inherit; }
  .tab { font-size: 12px; }
  .problem { font-size: clamp(24px, 7vw, 32px); }
   .range-control, .settings-timer { flex-basis: 150px; }
+}
+
+.font-numbers {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
 }

@@ -1,8 +1,8 @@
 /* Визуальные стили настроек, экрана подготовки и состояний тренировки.
    DOM-классы задают состояние; правила ниже отвечают за композицию, цвета и адаптивность. */
 .memory-page,
-.memory-page button,
-.memory-page input {
+.memory-page button:not(:where(.font-numbers)),
+.memory-page input:not(:where(.font-numbers)) {
   font-family: "Inter", sans-serif;
 }
 
