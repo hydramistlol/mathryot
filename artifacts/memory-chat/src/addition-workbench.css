@@ -677,3 +677,133 @@
 .addition-choice-row.task-variant-tabs button:hover {
   background: var(--ui-bg-hover);
 }
+
+.masikov-addition-refined .settings-stage.arithmetic-settings-layout {
+  border: 0;
+  background: var(--ui-bg-base);
+  box-shadow: none;
+}
+
+.arithmetic-settings-layout :is(.addition-workbench, .addition-workbench-controls) {
+  gap: calc(var(--spacing) * 8);
+}
+
+@media (min-width: 761px) {
+  .arithmetic-settings-layout .addition-workbench {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.arithmetic-settings-layout :is(.addition-workbench-controls .addition-panel, .addition-live-preview) {
+  padding: 0 0 calc(var(--spacing) * 6);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.arithmetic-settings-layout .addition-workbench-controls > :is(.addition-panel, .multiplication-panels) {
+  border-bottom: 1px solid var(--ui-border-subtle);
+  padding-bottom: calc(var(--spacing) * 6);
+}
+
+.arithmetic-settings-layout .addition-workbench-controls > :last-child {
+  border-bottom: 0;
+}
+
+.arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading) > h2 {
+  color: var(--ui-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.arithmetic-settings-layout :is(.addition-format-option small, .addition-panel-hint) {
+  color: var(--ui-text-secondary);
+}
+
+.arithmetic-settings-layout :is(
+  .addition-format-option,
+  .addition-choice-row:not(.addition-preview-variants) button[aria-pressed],
+  .addition-number-tiles button[aria-pressed],
+  .multiplication-select-all
+) {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ui-text-secondary);
+}
+
+.arithmetic-settings-layout :is(
+  .addition-format-option:has(input:checked),
+  .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="true"],
+  .addition-number-tiles button[aria-pressed="true"],
+  .multiplication-select-all[aria-pressed="true"]
+) {
+  border-color: var(--ui-border-selected-soft);
+  background: var(--ui-bg-selected);
+  color: var(--ui-text-primary);
+}
+
+@media (hover: hover) {
+  .arithmetic-settings-layout :is(
+    .addition-format-option:not(:has(input:checked)),
+    .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="false"],
+    .addition-number-tiles button[aria-pressed="false"],
+    .multiplication-select-all[aria-pressed="false"]
+  ):hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--ui-bg-hover);
+    color: var(--ui-text-primary);
+  }
+}
+
+.arithmetic-settings-layout :is(.addition-preview-example, .fitted-equation, .addition-answer-slot) {
+  border: 0;
+  background: transparent;
+}
+
+.arithmetic-settings-layout .addition-preview-equation {
+  color: var(--ui-text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: var(--text-4xl);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .arithmetic-settings-layout .addition-preview-meta {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-secondary);
+}
+
+.arithmetic-settings-layout .addition-preview-meta > span {
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+  border-radius: var(--radius-md);
+  background: var(--ui-bg-elevated);
+}
+
+.masikov-addition-refined .arithmetic-settings-layout :is(.settings-actions, .addition-enable-row) {
+  background: var(--ui-bg-base);
+}
+
+.masikov-refined .arithmetic-settings-layout .settings-actions .close-button:not(:disabled) {
+  border-color: transparent;
+  background: var(--ui-accent-action);
+  color: var(--ui-text-on-accent);
+}
+
+.masikov-refined .arithmetic-settings-layout .settings-actions .close-button:hover:not(:disabled) {
+  background: var(--ui-accent-action-hover);
+}
+
+.masikov-refined .arithmetic-settings-layout .settings-actions .settings-cancel-button {
+  border: 1px solid var(--ui-border-default);
+  background: transparent;
+  color: var(--ui-text-primary);
+}
+
+@media (max-width: 760px) {
+  .arithmetic-settings-layout .addition-live-preview {
+    position: static;
+  }
+}
