@@ -677,3 +677,80 @@
 .addition-choice-row.task-variant-tabs button:hover {
   background: var(--ui-bg-hover);
 }
+
+.masikov-addition-refined .settings-stage.settings-stage-addition {
+  border: 0;
+  background: var(--ui-bg-base);
+  box-shadow: none;
+}
+
+.settings-stage-addition :is(.addition-workbench-controls > .addition-panel, .addition-live-preview) {
+  padding: calc(var(--spacing) * 5);
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--ui-bg-surface);
+  box-shadow: 0 1px 3px var(--ui-shadow);
+}
+
+.settings-stage-addition :is(.addition-preview-example, .addition-preview-meta, .addition-answer-slot, .session-launch-modes li) {
+  border: 0;
+}
+
+.masikov-addition-refined .settings-stage-addition :is(.tabs, .settings-actions, .session-series-plan, .session-restart-confirmation) {
+  border: 0;
+}
+
+.masikov-addition-refined .settings-stage-addition .addition-session-panel .session-series-settings,
+.settings-stage-addition .session-series-plan {
+  margin-top: calc(var(--spacing) * 6);
+  padding-top: 0;
+  border: 0;
+}
+
+.settings-stage-addition :is(.timer-title, .session-series-heading h2, .session-series-plan h3) {
+  color: var(--ui-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-stage-addition :is(
+  .addition-format-option,
+  .addition-choice-row:not(.addition-preview-variants) button[aria-pressed],
+  .addition-number-tiles button[aria-pressed]
+) {
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-secondary);
+}
+
+.settings-stage-addition :is(
+  .addition-format-option:has(input:checked),
+  .addition-choice-row:not(.addition-preview-variants) button[aria-pressed="true"],
+  .addition-number-tiles button[aria-pressed="true"]
+) {
+  background: var(--ui-bg-selected);
+  color: var(--ui-text-primary);
+}
+
+@media (hover: hover) {
+  .settings-stage-addition :is(
+    .addition-format-option,
+    .addition-choice-row:not(.addition-preview-variants) button[aria-pressed],
+    .addition-number-tiles button[aria-pressed]
+  ):hover:not(:disabled) {
+    background: var(--ui-bg-hover);
+  }
+}
+
+.masikov-refined .settings-stage-addition .settings-actions :is(.close-button, .settings-cancel-button) {
+  border: 0;
+}
+
+.masikov-refined .settings-stage-addition .settings-actions .close-button:not(:disabled) {
+  background: var(--ui-accent-action);
+  color: var(--ui-text-on-accent);
+}
+
+.masikov-refined .settings-stage-addition .settings-actions .close-button:hover:not(:disabled) {
+  background: var(--ui-accent-action-hover);
+}

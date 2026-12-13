@@ -2284,7 +2284,7 @@ function ArithmeticPage() {
 
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
-        <section className="settings-stage" id="panel-settings" data-testid="panel-settings">
+        <section className={`settings-stage${selectedTab === "addition" ? " settings-stage-addition" : ""}`} id="panel-settings" data-testid="panel-settings">
           <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
             {tabs.map((tab) => (
               <button
