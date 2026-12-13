@@ -615,7 +615,7 @@ function AdditionPreviewEquation({ problem, task }: { problem: Problem; task: st
     <div className="addition-preview-example">
       <span className="addition-preview-task" data-testid="addition-example-note">{task}</span>
       <FittedEquation>
-        <div className="addition-preview-equation font-numbers" aria-label={prompt} data-testid="addition-example-preview">
+        <div className="addition-preview-equation" aria-label={prompt} data-testid="addition-example-preview">
           <OperandEquation problem={problem} />
         </div>
       </FittedEquation>
@@ -1711,7 +1711,7 @@ function ArithmeticPage() {
     <span className="quiet-answer-field">
       <input
         ref={inputRef}
-        className={`quiet-answer font-numbers ${answerFeedback ? `feedback-${answerFeedback}` : ""}`}
+        className={`quiet-answer ${answerFeedback ? `feedback-${answerFeedback}` : ""}`}
         type="text"
         inputMode={hasTouchKeypad ? "none" : "decimal"}
         onFocus={() => {
@@ -1768,7 +1768,7 @@ function ArithmeticPage() {
             data-testid="button-answer-timer"
           >
             <Clock3 size={16} aria-hidden="true" />
-            <span>{settings.answerTimes[selectedTab] === null ? "Без таймера" : <><span className="font-numbers">{settings.answerTimes[selectedTab]}</span> сек</>}</span>
+            <span>{settings.answerTimes[selectedTab] === null ? "Без таймера" : `${settings.answerTimes[selectedTab]} сек`}</span>
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           {openTimer && (
@@ -1806,7 +1806,7 @@ function ArithmeticPage() {
                     onClick={() => selectAnswerTime(value)}
                     data-testid={`option-answer-time-${selectedTab}-${value ?? "off"}`}
                   >
-                    <span>{value === null ? label : <><span className="font-numbers">{value}</span> сек</>}</span>
+                    <span>{value === null ? "Без таймера" : label}</span>
                     {settings.answerTimes[selectedTab] === value && <Check size={14} aria-hidden="true" />}
                   </button>
                 ))}
@@ -1842,7 +1842,7 @@ function ArithmeticPage() {
               onClick={() => setSeriesLength(length)}
               data-testid={`session-length-${length ?? "unlimited"}`}
             >
-              {length === null ? label : <><span className="font-numbers">{length}</span> примеров</>}
+              {label}
             </button>
           ))}
         </div>
@@ -1858,14 +1858,14 @@ function ArithmeticPage() {
               {makeSeriesPlan(settings).map(({ operation, length }) => (
                 <li key={operation} data-testid={`series-category-${operation}`}>
                   <span>{operationNames[operation]}</span>
-                  <strong><span className="font-numbers">{length}</span> примеров</strong>
+                  <strong>{length} примеров</strong>
                 </li>
               ))}
             </ol>
             {started && seriesProgress && (
               <div className="session-series-resume">
                 <p className="addition-panel-hint">
-                  Текущий этап: {operationNames[seriesProgress.stage.operation]} · <span className="font-numbers">{seriesProgress.completed}</span> из <span className="font-numbers">{seriesProgress.stage.length}</span> пройдено
+                  Текущий этап: {operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из {seriesProgress.stage.length} пройдено
                 </p>
                 <div className="addition-choice-row">
                   <button type="button" onClick={() => setConfirmSeriesRestart((open) => !open)}
@@ -1942,7 +1942,7 @@ function ArithmeticPage() {
                     <SelectContent className="adaptive-range-menu" align="start" collisionPadding={12}>
                       {options.map((range) => (
                         <SelectItem className="adaptive-range-option" key={range} value={range}>
-                          <span className="font-numbers">{adaptiveRangeLabel(range)}</span>
+                          {adaptiveRangeLabel(range)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1978,7 +1978,7 @@ function ArithmeticPage() {
       {rangeOptions.map(({ id, display }) => (
         <button key={id} type="button" aria-pressed={currentRange === id}
           onClick={() => selectRange(id)} data-testid={`option-range-${id}`}>
-          {id === "off" ? display : <span className="font-numbers">{display}</span>}
+          {display}
         </button>
       ))}
     </div>
@@ -2014,7 +2014,7 @@ function ArithmeticPage() {
                   })}
                   data-testid={`${selectedTab}-digit-length-${length}`}
                   aria-label={`${length} ${length === 1 ? "разряд" : "разряда"}`}>
-                  <strong className="font-numbers">{length}</strong><small className="font-numbers">{display}</small>
+                  <strong>{length}</strong><small>{display}</small>
                 </button>
               );
             })}
@@ -2156,7 +2156,7 @@ function ArithmeticPage() {
                 onClick={() => toggleFixedMultiplier(option.value)}
                 data-testid={`practice-multiplier-${option.testId}`}
               >
-                <span className="font-numbers">× {option.label}</span>
+                × {option.label}
               </button>
             );
           })}
@@ -2191,7 +2191,7 @@ function ArithmeticPage() {
                 onClick={() => toggleMultiplicationTable(multiplier)}
                 data-testid={`practice-table-${multiplier}`}
               >
-                <span className="font-numbers">× {multiplier}</span>
+                × {multiplier}
               </button>
             );
           })}
@@ -2284,7 +2284,7 @@ function ArithmeticPage() {
 
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
-        <section className={`settings-stage${selectedTab === "addition" ? " settings-stage-addition" : ""}`} id="panel-settings" data-testid="panel-settings">
+        <section className="settings-stage" id="panel-settings" data-testid="panel-settings">
           <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
             {tabs.map((tab) => (
               <button
@@ -2353,7 +2353,7 @@ function ArithmeticPage() {
                         <div className="addition-choice-row" role="group" aria-label="Количество слагаемых">
                           {([2, 3] as const).map((addends) => (
                             <button key={addends} type="button" aria-pressed={settings.addition.addends === addends}
-                              onClick={() => updateAdditionSettings({ addends })} data-testid={`addition-addends-${addends}`}><span className="font-numbers">{addends}</span></button>
+                              onClick={() => updateAdditionSettings({ addends })} data-testid={`addition-addends-${addends}`}>{addends}</button>
                           ))}
                         </div>
                       </div>
@@ -2382,7 +2382,7 @@ function ArithmeticPage() {
                               disabled={selected && settings.addition.digitLengths.length <= 2}
                               onClick={() => toggleAdditionDigitLength(digits)} data-testid={`addition-digit-length-${digits}`}
                               aria-label={`${digits} ${digits === 1 ? "разряд" : "разряда"}`}>
-                              <strong className="font-numbers">{digits}</strong><small className="font-numbers">{option.display}</small>
+                              <strong>{digits}</strong><small>{option.display}</small>
                             </button>
                           );
                         })}
@@ -2509,7 +2509,7 @@ function ArithmeticPage() {
                         max={seriesProgress.stage.length}
                       />
                     </div>
-                    <strong className="quiet-series-count font-numbers">
+                    <strong className="quiet-series-count">
                       {String(seriesProgress.completed + 1).padStart(2, "0")}
                       <small> / {seriesProgress.stage.length}</small>
                     </strong>
@@ -2525,7 +2525,7 @@ function ArithmeticPage() {
               ) : (
                 <div className="quiet-task">
                   <span>Задание</span>
-                  <strong className="font-numbers">{String(correct + incorrect + 1).padStart(2, "0")}</strong>
+                  <strong>{String(correct + incorrect + 1).padStart(2, "0")}</strong>
                 </div>
               )}
             </div>
@@ -2533,7 +2533,7 @@ function ArithmeticPage() {
             {activeLevel && (
               <div className="adaptive-practice-meter" data-testid="adaptive-practice-meter">
                 <div className="adaptive-meter-heading">
-                  <strong>Сложность · <span className="font-numbers">{adaptiveRangeLabel(activeLevel.range)}</span>{activeLevel.label && ` · ${activeLevel.label}`}</strong>
+                  <strong>Сложность · {adaptiveRangeLabel(activeLevel.range)}{activeLevel.label && ` · ${activeLevel.label}`}</strong>
                   <span role="status">{difficultyNotice?.operation === problem.operation ? difficultyNotice.text : ""}</span>
                 </div>
                 <div className="adaptive-meter-track" role="meter" aria-label="Текущая сложность"
@@ -2544,7 +2544,7 @@ function ArithmeticPage() {
                     style={{ width: `${100 * (activeRanges.indexOf(activeLevel.range) + 1) / activeRanges.length}%` }} />
                 </div>
                 <div className="adaptive-meter-ranges" aria-hidden="true">
-                  {activeRanges.map((range) => <span key={range} data-active={range === activeLevel.range} className="font-numbers">{adaptiveRangeLabel(range)}</span>)}
+                  {activeRanges.map((range) => <span key={range} data-active={range === activeLevel.range}>{adaptiveRangeLabel(range)}</span>)}
                 </div>
               </div>
             )}
@@ -2560,7 +2560,7 @@ function ArithmeticPage() {
                     aria-label={`Ответ примера: ${formatMathNumber(activeProblem.answer)}`}
                     data-testid="text-correct-answer"
                   >
-                    Ответ: <span className="font-numbers">{formatMathNumber(activeProblem.answer)}</span>
+                    Ответ: {formatMathNumber(activeProblem.answer)}
                   </span>}
                 </div>
                 <div className="quiet-tools">
@@ -2612,7 +2612,7 @@ function ArithmeticPage() {
                   <div className="quiet-countdown" data-testid="answer-countdown" aria-label="Оставшееся время на ответ">
                     <div className="quiet-countdown-copy">
                       <span>На этот пример</span>
-                      <strong data-testid="text-answer-time-left"><span className="font-numbers">{remaining}</span><small>с</small></strong>
+                      <strong data-testid="text-answer-time-left">{remaining}<small>с</small></strong>
                     </div>
                     <div
                       className="quiet-countdown-track"
@@ -2629,7 +2629,7 @@ function ArithmeticPage() {
 
                 <form className="quiet-answer-form" onSubmit={submitAnswer}>
                   <FittedEquation>
-                    <div className={`quiet-equation font-numbers ${hasLongEquation ? "is-long" : ""} ${(problem.operation === "addition" || problem.operation === "subtraction") ? "is-addition-equation" : ""}`}
+                    <div className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${(problem.operation === "addition" || problem.operation === "subtraction") ? "is-addition-equation" : ""}`}
                       data-testid="text-problem">
                       <OperandEquation problem={problem} answerField={answerInput} />
                     </div>
@@ -2653,7 +2653,7 @@ function ArithmeticPage() {
                         {mobileAnswerKeypadKeys.map((key) => (
                           <button
                             key={key.value}
-                            className={`quiet-mobile-key ${key.value === "backspace" ? "is-edit" : "font-numbers"}`}
+                            className={`quiet-mobile-key ${key.value === "backspace" ? "is-edit" : ""}`}
                             type="button"
                             aria-label={key.ariaLabel ?? key.label}
                             disabled={paused || answerFeedback === "correct"}
@@ -2690,7 +2690,7 @@ function ArithmeticPage() {
                 <div className="quiet-dock-session">
                   <span className="quiet-dock-label">Время занятия</span>
                   <div className="quiet-elapsed">
-                    <strong className="font-numbers" data-testid="text-session-time">{formatClock(elapsed)}</strong>
+                    <strong data-testid="text-session-time">{formatClock(elapsed)}</strong>
                     <button
                       className="quiet-pause-button"
                       type="button"
@@ -2715,12 +2715,12 @@ function ArithmeticPage() {
                       <div className="quiet-score-item">
                         <span className="quiet-score-dot is-correct" aria-hidden="true" />
                         <span>Верно</span>
-                        <strong className="font-numbers" key={`correct-${correct}`} data-testid="text-correct-count">{correct}</strong>
+                        <strong key={`correct-${correct}`} data-testid="text-correct-count">{correct}</strong>
                       </div>
                       <div className="quiet-score-item">
                         <span className="quiet-score-dot is-incorrect" aria-hidden="true" />
                         <span>Неверно</span>
-                        <strong className="font-numbers" key={`incorrect-${incorrect}`} data-testid="text-incorrect-count">{incorrect}</strong>
+                        <strong key={`incorrect-${incorrect}`} data-testid="text-incorrect-count">{incorrect}</strong>
                       </div>
                     </div>
                   </>
