@@ -22,7 +22,12 @@ type SessionResultsProps = {
 function formatAnswerDuration(milliseconds: number) {
   const seconds = Math.floor(milliseconds / 1000);
   const minutes = Math.floor(seconds / 60);
-  return minutes ? `${minutes} мин ${seconds % 60} сек` : `${seconds} сек`;
+  return (
+    <>
+      {minutes > 0 && <><span className="font-numbers">{minutes}</span> мин </>}
+      <span className="font-numbers">{seconds % 60}</span> сек
+    </>
+  );
 }
 
 function ResultRow({ result, getExpression, formatNumber }: {
@@ -40,7 +45,7 @@ function ResultRow({ result, getExpression, formatNumber }: {
   const answer = correct ? submittedAnswer : (
     <button
       type="button"
-      className="session-result-answer"
+      className="session-result-answer font-numbers"
       aria-pressed={revealed}
       aria-label={revealed
         ? `Правильный ответ: ${expectedAnswer}. Вернуть исходный ответ`
@@ -55,7 +60,7 @@ function ResultRow({ result, getExpression, formatNumber }: {
   const [before, after] = expression.split("?");
   return (
     <tr>
-      <td className="session-result-expression">{before}{answer}{after}</td>
+      <td className="session-result-expression font-numbers">{before}{answer}{after}</td>
       <td className={correct ? "session-result-correct" : "session-result-incorrect"}>
         <span className="session-result-status">
           {correct ? "Верно" : "Неверно"}
@@ -83,7 +88,7 @@ export function SessionResults({
           <h1 id="session-complete-title">Серия завершена</h1>
           <div className="session-result-accuracy">
             <div className="session-result-ring" style={{ "--accuracy": `${accuracy}%` } as CSSProperties}>
-              <strong>{accuracy}%</strong>
+              <strong className="font-numbers">{accuracy}%</strong>
             </div>
             <span>Точность</span>
           </div>
@@ -115,19 +120,19 @@ export function SessionResults({
           <div className="session-complete-results">
             <div>
               <span><Clock3 size={15} aria-hidden="true" /> Общее время</span>
-              <strong data-testid="session-result-time">{formatClock(elapsedSeconds)}</strong>
+              <strong className="font-numbers" data-testid="session-result-time">{formatClock(elapsedSeconds)}</strong>
             </div>
             <div className="session-stat-correct">
               <span><Check size={15} aria-hidden="true" /> Верно</span>
-              <strong data-testid="session-result-correct">{correctCount}</strong>
+              <strong className="font-numbers" data-testid="session-result-correct">{correctCount}</strong>
             </div>
             <div className="session-stat-incorrect">
               <span><X size={15} aria-hidden="true" /> Неверно</span>
-              <strong data-testid="session-result-incorrect">{results.length - correctCount}</strong>
+              <strong className="font-numbers" data-testid="session-result-incorrect">{results.length - correctCount}</strong>
             </div>
             <div>
               <span><ListChecks size={15} aria-hidden="true" /> Примеров</span>
-              <strong>{results.length}</strong>
+              <strong className="font-numbers">{results.length}</strong>
             </div>
           </div>
         </section>
