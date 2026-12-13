@@ -1,6 +1,5 @@
 @layer theme, base, components, utilities;
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./light-palette.css";
@@ -97,7 +96,19 @@
   --blue-deep: var(--ui-focus-ring);
   --line: var(--ui-border-subtle);
   --soft: var(--ui-bg-surface);
-  --ui-bg-base: #0d1117;
+  --ui-bg-base: #08090A;
+  --ui-header-divider: #1C1D1D;
+  --ui-format-border: #1B1C1D;
+  --ui-timer-option-selected-bg: #1A1A1B;
+  --ui-format-gradient-start: rgb(7 7 7 / 12%);
+  --ui-format-gradient-middle: rgb(55 57 60 / 12%);
+  --ui-format-gradient-end: rgb(0 0 0 / 12%);
+  --ui-format-text: #F7F8F8;
+  --ui-format-muted: #8A8F98;
+  --ui-format-field-label: #62666D;
+  --ui-digits-selected-bg: #141517;
+  --ui-format-icon: #32373A;
+  --ui-format-check-fill: #2F81F7;
   --ui-bg-surface: #161b22;
   --ui-preview-caption-bg-top: #1c232b;
   --ui-preview-caption-bg-bottom: #14191e;
@@ -237,4 +248,9 @@ button { color: inherit; }
  .tab { font-size: 12px; }
  .problem { font-size: clamp(24px, 7vw, 32px); }
   .range-control, .settings-timer { flex-basis: 150px; }
+}
+
+:root[data-theme="dark"] :is(.topbar, .home-entry-header) {
+  background: var(--ui-bg-base);
+  border-bottom: 1px solid var(--ui-header-divider);
 }

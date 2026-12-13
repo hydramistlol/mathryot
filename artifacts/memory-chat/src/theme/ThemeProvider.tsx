@@ -26,7 +26,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     function syncStorage(event: StorageEvent) {
       if (event.key !== themeKey && event.key !== null) return;
-      const next = savedTheme() ?? "light";
+      const next = savedTheme() ?? "dark";
       applyTheme(next);
       setCurrentTheme(next);
     }

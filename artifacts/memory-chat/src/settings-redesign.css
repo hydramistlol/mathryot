@@ -3016,7 +3016,6 @@
 .session-series-settings {
   display: grid;
   gap: 8px;
-  margin-top: 16px;
   container-type: inline-size;
 }
 
@@ -3320,4 +3319,62 @@
 
 .timer-picker-option[aria-selected="true"] svg {
   color: var(--ui-accent-tab);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu {
+  border-color: var(--ui-format-border);
+  border-radius: var(--radius-xl);
+  background: var(--ui-digits-selected-bg);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-heading {
+  border: 0;
+  background: transparent;
+  color: var(--ui-format-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-heading button {
+  background: transparent;
+  color: var(--ui-format-muted);
+  transition: color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu .timer-picker-options .timer-picker-option {
+  gap: var(--spacing);
+  justify-content: center;
+  text-align: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ui-format-muted);
+  font-weight: var(--font-weight-medium);
+  transition: color 180ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu .timer-picker-options .timer-picker-option[aria-selected="true"] {
+  background: var(--ui-timer-option-selected-bg);
+  color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-option[aria-selected="true"] svg {
+  display: none;
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu .timer-picker-heading button:hover {
+    background: transparent;
+    color: var(--ui-format-text);
+  }
+
+  :root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu .timer-picker-options .timer-picker-option[aria-selected="false"]:hover {
+    background: transparent;
+    color: var(--ui-format-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu :is(.timer-picker-heading button, .timer-picker-options .timer-picker-option) {
+    transition: none;
+  }
 }

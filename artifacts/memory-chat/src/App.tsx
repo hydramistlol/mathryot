@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Circle,
   CircleHelp,
   Clock3,
   Pause,
@@ -587,7 +588,6 @@ function AdditionSettingsPreview({ range, addition }: { range: RangeKey; additio
     <aside className="addition-live-preview" data-testid="addition-example-card" aria-labelledby="addition-preview-title">
       <div className="addition-preview-heading">
         <h2 id="addition-preview-title">Как выглядит задание</h2>
-        <span>{terms.length} слагаемых</span>
       </div>
       {(mixed || chooseCarry) && (
         <div className="addition-preview-variants addition-choice-row task-variant-tabs" role="group" aria-label="Вариант образца">
@@ -745,6 +745,28 @@ function formatClock(seconds: number) {
  * Принимает данные через браузерное хранилище и действия пользователя;
  * возвращает экран подготовки, настроек или решения примеров.
  */
+function observeChoiceIndicator(row: HTMLDivElement | null) {
+  const selected = row?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+  if (!row || !selected) return;
+
+  const label = selected.querySelector<HTMLElement>("[data-indicator-label]");
+  const positionIndicator = () => {
+    const labelBounds = label?.getBoundingClientRect();
+    const left = labelBounds ? labelBounds.left - row.getBoundingClientRect().left : selected.offsetLeft;
+    row.style.setProperty("--range-indicator-x", `${left}px`);
+    row.style.setProperty("--range-indicator-y", `${selected.offsetTop}px`);
+    row.style.setProperty("--range-indicator-width", `${labelBounds?.width ?? selected.offsetWidth}px`);
+    row.style.setProperty("--range-indicator-height", `${selected.offsetHeight}px`);
+  };
+
+  positionIndicator();
+  const observer = new ResizeObserver(positionIndicator);
+  observer.observe(row);
+  if (label) observer.observe(label);
+  row.querySelectorAll("button").forEach((button) => observer.observe(button));
+  return () => observer.disconnect();
+}
+
 function ArithmeticPage() {
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
   const [restoredPracticeSession] = useState(readStoredPracticeSession);
@@ -1060,36 +1082,28 @@ function ArithmeticPage() {
     };
   }, []);
 
-  // Закрывает меню при прокрутке страницы, клике вне меню или нажатии Escape.
+  // Клик вне меню закрывает его, а касание в начале свайпа — нет.
   useEffect(() => {
     if (!openTimer) return;
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (openTimer && timerControlRef.current && !timerControlRef.current.contains(event.target as Node)) {
+
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      const control = timerControlRef.current;
+      if (control && event.target instanceof Node && !control.contains(event.target)) {
         setOpenTimer(false);
       }
     };
-    const closeMenus = () => {
-      setOpenTimer(false);
-
-    };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (openTimer && timerControlRef.current?.contains(document.activeElement)) {
+      if (timerControlRef.current?.contains(document.activeElement)) {
         timerButtonRef.current?.focus({ preventScroll: true });
       }
-      closeMenus();
+      setOpenTimer(false);
     };
-    const mobileTimer = window.matchMedia("(max-width: 760px)");
-    const scrollPosition = window.scrollY;
-    const closeOnPageScroll = () => {
-      if (!mobileTimer.matches && window.scrollY !== scrollPosition) closeMenus();
-    };
-    window.addEventListener("scroll", closeOnPageScroll, { passive: true });
-    document.addEventListener("pointerdown", closeOnOutsideClick);
+
+    document.addEventListener("click", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      window.removeEventListener("scroll", closeOnPageScroll);
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("click", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [openTimer]);
@@ -1743,17 +1757,11 @@ function ArithmeticPage() {
   );
 
   const timerSettings = (
-    <>
-      <div className="section-caption answer-time-caption">
-        <div className="section-caption-copy">
-          <span>Время на ответ</span>
-          {selectedTab !== "addition" && <span className="section-caption-note">У каждого режима свой таймер.</span>}
-        </div>
-
-      </div>
-      <div className="timer-row">
+    <section className="addition-panel timer-settings-panel" aria-labelledby="timer-settings-title">
+      <div className="timer-row arithmetic-setting-row">
         <div className="timer-copy">
-          <span className="timer-title">Лимит на пример</span>
+          <h2 className="timer-title" id="timer-settings-title">Лимит на пример</h2>
+          <p className="arithmetic-setting-description">Время на один ответ для выбранной категории.</p>
         </div>
         <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>
           <button
@@ -1816,8 +1824,13 @@ function ArithmeticPage() {
         </div>
       </div>
 
-    </>
+    </section>
   );
+
+  const seriesChoicesRef = useRef<HTMLDivElement>(null);
+  const selectedSeriesLength = settings.seriesEnabled ? settings.seriesLengths[selectedTab] : null;
+  useLayoutEffect(() => observeChoiceIndicator(seriesChoicesRef.current),
+    [selectedSeriesLength, selectedTab, settingsOpen]);
 
   const seriesSettings = (
     <>
@@ -1826,9 +1839,14 @@ function ArithmeticPage() {
           <div>
             <h2 id="session-series-title">Серия</h2>
             <p>{operationNames[selectedTab]} · длина серии для этой категории</p>
+            <p className="session-series-hint arithmetic-setting-description">
+              {started && isSeries && !settings.seriesEnabled
+                ? "После сохранения тренировка без лимита начнётся с первого задания."
+                : "«Без лимита» действует на все категории. В серии включённые категории идут по очереди."}
+            </p>
           </div>
         </div>
-        <div className="addition-choice-row session-series-options" role="group" aria-label="Количество примеров в серии">
+        <div ref={seriesChoicesRef} className="addition-choice-row session-series-options sliding-choice-row" role="group" aria-label="Количество примеров в серии">
           {([
             [null, "Без лимита"],
             [10, "10 примеров"],
@@ -1838,19 +1856,14 @@ function ArithmeticPage() {
             <button
               type="button"
               key={length ?? "unlimited"}
-              aria-pressed={(settings.seriesEnabled ? settings.seriesLengths[selectedTab] : null) === length}
+              aria-pressed={selectedSeriesLength === length}
               onClick={() => setSeriesLength(length)}
               data-testid={`session-length-${length ?? "unlimited"}`}
             >
-              {label}
+              <span data-indicator-label>{label}</span>
             </button>
           ))}
         </div>
-        <p className="session-series-hint">
-          {started && isSeries && !settings.seriesEnabled
-            ? "После сохранения тренировка без лимита начнётся с первого задания."
-            : "«Без лимита» действует на все категории. В серии включённые категории идут по очереди."}
-        </p>
         {settings.seriesEnabled && (
           <div className="session-series-plan">
             <h3>Порядок категорий</h3>
@@ -1858,6 +1871,7 @@ function ArithmeticPage() {
               {makeSeriesPlan(settings).map(({ operation, length }) => (
                 <li key={operation} data-testid={`series-category-${operation}`}>
                   <span>{operationNames[operation]}</span>
+                  <span aria-hidden="true">·</span>
                   <strong>{length} примеров</strong>
                 </li>
               ))}
@@ -1973,8 +1987,18 @@ function ArithmeticPage() {
   const activeOptions = savedSettings.adaptive[problem.operation];
   const activeRanges = adaptiveRanges.slice(adaptiveRanges.indexOf(activeOptions.start), adaptiveRanges.indexOf(activeOptions.ceiling) + 1);
   const adaptiveRangeHint = <p className="addition-panel-hint">Диапазон задаётся в блоке «Адаптивная сложность».</p>;
+  const rangeChoicesRef = useRef<HTMLDivElement>(null);
+  const carryChoicesRef = useRef<HTMLDivElement>(null);
+  const carryPlacesRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => observeChoiceIndicator(rangeChoicesRef.current),
+    [currentRange, currentOperandLengths?.mode, selectedAdaptive.enabled, selectedTab, settings.addition.digitLengthMode, settingsOpen]);
+  useLayoutEffect(() => observeChoiceIndicator(carryChoicesRef.current),
+    [selectedTab, settings.addition.mode, settings.addition.carry, settingsOpen]);
+  useLayoutEffect(() => observeChoiceIndicator(carryPlacesRef.current),
+    [currentRange, selectedTab, settings.addition, settingsOpen]);
+
   const rangeChoices = selectedAdaptive.enabled ? adaptiveRangeHint : (
-    <div className="addition-choice-row addition-range-options" role="group" aria-label="Диапазон чисел">
+    <div ref={rangeChoicesRef} className="addition-choice-row addition-range-options sliding-choice-row" role="group" aria-label="Диапазон чисел">
       {rangeOptions.map(({ id, display }) => (
         <button key={id} type="button" aria-pressed={currentRange === id}
           onClick={() => selectRange(id)} data-testid={`option-range-${id}`}>
@@ -1987,7 +2011,7 @@ function ArithmeticPage() {
   const rangeSettings = selectedTab !== "addition" && currentOperandLengths && (
     <section
       ref={numberRangeCaptionRef}
-      className={`addition-panel operation-numbers${numberRangeHighlighted ? " is-highlighted" : ""}`}
+      className={`addition-panel addition-digits-panel operation-numbers${numberRangeHighlighted ? " is-highlighted" : ""}`}
       aria-labelledby="operation-numbers-title"
     >
       <h2 id="operation-numbers-title">Разрядность чисел</h2>
@@ -2318,7 +2342,7 @@ function ArithmeticPage() {
             <section className="addition-workbench" aria-label="Настройки сложения" data-testid="addition-practice-settings">
               <AdditionSettingsPreview range={currentRange} addition={settings.addition} />
               <div className="addition-workbench-controls">
-                <section className="addition-panel" aria-labelledby="addition-practice-title">
+                <section className="addition-panel addition-format-panel" aria-labelledby="addition-practice-title">
                   <h2 id="addition-practice-title">Формат примеров</h2>
                   <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
                     {([
@@ -2333,6 +2357,15 @@ function ArithmeticPage() {
                           onChange={() => updateAdditionSettings({ mode })}
                           data-testid={`radio-addition-${mode}`}
                         />
+                        {settings.addition.mode === mode ? (
+                          <svg className="addition-format-icon" width={18} height={18} viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx={12} cy={12} r={11} fill="var(--ui-format-check-fill)" />
+                            <path d="m7.4 12 3 3 6.2-6.2" fill="none" stroke="var(--ui-text-on-accent)"
+                              strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        ) : (
+                          <Circle className="addition-format-icon" size={18} strokeWidth={2} aria-hidden="true" />
+                        )}
                         <span><strong>{label}</strong><small>{description}</small></span>
                       </label>
                     ))}
@@ -2341,7 +2374,7 @@ function ArithmeticPage() {
                     <div className="addition-custom-fields" data-testid="addition-custom-settings">
                       <div>
                         <h3>Что найти</h3>
-                        <div className="addition-choice-row task-variant-tabs" role="group" aria-label="Что найти в примере">
+                        <div className="addition-choice-row task-variant-tabs addition-task-tabs" role="group" aria-label="Что найти в примере">
                           {([["sum", "Сумму"], ["missing", "Пропущенное число"]] as const).map(([taskKind, label]) => (
                             <button key={taskKind} type="button" aria-pressed={settings.addition.taskKind === taskKind}
                               onClick={() => updateAdditionSettings({ taskKind })} data-testid={`addition-task-${taskKind}`}>{label}</button>
@@ -2350,7 +2383,7 @@ function ArithmeticPage() {
                       </div>
                       <div>
                         <h3>Слагаемых</h3>
-                        <div className="addition-choice-row" role="group" aria-label="Количество слагаемых">
+                        <div className="addition-choice-row addition-addend-tabs" role="group" aria-label="Количество слагаемых">
                           {([2, 3] as const).map((addends) => (
                             <button key={addends} type="button" aria-pressed={settings.addition.addends === addends}
                               onClick={() => updateAdditionSettings({ addends })} data-testid={`addition-addends-${addends}`}>{addends}</button>
@@ -2361,7 +2394,7 @@ function ArithmeticPage() {
                   )}
                 </section>
 
-                <section className="addition-panel" aria-labelledby="addition-numbers-title">
+                <section className="addition-panel addition-digits-panel" aria-labelledby="addition-numbers-title">
                   <h2 id="addition-numbers-title">Разрядность чисел</h2>
                   <div className="addition-choice-row addition-choice-length" role="group" aria-label="Длина чисел в примере">
                     {([["same", "Одинаковая длина"], ["different", "Разная длина"]] as const).map(([digitLengthMode, label]) => (
@@ -2402,9 +2435,9 @@ function ArithmeticPage() {
                 </section>
 
                 {settings.addition.mode === "custom" && (
-                  <section className="addition-panel" aria-labelledby="addition-carry-title">
+                  <section className="addition-panel addition-carry-panel" aria-labelledby="addition-carry-title">
                     <h2 id="addition-carry-title">Перенос между разрядами</h2>
-                    <div className="addition-choice-row addition-choice-cards" role="group" aria-label="Перенос между разрядами">
+                    <div ref={carryChoicesRef} className="addition-choice-row addition-choice-cards sliding-choice-row" role="group" aria-label="Перенос между разрядами">
                       {([["any", "Любой"], ["no", "Без переноса"], ["yes", "С переносом"]] as const).map(([carry, label]) => (
                         <button key={carry} type="button" aria-pressed={settings.addition.carry === carry}
                           onClick={() => updateAdditionSettings({ carry })} data-testid={`addition-carry-${carry}`}>{label}</button>
@@ -2413,7 +2446,7 @@ function ArithmeticPage() {
                     {settings.addition.carry === "yes" && (
                       <>
                         <h3>Из какого разряда</h3>
-                        <div className="addition-choice-row" role="group" aria-label="Разряд переноса">
+                        <div ref={carryPlacesRef} className="addition-choice-row sliding-choice-row" role="group" aria-label="Разряд переноса">
                           {getAvailableAdditionCarryPlaces(formatRange(settings, "addition"), settings.addition).map((carryPlace) => (
                             <button key={carryPlace} type="button" aria-pressed={settings.addition.carryPlace === carryPlace}
                               onClick={() => updateAdditionSettings({ carryPlace })} data-testid={`addition-carry-place-${carryPlace}`}>
@@ -2426,11 +2459,8 @@ function ArithmeticPage() {
                     )}
                   </section>
                 )}
-                <section className="addition-panel addition-session-panel" aria-labelledby="addition-session-title">
-                  <h2 id="addition-session-title">Параметры занятия</h2>
-                  {timerSettings}
-                  {seriesSettings}
-                </section>
+                {timerSettings}
+                {seriesSettings}
                 {adaptiveSettings}
               </div>
             </section>
@@ -2443,11 +2473,8 @@ function ArithmeticPage() {
                 {selectedTab === "multiplication" && multiplicationPanels}
                 {rangeSettings}
                 {selectedTab === "subtraction" && subtractionBorrow}
-                <section className="addition-panel addition-session-panel" aria-labelledby="operation-session-title">
-                  <h2 id="operation-session-title">Параметры занятия</h2>
-                  {timerSettings}
-                  {seriesSettings}
-                </section>
+                {timerSettings}
+                {seriesSettings}
                 {adaptiveSettings}
               </div>
             </section>
@@ -2461,11 +2488,14 @@ function ArithmeticPage() {
             {settingsSaveError && (
               <span className="settings-save-error" role="alert">Не удалось сохранить настройки. Попробуйте ещё раз.</span>
             )}
-            {(started || draftSettings) && (
-              <button type="button" className="settings-cancel-button" onClick={() => closeSettings(true, !started)} data-testid="button-cancel-settings">
-                Отмена
-              </button>
-            )}
+            <p className="arithmetic-settings-summary text-sm text-text-secondary" aria-live="polite">
+              {settings.seriesEnabled ? `${settings.seriesLengths[selectedTab]} примеров` : "Без лимита"}
+              {" · "}
+              {settings.answerTimes[selectedTab] === null ? "Без таймера" : `${settings.answerTimes[selectedTab]} сек`}
+            </p>
+            <button type="button" className="settings-cancel-button" onClick={() => closeSettings(true, !started)} data-testid="button-cancel-settings">
+              Отмена
+            </button>
             {started ? (
               <button type="button" className="primary-button close-button" onClick={saveSettings}
                 disabled={Boolean(unavailableAdaptiveOperation)} data-testid="button-save-settings">
