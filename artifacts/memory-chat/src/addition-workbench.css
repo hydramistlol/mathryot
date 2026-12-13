@@ -95,8 +95,7 @@
 }
 
 .addition-choice-row button,
-.addition-number-tiles button,
-.addition-preview-answer {
+.addition-number-tiles button {
   min-height: 42px;
   padding: 5px 9px;
   border: 1px solid var(--ui-border-default);
@@ -131,8 +130,7 @@
 }
 
 .addition-choice-row button:hover:not(:disabled, [aria-pressed="true"]),
-.addition-number-tiles button:hover:not(:disabled, [aria-pressed="true"]),
-.addition-preview-answer:hover {
+.addition-number-tiles button:hover:not(:disabled, [aria-pressed="true"]) {
   border-color: light-dark(var(--ui-selection-border-light), var(--ui-border-default));
 }
 
@@ -205,8 +203,7 @@
   margin: 0;
 }
 
-.addition-preview-heading > span,
-.addition-preview-meta {
+.addition-preview-heading > span {
   color: light-dark(var(--ui-light-4a6783), var(--ui-text-primary));
   font-size: 11px;
   font-weight: 600;
@@ -272,32 +269,6 @@
   color: light-dark(var(--ui-light-266ba4), var(--ui-text-primary));
   font-size: inherit;
   line-height: 1.2;
-}
-
-.addition-preview-slot > span {
-  grid-area: 1 / 1;
-}
-
-.addition-preview-slot-value[data-visible="false"] {
-  visibility: hidden;
-}
-
-.addition-preview-answer {
-  justify-self: start;
-  min-height: 34px;
-  background: light-dark(var(--ui-light-f9fcff), var(--ui-bg-surface));
-}
-
-.addition-preview-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 9px;
-}
-
-.addition-preview-meta span {
-  padding: 3px 6px;
-  border-radius: 5px;
-  background: light-dark(var(--ui-light-e6eff8), var(--ui-bg-elevated));
 }
 
 @media (max-width: 760px) {
@@ -412,7 +383,8 @@
   list-style: none;
 }
 
-.session-launch-modes li {
+.session-launch-modes li,
+.addition-preview-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 7px;
@@ -422,6 +394,20 @@
   background: light-dark(var(--ui-light-f5f9fd), var(--ui-bg-surface));
   color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
   font-size: 12px;
+}
+
+.addition-preview-meta {
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--ui-text-primary);
+}
+
+:root[data-theme="dark"] .addition-preview-meta {
+  gap: 8px;
+  border: 1px solid var(--ui-border-subtle);
+  background-image: linear-gradient(180deg, var(--ui-preview-caption-bg-top), var(--ui-preview-caption-bg-bottom));
+  color: var(--ui-text-secondary);
 }
 
 .session-launch-modes strong {
