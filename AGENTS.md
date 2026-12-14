@@ -15,10 +15,10 @@
 | Роль | Текущие токены |
 | --- | --- |
 | Фон страницы, карточки и всплывающие поверхности | `--ui-bg-base`, `--ui-bg-surface`, `--ui-bg-elevated` |
-| Наведение и выбранное состояние | `--ui-bg-hover`, `--ui-bg-selected`, `--ui-bg-selected-hover` |
+| Наведение и выбранное состояние | `--ui-bg-hover`, `--ui-bg-selected` |
 | Основной и второстепенный текст, текст на акцентной кнопке | `--ui-text-primary`, `--ui-text-secondary`, `--ui-text-on-accent` |
 | Разделители, границы контролов и мягкая рамка выбора | `--ui-border-subtle`, `--ui-border-default`, `--ui-border-selected-soft` |
-| Существующие границы выбора в отдельных правилах | `--ui-selection-border`, `--ui-selection-border-light` |
+| Существующие границы выбора в отдельных правилах | `--ui-selection-border-light` |
 | Основное действие, наведение и линия активной вкладки | `--ui-accent-action`, `--ui-accent-action-hover`, `--ui-accent-tab` |
 | Клавиатурный фокус | `--ui-focus-ring` |
 | Успех, ошибка и предупреждение | `--ui-success`, `--ui-success-bg`, `--ui-success-border`, `--ui-danger`, `--ui-danger-bg`, `--ui-danger-border`, `--ui-warning`, `--ui-warning-bg`, `--ui-warning-border` |

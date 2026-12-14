@@ -3,7 +3,6 @@
   min-height: 100dvh;
   background: var(--ui-bg-base);
   color: var(--ui-text-primary);
-  font-family: "Inter", sans-serif;
 }
 
 .home-entry-header {
