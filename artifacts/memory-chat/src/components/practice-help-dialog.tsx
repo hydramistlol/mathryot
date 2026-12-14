@@ -403,8 +403,6 @@ function buildDivisionSteps(left: number, right: number, answer: number): HintSt
 
   for (const [index, part] of parts.entries()) {
     const product = right * part;
-    const place = 10 ** (String(part).length - 1);
-    const count = part / place;
     const remainder = remaining - product;
     steps.push({
       title: `Найдите ${placeName(part)} частного`,

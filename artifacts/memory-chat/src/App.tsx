@@ -1,6 +1,6 @@
 import ThemeToggle from "./components/theme-toggle";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
   ArrowRight,
   Check,
@@ -56,8 +56,6 @@ import "./addition-workbench.css";
  * Основные типы тренировки: действия, настройки, задания и обратная связь.
  * Нужны, чтобы связать конфигурацию, генератор примеров и интерфейс едиными типами.
  */
-type AdditionCarryMode = "any" | "no" | "yes";
-type AdditionTaskKind = "sum" | "missing";
 type SeriesLength = 10 | 20 | 30;
 type SeriesStage = { operation: Operation; length: SeriesLength };
 type AnswerTimes = Record<Operation, number | null>;
@@ -623,6 +621,18 @@ function AdditionPreviewEquation({ problem, task }: { problem: Problem; task: st
   );
 }
 
+function PracticeFormatIcon({ selected }: { selected: boolean }) {
+  return selected ? (
+    <svg className="addition-format-icon" width={16} height={16} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx={12} cy={12} r={11} fill="var(--ui-format-check-fill)" />
+      <path d="m7.4 12 3 3 6.2-6.2" fill="none" stroke="var(--ui-text-on-accent)"
+        strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <Circle className="addition-format-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
+  );
+}
+
 function SubtractionPreview({ settings }: { settings: SettingsState }) {
   const [variant, setVariant] = useState(false);
   const config = settings.subtraction;
@@ -644,7 +654,6 @@ function SubtractionPreview({ settings }: { settings: SettingsState }) {
     <aside className="addition-live-preview" aria-label="Образец задания">
       <div className="addition-preview-heading">
         <h2>Как выглядит задание</h2>
-        <span>{getProblemOperands(problem).length} числа</span>
       </div>
       {(mixed || canChooseBorrow) && (
         <div className="addition-preview-variants addition-choice-row task-variant-tabs" role="group" aria-label="Вариант образца">
@@ -659,6 +668,7 @@ function SubtractionPreview({ settings }: { settings: SettingsState }) {
       <AdditionPreviewEquation key={JSON.stringify(problem)} problem={problem}
         task={problem.missingAddendIndex === undefined ? "Найдите разность" : "Найдите пропущенное число"} />
       <div className="addition-preview-meta">
+        <span>{getProblemOperands(problem).length} числа</span>
         <span>{subtractionBorrowPlaces(getProblemOperands(problem)).length ? "С заимствованием" : "Без заимствования"}</span>
       </div>
     </aside>
@@ -809,7 +819,7 @@ function ArithmeticPage() {
     }, selectedTab);
   }, [selectedTab, settings, productPreviewTask]);
   const [tabIndicator, setTabIndicator] = useState({ left: 0, width: 0 });
-  const [numberRangeHighlighted, setNumberRangeHighlighted] = useState(false);
+  const [highlightedSettingsId, setHighlightedSettingsId] = useState<string | null>(null);
   const [openTimer, setOpenTimer] = useState(false);
   const [timerMenuDirection, setTimerMenuDirection] = useState<"up" | "down">("down");
   const [timerMenuMaxHeight, setTimerMenuMaxHeight] = useState(320);
@@ -863,7 +873,6 @@ function ArithmeticPage() {
   // Ссылки нужны для доступа к элементам интерфейса и таймерам между рендерами.
   const tabsRef = useRef<HTMLDivElement>(null);
   const settingsActionsRef = useRef<HTMLDivElement>(null);
-  const numberRangeCaptionRef = useRef<HTMLElement>(null);
   const timerButtonRef = useRef<HTMLButtonElement>(null);
   const timerControlRef = useRef<HTMLDivElement>(null);
   const timerMenuRef = useRef<HTMLDivElement>(null);
@@ -874,9 +883,8 @@ function ArithmeticPage() {
   const landscapeRestoreScrollRef = useRef<number | null>(null);
   const practiceExerciseRef = useRef<HTMLElement>(null);
   const answerAdvanceTimerRef = useRef<number | undefined>(undefined);
-  const numberRangeHighlightTimerRef = useRef<number | undefined>(undefined);
-  const numberRangeHighlightStartTimerRef = useRef<number | undefined>(undefined);
-  const numberRangeScrollCleanupRef = useRef<(() => void) | null>(null);
+  const settingsHighlightTimerRef = useRef<number | undefined>(undefined);
+  const settingsScrollObserverRef = useRef<IntersectionObserver | null>(null);
 
   // Синхронизирует актуальные настройки для отложенных обработчиков.
   useLayoutEffect(() => {
@@ -1022,10 +1030,8 @@ function ArithmeticPage() {
 
   // Удаляет отложенные таймеры при размонтировании, чтобы не обновлять закрытый экран.
   useEffect(() => () => {
-    if (numberRangeHighlightTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightTimerRef.current);
-    if (numberRangeHighlightStartTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-    numberRangeScrollCleanupRef.current?.();
-    numberRangeScrollCleanupRef.current = null;
+    if (settingsHighlightTimerRef.current !== undefined) window.clearTimeout(settingsHighlightTimerRef.current);
+    settingsScrollObserverRef.current?.disconnect();
     if (answerAdvanceTimerRef.current !== undefined) window.clearTimeout(answerAdvanceTimerRef.current);
   }, []);
 
@@ -1158,19 +1164,10 @@ function ArithmeticPage() {
   const hasEnabledOperation = enabledOperationCount > 0;
   const isLastEnabledOperation = (operation: Operation) =>
     settings.enabled[operation] && enabledOperationCount === 1;
-  const hasCustomMultiplicationModes =
-    settings.multiplication.methods.length > 0 ||
-    settings.multiplication.multipliers.length > 0 ||
-    settings.multiplication.tables.length > 0;
-  const hasFixedMultipliers = settings.multiplication.multipliers.length > 0;
-  const hasTableOrMethodSelection = settings.multiplication.methods.length > 0 || settings.multiplication.tables.length > 0;
-  const multiplicationRangeHint = hasFixedMultipliers
-    ? hasTableOrMethodSelection
-      ? "Диапазон действует только на ×N"
-      : "Диапазон только для числа слева"
-    : hasTableOrMethodSelection
-      ? "Таблицы и приёмы используют свои числа"
-      : "Диапазон обоих чисел";
+  const multiplicationRangeHint = settings.multiplication.multipliers.length > 0
+    || settings.multiplication.methods.length > 0 || settings.multiplication.tables.length > 0
+    ? "Эта настройка задаёт длину первого множителя только в примерах с фиксированным множителем"
+    : "Диапазон обоих чисел";
   const allMultiplicationTablesSelected = multiplicationTableOptions.every((value) =>
     settings.multiplication.tables.includes(value),
   );
@@ -1186,12 +1183,7 @@ function ArithmeticPage() {
   }
 
   function closeSettings(resume = true, keepOpen = false) {
-    cancelNumberRangeScrollWait();
-    if (numberRangeHighlightTimerRef.current !== undefined) {
-      window.clearTimeout(numberRangeHighlightTimerRef.current);
-      numberRangeHighlightTimerRef.current = undefined;
-    }
-    setNumberRangeHighlighted(false);
+    clearSettingsHighlight();
     setAdditionCarryPlaceNotice("");
     setDraftSettings(null);
     setSettingsSaveError(false);
@@ -1321,7 +1313,7 @@ function ArithmeticPage() {
     }
     const label = additionCarryPlaceOptions.find((option) => option.value === addition.carryPlace)?.label;
     setAdditionCarryPlaceNotice(
-      `Перенос из разряда «${label}» недоступен для новых настроек. Выбран вариант «Любой разряд».`,
+      `С новыми настройками выбранный разряд переноса (${label?.toLowerCase()}) недоступен. Теперь перенос возможен из любого доступного разряда.`,
     );
     return { ...addition, carryPlace: "any" as const };
   }
@@ -1378,75 +1370,49 @@ function ArithmeticPage() {
     setDraftSettings({ ...settings, multiplication: { ...settings.multiplication, tables } });
   }
 
-  /** Останавливает ожидание завершения прокрутки и снимает её обработчики. */
-  function cancelNumberRangeScrollWait() {
-    if (numberRangeHighlightStartTimerRef.current !== undefined) {
-      window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-      numberRangeHighlightStartTimerRef.current = undefined;
-    }
-    numberRangeScrollCleanupRef.current?.();
-    numberRangeScrollCleanupRef.current = null;
+  function clearSettingsHighlight() {
+    settingsScrollObserverRef.current?.disconnect();
+    settingsScrollObserverRef.current = null;
+    window.clearTimeout(settingsHighlightTimerRef.current);
+    settingsHighlightTimerRef.current = undefined;
+    setHighlightedSettingsId(null);
   }
 
-  /** Показывает подсветку после остановки прокрутки и переносит фокус без нового скролла. */
-  function showNumberRangeHighlight() {
-    cancelNumberRangeScrollWait();
-    numberRangeCaptionRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
-    setNumberRangeHighlighted(true);
-    numberRangeHighlightTimerRef.current = window.setTimeout(() => {
-      setNumberRangeHighlighted(false);
-      numberRangeHighlightTimerRef.current = undefined;
-    }, 1600);
-  }
+  function navigateToSettingsCard(event: ReactMouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-  /** Прокручивает к диапазону и ждёт scrollend либо короткую паузу прокрутки перед подсветкой. */
-  function navigateToNumberSettings() {
-    cancelNumberRangeScrollWait();
-    if (numberRangeHighlightTimerRef.current !== undefined) {
-      window.clearTimeout(numberRangeHighlightTimerRef.current);
-      numberRangeHighlightTimerRef.current = undefined;
-    }
-    setNumberRangeHighlighted(false);
+    const card = document.getElementById(event.currentTarget.hash.slice(1));
+    const heading = card?.querySelector("h2");
+    if (!card || !heading) return;
 
-    const caption = numberRangeCaptionRef.current;
-    if (!caption) return;
+    event.preventDefault();
+    clearSettingsHighlight();
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) {
-      caption.scrollIntoView({ behavior: "auto", block: "center" });
-      showNumberRangeHighlight();
-      return;
-    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting || entry.intersectionRatio < 1) return;
+      observer.disconnect();
+      settingsScrollObserverRef.current = null;
+      heading.focus({ preventScroll: true });
+      setHighlightedSettingsId(card.id);
+      settingsHighlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedSettingsId(null);
+        settingsHighlightTimerRef.current = undefined;
+      }, 1200);
+    }, { threshold: 1 });
 
-    let scrollObserved = false;
-    const finishOnScrollEnd = () => showNumberRangeHighlight();
-    const finishAfterScrollPause = () => {
-      scrollObserved = true;
-      if (numberRangeHighlightStartTimerRef.current !== undefined) {
-        window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-      }
-      numberRangeHighlightStartTimerRef.current = window.setTimeout(showNumberRangeHighlight, 180);
-    };
-    const removeScrollListeners = () => {
-      document.removeEventListener("scrollend", finishOnScrollEnd);
-      window.removeEventListener("scroll", finishAfterScrollPause);
-    };
-
-    document.addEventListener("scrollend", finishOnScrollEnd, { once: true });
-    window.addEventListener("scroll", finishAfterScrollPause, { passive: true });
-    numberRangeScrollCleanupRef.current = removeScrollListeners;
-    numberRangeHighlightStartTimerRef.current = window.setTimeout(() => {
-      if (!scrollObserved) showNumberRangeHighlight();
-    }, 300);
-    caption.scrollIntoView({ behavior: "smooth", block: "center" });
+    settingsScrollObserverRef.current = observer;
+    observer.observe(heading);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
   }
 
   /** Открывает или закрывает список времени ответа с учётом свободного места на экране. */
   function openTimerMenu() {
     if (!openTimer && timerButtonRef.current && !window.matchMedia("(max-width: 760px)").matches) {
       const rect = timerButtonRef.current.getBoundingClientRect();
-      const menuHeaderHeight = 48;
-      const optionsHeight = 252;
+      const menuHeaderHeight = 62;
+      const numberOfRows = 1 + Math.ceil(answerTimeOptions.filter(({ value }) => value !== null).length / 3);
+      const optionsHeight = numberOfRows * 44 + (numberOfRows - 1) * 4;
       const menuHeight = menuHeaderHeight + optionsHeight;
       const actionsTop = settingsActionsRef.current?.getBoundingClientRect().top ?? window.innerHeight;
       const spaceBelow = Math.min(window.innerHeight, actionsTop) - rect.bottom;
@@ -1761,7 +1727,9 @@ function ArithmeticPage() {
       <div className="timer-row arithmetic-setting-row">
         <div className="timer-copy">
           <h2 className="timer-title" id="timer-settings-title">Лимит на пример</h2>
-          <p className="arithmetic-setting-description">Время на один ответ для выбранной категории.</p>
+          <p className="arithmetic-setting-description">
+            {selectedTab === "multiplication" ? "Сколько времени даётся на ответ в каждом примере" : "Время на один ответ для выбранной категории."}
+          </p>
         </div>
         <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>
           <button
@@ -1838,11 +1806,13 @@ function ArithmeticPage() {
         <div className="session-series-heading">
           <div>
             <h2 id="session-series-title">Серия</h2>
-            <p>{operationNames[selectedTab]} · длина серии для этой категории</p>
+            <p>
+              {selectedTab === "multiplication" ? "Сколько примеров на умножение будет в серии" : `${operationNames[selectedTab]} · длина серии для этой категории`}
+            </p>
             <p className="session-series-hint arithmetic-setting-description">
               {started && isSeries && !settings.seriesEnabled
                 ? "После сохранения тренировка без лимита начнётся с первого задания."
-                : "«Без лимита» действует на все категории. В серии включённые категории идут по очереди."}
+                : "Режим без лимита применяется ко всем категориям. В серии включённые категории идут по очереди."}
             </p>
           </div>
         </div>
@@ -1931,9 +1901,14 @@ function ArithmeticPage() {
 
   const firstAdaptiveRange = adaptivePlan(settings, selectedTab, selectedAdaptive)?.levels[0]?.range;
   const adaptiveSettings = (
-    <section className="addition-panel adaptive-settings" aria-label="Адаптивная сложность">
+    <section
+      id="adaptive-difficulty-settings"
+      className={`addition-panel adaptive-settings${highlightedSettingsId === "adaptive-difficulty-settings" ? " is-highlighted" : ""}`}
+      data-enabled={selectedAdaptive.enabled}
+      aria-label="Адаптивная сложность"
+    >
       <div className="adaptive-settings-heading">
-        <h2>Адаптивная сложность</h2>
+        <h2 id="adaptive-settings-title" tabIndex={-1}>Адаптивная сложность</h2>
         <button type="button" className={selectedAdaptive.enabled ? "switch on" : "switch"}
           role="switch" aria-label="Адаптивная сложность" aria-checked={selectedAdaptive.enabled}
           onClick={() => changeAdaptive({ enabled: !selectedAdaptive.enabled })} />
@@ -1953,7 +1928,7 @@ function ArithmeticPage() {
                     <SelectTrigger id={id} className="adaptive-range-trigger">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="adaptive-range-menu" align="start" collisionPadding={12}>
+                    <SelectContent className="adaptive-range-menu arithmetic-settings-range-menu" align="start" collisionPadding={12} sideOffset={4}>
                       {options.map((range) => (
                         <SelectItem className="adaptive-range-option" key={range} value={range}>
                           {adaptiveRangeLabel(range)}
@@ -1986,7 +1961,12 @@ function ArithmeticPage() {
     ? activeAdaptivePlan.levels[activeAdaptive.base] : undefined;
   const activeOptions = savedSettings.adaptive[problem.operation];
   const activeRanges = adaptiveRanges.slice(adaptiveRanges.indexOf(activeOptions.start), adaptiveRanges.indexOf(activeOptions.ceiling) + 1);
-  const adaptiveRangeHint = <p className="addition-panel-hint">Диапазон задаётся в блоке «Адаптивная сложность».</p>;
+  const adaptiveRangeHint = (
+    <p className="addition-panel-hint">
+      Задайте диапазон в{" "}
+      <a className="practice-settings-link" href="#adaptive-difficulty-settings" onClick={navigateToSettingsCard}>настройках адаптивной сложности</a>.
+    </p>
+  );
   const rangeChoicesRef = useRef<HTMLDivElement>(null);
   const carryChoicesRef = useRef<HTMLDivElement>(null);
   const carryPlacesRef = useRef<HTMLDivElement>(null);
@@ -2010,11 +1990,11 @@ function ArithmeticPage() {
 
   const rangeSettings = selectedTab !== "addition" && currentOperandLengths && (
     <section
-      ref={numberRangeCaptionRef}
-      className={`addition-panel addition-digits-panel operation-numbers${numberRangeHighlighted ? " is-highlighted" : ""}`}
+      id={selectedTab === "multiplication" ? "number-digit-settings" : undefined}
+      className={`addition-panel addition-digits-panel operation-numbers${highlightedSettingsId === "number-digit-settings" ? " is-highlighted" : ""}`}
       aria-labelledby="operation-numbers-title"
     >
-      <h2 id="operation-numbers-title">Разрядность чисел</h2>
+      <h2 id="operation-numbers-title" tabIndex={selectedTab === "multiplication" ? -1 : undefined}>Разрядность чисел</h2>
       <div className="addition-choice-row addition-choice-length" role="group" aria-label="Длина чисел в примере">
         {([["same", "Одинаковая длина"], ["different", "Разная длина"]] as const).map(([mode, label]) => (
           <button key={mode} type="button" aria-pressed={currentOperandLengths.mode === mode}
@@ -2061,7 +2041,7 @@ function ArithmeticPage() {
   }
 
   const subtractionFormat = (
-    <section className="addition-panel" aria-labelledby="subtraction-format-title">
+    <section className="addition-panel addition-format-panel" aria-labelledby="subtraction-format-title">
       <h2 id="subtraction-format-title">Формат примеров</h2>
       <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
         {([["mixed", "Смешанные", "Два числа. Чередуются разность и пропущенное число."],
@@ -2069,6 +2049,7 @@ function ArithmeticPage() {
           <label key={mode} className="addition-format-option">
             <input type="radio" name="subtraction-format" checked={subtraction.mode === mode}
               onChange={() => updateSubtraction({ mode })} data-testid={`subtraction-format-${mode}`} />
+            <PracticeFormatIcon selected={subtraction.mode === mode} />
             <span><strong>{label}</strong><small>{description}</small></span>
           </label>
         ))}
@@ -2086,7 +2067,7 @@ function ArithmeticPage() {
           </div>
           <div>
             <h3>Чисел в примере</h3>
-            <div className="addition-choice-row" role="group" aria-label="Количество чисел">
+            <div className="addition-choice-row arithmetic-operand-tabs" role="group" aria-label="Количество чисел">
               {([2, 3] as const).map((operands) => (
                 <button key={operands} type="button" aria-pressed={subtraction.operands === operands}
                   onClick={() => updateSubtraction({ operands })} data-testid={`subtraction-operands-${operands}`}>{operands}</button>
@@ -2099,7 +2080,7 @@ function ArithmeticPage() {
   );
 
   const subtractionBorrow = subtraction.mode === "custom" && (
-    <section className="addition-panel" aria-labelledby="subtraction-borrow-title">
+    <section className="addition-panel arithmetic-regrouping-panel" aria-labelledby="subtraction-borrow-title">
       <h2 id="subtraction-borrow-title">Заимствование между разрядами</h2>
       <div className="addition-choice-row addition-choice-cards" role="group" aria-label="Заимствование между разрядами">
         {([["any", "Любое"], ["no", "Без заимствования"], ["yes", "С заимствованием"]] as const).map(([borrow, label]) => (
@@ -2131,15 +2112,11 @@ function ArithmeticPage() {
         <div className="practice-section-heading">
           <div>
             <h2 id="practice-methods-title">Приёмы умножения</h2>
-            <p className="addition-panel-hint">
-              {hasCustomMultiplicationModes
-                ? "Выбранные варианты будут чередоваться"
-                : "Пока используются обычные примеры"}
-            </p>
+            <p className="addition-panel-hint">Выбранные приёмы и множители будут чередоваться</p>
           </div>
         </div>
-        <div className="practice-group-label">Особые случаи</div>
-        <div className="addition-format-options">
+        <h3 className="practice-group-label">Особые случаи</h3>
+        <div className="addition-format-options multiplication-methods">
           {multiplicationMethodOptions.map((option) => (
             <label className="addition-format-option" key={option.id} data-testid={`practice-card-${option.id}`}>
               <input
@@ -2155,20 +2132,16 @@ function ArithmeticPage() {
             </label>
           ))}
         </div>
-        <div className="practice-group-label">Умножение на фиксированное число</div>
-        <p className="practice-group-note">
-          Разрядность числа слева выберите в{" "}
-          <button
-            className="practice-settings-link"
-            type="button"
-            aria-label="Перейти к настройке чисел"
-            onClick={navigateToNumberSettings}
-            data-testid="link-multiplication-number-settings"
-          >
-            Настройке чисел
-          </button>
-          ; множитель справа фиксирован.
-        </p>
+        <div className="multiplication-fixed-heading">
+          <h3 className="practice-group-label">Фиксированные множители</h3>
+          <p className="practice-group-note">
+            Выберите, на какие числа умножать. Длину первого множителя задайте в{" "}
+            <a className="practice-settings-link" href="#number-digit-settings"
+              onClick={navigateToSettingsCard} data-testid="link-multiplication-number-settings">
+              настройках разрядности
+            </a>.
+          </p>
+        </div>
         <div className="addition-choice-row multiplication-options">
           {fixedMultiplierOptions.map((option) => {
             const selected = settings.multiplication.multipliers.includes(option.value);
@@ -2190,7 +2163,6 @@ function ArithmeticPage() {
         <div className="multiplication-table-heading">
           <div>
             <h2 id="multiplication-table-title">Таблица умножения</h2>
-            <p className="addition-panel-hint">Например, ×2 — от 2 × 2 до 9 × 2</p>
           </div>
           <button
             className="multiplication-select-all"
@@ -2200,9 +2172,10 @@ function ArithmeticPage() {
             onClick={toggleAllMultiplicationTables}
             data-testid="practice-tables-all"
           >
-            Все
+            {allMultiplicationTablesSelected ? "Снять все" : "Выбрать все"}
           </button>
         </div>
+        <p className="addition-panel-hint multiplication-table-note">Выберите, какие столбцы таблицы тренировать. Например, ×2 — это примеры от 2 × 2 до 9 × 2</p>
         <div className="addition-choice-row multiplication-options">
           {multiplicationTableOptions.map((multiplier) => {
             const selected = settings.multiplication.tables.includes(multiplier);
@@ -2234,22 +2207,30 @@ function ArithmeticPage() {
   }
 
   const productFormat = productOperation && (
-    <section className="addition-panel" aria-labelledby="product-format-title">
+    <section className="addition-panel addition-format-panel" aria-labelledby="product-format-title">
       <h2 id="product-format-title">Формат примеров</h2>
       <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
         <label className="addition-format-option">
           <input type="radio" name="product-format" checked={productTask === "mixed"}
             onChange={() => updateProductTask(productOperation, "mixed")} />
-          <span><strong>Смешанные</strong><small>Чередуются результат и пропущенное число.</small></span>
+          <PracticeFormatIcon selected={productTask === "mixed"} />
+          <span>
+            <strong>Смешанные</strong>
+            <small>{productOperation === "multiplication" ? "В одних примерах нужно найти произведение, в других — пропущенный множитель" : "Чередуются результат и пропущенное число."}</small>
+          </span>
         </label>
         <label className="addition-format-option">
           <input type="radio" name="product-format" checked={productTask !== "mixed"}
             onChange={() => updateProductTask(productOperation, "result")} />
-          <span><strong>Свои настройки</strong><small>Выберите, что нужно найти.</small></span>
+          <PracticeFormatIcon selected={productTask !== "mixed"} />
+          <span>
+            <strong>Свои настройки</strong>
+            <small>{productOperation === "multiplication" ? "Выберите, что искать в каждом примере" : "Выберите, что нужно найти."}</small>
+          </span>
         </label>
       </div>
       {productTask !== "mixed" && (
-        <div>
+        <div className="product-task-settings">
           <h3>Что найти</h3>
           <div className="addition-choice-row task-variant-tabs" role="group" aria-label="Что найти в примере">
             {productChoices.map(([task, label]) => (
@@ -2283,7 +2264,7 @@ function ArithmeticPage() {
 
   // Разметка меняется между настройками, активной тренировкой и итогами.
   return (
-    <main className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined" : ""} ${started ? "is-practicing" : ""}`}>
+    <main className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined arithmetic-settings-page" : ""} ${started ? "is-practicing" : ""}`}>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="На главную" data-testid="text-brand">Masikov</Link>
         <nav className="nav-links" aria-label="Главное меню">
@@ -2308,7 +2289,7 @@ function ArithmeticPage() {
 
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
-        <section className="settings-stage arithmetic-settings-layout" id="panel-settings" data-testid="panel-settings">
+        <section className="settings-stage arithmetic-settings-layout arithmetic-settings-themed" id="panel-settings" data-testid="panel-settings">
           <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
             {tabs.map((tab) => (
               <button
@@ -2317,7 +2298,7 @@ function ArithmeticPage() {
                 aria-selected={selectedTab === tab.id}
                 className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
                 onClick={() => {
-                  cancelNumberRangeScrollWait();
+                  clearSettingsHighlight();
                   setSelectedTab(tab.id);
                   setProductPreviewTask("result");
 
@@ -2340,7 +2321,6 @@ function ArithmeticPage() {
           </div>
           {selectedTab === "addition" && (
             <section className="addition-workbench" aria-label="Настройки сложения" data-testid="addition-practice-settings">
-              <AdditionSettingsPreview range={currentRange} addition={settings.addition} />
               <div className="addition-workbench-controls">
                 <section className="addition-panel addition-format-panel" aria-labelledby="addition-practice-title">
                   <h2 id="addition-practice-title">Формат примеров</h2>
@@ -2357,15 +2337,7 @@ function ArithmeticPage() {
                           onChange={() => updateAdditionSettings({ mode })}
                           data-testid={`radio-addition-${mode}`}
                         />
-                        {settings.addition.mode === mode ? (
-                          <svg className="addition-format-icon" width={18} height={18} viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx={12} cy={12} r={11} fill="var(--ui-format-check-fill)" />
-                            <path d="m7.4 12 3 3 6.2-6.2" fill="none" stroke="var(--ui-text-on-accent)"
-                              strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        ) : (
-                          <Circle className="addition-format-icon" size={18} strokeWidth={2} aria-hidden="true" />
-                        )}
+                        <PracticeFormatIcon selected={settings.addition.mode === mode} />
                         <span><strong>{label}</strong><small>{description}</small></span>
                       </label>
                     ))}
@@ -2382,8 +2354,8 @@ function ArithmeticPage() {
                         </div>
                       </div>
                       <div>
-                        <h3>Слагаемых</h3>
-                        <div className="addition-choice-row addition-addend-tabs" role="group" aria-label="Количество слагаемых">
+                        <h3>Число слагаемых</h3>
+                        <div className="addition-choice-row arithmetic-operand-tabs" role="group" aria-label="Число слагаемых">
                           {([2, 3] as const).map((addends) => (
                             <button key={addends} type="button" aria-pressed={settings.addition.addends === addends}
                               onClick={() => updateAdditionSettings({ addends })} data-testid={`addition-addends-${addends}`}>{addends}</button>
@@ -2394,6 +2366,7 @@ function ArithmeticPage() {
                   )}
                 </section>
 
+                <AdditionSettingsPreview range={currentRange} addition={settings.addition} />
                 <section className="addition-panel addition-digits-panel" aria-labelledby="addition-numbers-title">
                   <h2 id="addition-numbers-title">Разрядность чисел</h2>
                   <div className="addition-choice-row addition-choice-length" role="group" aria-label="Длина чисел в примере">
@@ -2435,7 +2408,7 @@ function ArithmeticPage() {
                 </section>
 
                 {settings.addition.mode === "custom" && (
-                  <section className="addition-panel addition-carry-panel" aria-labelledby="addition-carry-title">
+                  <section className="addition-panel arithmetic-regrouping-panel" aria-labelledby="addition-carry-title">
                     <h2 id="addition-carry-title">Перенос между разрядами</h2>
                     <div ref={carryChoicesRef} className="addition-choice-row addition-choice-cards sliding-choice-row" role="group" aria-label="Перенос между разрядами">
                       {([["any", "Любой"], ["no", "Без переноса"], ["yes", "С переносом"]] as const).map(([carry, label]) => (
@@ -2467,9 +2440,9 @@ function ArithmeticPage() {
           )}
           {usesOperationWorkbench ? (
             <section className="addition-workbench operation-workbench" aria-label={`Настройки: ${operationNames[selectedTab]}`}>
-              {selectedTab === "subtraction" ? <SubtractionPreview settings={settings} /> : operationPreview}
               <div className="addition-workbench-controls">
                 {selectedTab === "subtraction" ? subtractionFormat : productFormat}
+                {selectedTab === "subtraction" ? <SubtractionPreview settings={settings} /> : operationPreview}
                 {selectedTab === "multiplication" && multiplicationPanels}
                 {rangeSettings}
                 {selectedTab === "subtraction" && subtractionBorrow}
@@ -2488,11 +2461,6 @@ function ArithmeticPage() {
             {settingsSaveError && (
               <span className="settings-save-error" role="alert">Не удалось сохранить настройки. Попробуйте ещё раз.</span>
             )}
-            <p className="arithmetic-settings-summary text-sm text-text-secondary" aria-live="polite">
-              {settings.seriesEnabled ? `${settings.seriesLengths[selectedTab]} примеров` : "Без лимита"}
-              {" · "}
-              {settings.answerTimes[selectedTab] === null ? "Без таймера" : `${settings.answerTimes[selectedTab]} сек`}
-            </p>
             <button type="button" className="settings-cancel-button" onClick={() => closeSettings(true, !started)} data-testid="button-cancel-settings">
               Отмена
             </button>

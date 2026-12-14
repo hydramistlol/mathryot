@@ -111,13 +111,6 @@
   line-height: 1.5;
 }
 
-.math-category-card-arrow {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  color: light-dark(var(--ui-light-6c9fce), var(--ui-focus-ring));
-}
-
 .math-category-card-arrow-badge {
   position: absolute;
   right: 17px;

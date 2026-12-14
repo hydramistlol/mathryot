@@ -14,8 +14,8 @@
   transform-origin: center;
 }
 
-/* Одинаковое поведение для настроек, разминки и текущего задания, включая поле ответа. */
-.fitted-equation > .fitted-equation-content > :is(.addition-example-equation, .preview-equation, .quiet-equation),
+/* Выражение в тренировке сохраняет естественную ширину перед масштабированием. */
+.fitted-equation > .fitted-equation-content > .quiet-equation,
 .fitted-equation > .fitted-equation-content > .is-addition-equation {
   width: max-content;
   max-width: none;

@@ -4,9 +4,7 @@
 
 .masikov-addition-refined {
   --refined-ink: light-dark(var(--ui-light-243f61), var(--ui-text-primary));
-  --refined-muted: light-dark(var(--ui-light-77899e), var(--ui-text-secondary));
   --refined-line: light-dark(var(--ui-light-e4ebf2), var(--ui-border-subtle));
-  --refined-paper: light-dark(var(--ui-light-fbfcfe), var(--ui-bg-surface));
   --refined-blue: light-dark(var(--ui-light-438dcc), var(--ui-focus-ring));
   background: light-dark(var(--ui-light-f8fafc), var(--ui-bg-base));
   color: var(--refined-ink);
@@ -51,18 +49,6 @@
   background: var(--refined-blue);
 }
 
-.masikov-addition-refined .setting-band {
-  min-height: 52px;
-  margin: 16px 0 0;
-  padding: 0 15px;
-  border: 1px solid var(--refined-line);
-  border-bottom: 0;
-  border-radius: 9px 9px 0 0;
-  background: light-dark(var(--ui-light-f6f9fc), var(--ui-bg-surface));
-  color: light-dark(var(--ui-light-365575), var(--ui-text-primary));
-  font-size: 13px;
-}
-
 .masikov-addition-refined .setting-row {
   min-height: 48px;
   padding: 0 15px;
@@ -82,63 +68,11 @@
   background: transparent;
 }
 
-.masikov-addition-refined .addition-practice-heading {
-  margin: 0;
-  padding: 0 0 13px;
-  border-bottom: 1px solid var(--refined-line);
-}
-
 .masikov-addition-refined .addition-practice-title {
   color: light-dark(var(--ui-light-29496b), var(--ui-text-primary));
   font-size: 16px;
   font-weight: 650;
   line-height: 1.3;
-}
-
-.masikov-addition-refined .addition-practice-subtitle {
-  margin-top: 4px;
-  color: var(--refined-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.masikov-addition-refined .addition-mode-options {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 17px;
-}
-
-.masikov-addition-refined .addition-mode-option {
-  min-height: 68px;
-  gap: 11px;
-  padding: 11px 13px;
-  border-color: light-dark(var(--ui-light-e2e9f0), var(--ui-border-subtle));
-  border-radius: 8px;
-  background: var(--ui-bg-surface);
-}
-
-.masikov-addition-refined .addition-mode-option[data-active="true"] {
-  border-color: light-dark(var(--ui-light-9fc3e2), var(--ui-selection-border));
-  background: light-dark(var(--ui-light-f2f8fd), var(--ui-bg-selected));
-}
-
-.masikov-addition-refined .addition-mode-copy {
-  gap: 4px;
-}
-
-.masikov-addition-refined .addition-mode-copy strong {
-  color: light-dark(var(--ui-light-315171), var(--ui-text-primary));
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-.masikov-addition-refined .addition-mode-copy small,
-.masikov-addition-refined .addition-practice-subtitle,
-.masikov-addition-refined .addition-control-hint,
-.masikov-addition-refined .addition-example-length-note {
-  color: var(--refined-muted);
-  font-size: 11px;
-  line-height: 1.42;
 }
 
 .masikov-addition-refined .addition-custom-settings {
@@ -150,93 +84,7 @@
   background: light-dark(var(--ui-light-fbfcfe), var(--ui-bg-surface));
 }
 
-.masikov-addition-refined .addition-settings-group {
-  gap: 10px;
-}
 
-.masikov-addition-refined .addition-settings-group-title {
-  color: light-dark(var(--ui-light-365778), var(--ui-text-primary));
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.masikov-addition-refined .addition-settings-content-grid {
-  gap: 16px;
-}
-
-.masikov-addition-refined .addition-control {
-  gap: 8px;
-}
-
-.masikov-addition-refined .addition-control-label {
-  color: light-dark(var(--ui-light-4a6480), var(--ui-text-primary));
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.masikov-addition-refined .addition-option-button {
-  min-height: 37px;
-  padding: 0 12px;
-  border-color: light-dark(var(--ui-light-dfe7ef), var(--ui-border-subtle));
-  border-radius: 7px;
-  color: light-dark(var(--ui-light-526c87), var(--ui-text-primary));
-  font-size: 12px;
-  transition: border-color .16s ease, background .16s ease, color .16s ease;
-}
-
-.masikov-addition-refined .addition-option-button[aria-pressed="true"] {
-  border-color: light-dark(var(--ui-light-8cb7dc), var(--ui-selection-border));
-  background: light-dark(var(--ui-light-eaf4fc), var(--ui-bg-selected));
-  color: light-dark(var(--ui-light-2c6eaa), var(--ui-text-primary));
-}
-
-.masikov-addition-refined .addition-number-settings {
-  gap: 10px;
-  padding-top: 16px;
-  margin-bottom: 16px;
-  border-top: 1px solid var(--refined-line);
-}
-
-.masikov-addition-refined .addition-number-heading {
-  min-height: 23px;
-}
-
-.masikov-addition-refined .addition-digit-length-control {
-  min-height: 48px;
-  margin: 0;
-  padding: 0 13px;
-  border: 1px solid var(--refined-line);
-  border-radius: 8px;
-  background: var(--ui-bg-surface);
-}
-
-.masikov-addition-refined .addition-digit-length-control .addition-control-options {
-  gap: 7px;
-}
-
-.masikov-addition-refined .addition-digit-card {
-  flex-basis: 68px;
-  min-height: 78px;
-  border-color: light-dark(var(--ui-light-e1e8ef), var(--ui-border-subtle));
-  border-radius: 8px;
-}
-
-.masikov-addition-refined .addition-digit-card[aria-pressed="true"] {
-  border-color: light-dark(var(--ui-light-9abfe0), var(--ui-selection-border));
-  background: light-dark(var(--ui-light-f0f7fd), var(--ui-bg-selected));
-}
-
-.masikov-addition-refined .addition-digit-mode-content > .setting-row {
-  min-height: 69px;
-  margin-top: 9px;
-  padding: 10px 13px;
-  border: 1px solid var(--refined-line);
-  border-radius: 8px;
-  background: var(--ui-bg-surface);
-}
-
-.masikov-addition-refined .range-control,
 .masikov-addition-refined .settings-timer {
   flex-basis: 190px;
 }
@@ -251,75 +99,12 @@
   font-size: 13px;
 }
 
-.masikov-addition-refined .addition-carry-settings {
-  margin: 0 0 16px;
-  padding: 15px 16px;
-  border-color: var(--refined-line);
-  background: var(--ui-bg-surface);
-}
-
-.masikov-addition-refined .addition-carry-settings .addition-settings-group {
-  gap: 9px;
-}
-
 .masikov-addition-refined .addition-example-card {
   margin-top: 0;
   padding: 14px 16px;
   border-color: light-dark(var(--ui-light-d8e6f2), var(--ui-border-subtle));
   border-radius: 9px;
   background: light-dark(var(--ui-light-f5f9fd), var(--ui-bg-surface));
-}
-
-.masikov-addition-refined .addition-example-heading > span {
-  color: light-dark(var(--ui-light-315474), var(--ui-text-primary));
-  font-size: 12px;
-}
-
-.masikov-addition-refined .addition-example-heading small {
-  color: light-dark(var(--ui-light-778da3), var(--ui-text-secondary));
-  font-size: 11px;
-}
-
-.masikov-addition-refined .addition-example-equation {
-  color: light-dark(var(--ui-light-284968), var(--ui-text-primary));
-}
-
-.masikov-addition-refined .addition-example-length-note {
-  display: grid;
-  gap: 6px;
-  padding-top: 10px;
-  border-top-color: light-dark(var(--ui-light-e0eaf3), var(--ui-border-subtle));
-}
-
-.masikov-addition-refined .addition-example-length-note p {
-  margin: 0;
-}
-
-.masikov-addition-refined .addition-length-details {
-  color: light-dark(var(--ui-light-6f8297), var(--ui-text-secondary));
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.masikov-addition-refined .addition-length-details summary {
-  width: fit-content;
-  color: light-dark(var(--ui-light-3978ae), var(--ui-focus-ring));
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.masikov-addition-refined .addition-length-details span {
-  display: block;
-  margin-top: 5px;
-}
-
-.masikov-addition-refined .section-caption {
-  margin-top: 16px;
-  padding: 0 15px;
-  border: 1px solid var(--refined-line);
-  border-radius: 8px 8px 0 0;
-  background: light-dark(var(--ui-light-f6f9fc), var(--ui-bg-surface));
-  color: light-dark(var(--ui-light-365575), var(--ui-text-primary));
 }
 
 .masikov-addition-refined .timer-row {
@@ -384,52 +169,21 @@
     margin-top: 16px;
   }
 
-  .masikov-addition-refined .addition-mode-options {
-    grid-template-columns: 1fr;
-    gap: 7px;
-    margin: 12px 0 14px;
-  }
-
-  .masikov-addition-refined .addition-mode-option {
-    min-height: 62px;
-    padding: 9px 11px;
-  }
-
-  .masikov-addition-refined .addition-mode-copy small {
-    max-width: 31ch;
-  }
-
-  .masikov-addition-refined .addition-custom-settings,
-  .masikov-addition-refined .addition-carry-settings {
+  .masikov-addition-refined .addition-custom-settings {
     padding: 12px;
-  }
-
-  .masikov-addition-refined .addition-digit-length-control {
-    padding: 9px 11px;
-  }
-
-  .masikov-addition-refined .addition-digit-length-control .addition-control-options {
-    width: 100%;
-  }
-
-  .masikov-addition-refined .addition-digit-length-control .addition-option-button {
-    flex: 1;
-    min-width: 0;
-    padding: 0 8px;
-    font-size: 11px;
   }
 
   .masikov-addition-refined .addition-example-card {
     padding: 12px;
   }
 
-  .masikov-addition-refined .setting-band,
+
   .masikov-addition-refined .setting-row {
     padding-right: 11px;
     padding-left: 11px;
   }
 
-  .masikov-addition-refined .range-control,
+
   .masikov-addition-refined .settings-timer {
     flex-basis: 155px;
   }
@@ -446,20 +200,19 @@
     padding-left: 11px;
   }
 
-  .masikov-addition-refined .setting-band,
+
   .masikov-addition-refined .setting-row,
   .masikov-addition-refined .timer-row {
     padding-right: 9px;
     padding-left: 9px;
   }
 
-  .masikov-addition-refined .addition-custom-settings,
-  .masikov-addition-refined .addition-carry-settings {
+  .masikov-addition-refined .addition-custom-settings {
     padding-right: 9px;
     padding-left: 9px;
   }
 
-  .masikov-addition-refined .range-control,
+
   .masikov-addition-refined .settings-timer {
     flex-basis: 142px;
   }
@@ -467,15 +220,5 @@
   .masikov-addition-refined .select-trigger {
     padding: 0 9px;
     font-size: 12px;
-  }
-
-  .masikov-addition-refined .addition-digit-card {
-    flex-basis: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .masikov-addition-refined .addition-example-equation-updated {
-    animation: none;
   }
 }
