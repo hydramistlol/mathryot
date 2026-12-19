@@ -76,12 +76,6 @@
   }
 }
 
-@media (hover: hover) {
-  :root[data-theme="dark"] :is(button, a[href], [role="option"], [role="menuitem"], label:has(input)):hover:not(:disabled, :where(.arithmetic-settings-layout :is(button[aria-pressed], .addition-format-option, .practice-settings-link)), .session-result-categories button, .select-trigger, .timer-picker-trigger, [role="combobox"], [role="switch"], [aria-disabled="true"], [aria-pressed="true"], [aria-selected="true"], [data-state="checked"], :has(input:checked)) {
-    background-color: var(--ui-bg-hover);
-  }
-}
-
 :root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]) {
   appearance: none;
   display: inline-grid;

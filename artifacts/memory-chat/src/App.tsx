@@ -1,4 +1,7 @@
+import { FixedDifficulty, PauseStats, TrainingProgress, type ChangeNotice } from "./components/training-progress";
+import { comfortable, continuousExercise, levelTitle, progressStatus } from "./lib/adaptive-practice";
 import ThemeToggle from "./components/theme-toggle";
+import { useTheme } from "./theme/useTheme";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
@@ -43,7 +46,7 @@ import type {
   OperandLengths, OperandOperation, Operation, Problem, ProductOperation, ProductTask, RangeKey, StoredGeneratorHistory, SubtractionSettings,
 } from "./lib/arithmetic-generator";
 import {
-  adaptivePlan, adaptiveRanges, adaptiveRangeLabel, chooseAdaptiveExercise, defaultAdaptiveOptions,
+  normalizeAdaptiveKey, adaptivePlan, adaptiveRanges, adaptiveRangeLabel, chooseAdaptiveExercise, defaultAdaptiveOptions,
   newAdaptiveProgress, readAdaptiveOptions, readAdaptiveProfiles, recordAdaptiveAnswer, storeAdaptiveProfiles,
   type AdaptiveExercise, type AdaptiveLocks, type AdaptiveOptions, type AdaptiveRange,
 } from "./lib/adaptive-practice";
@@ -79,7 +82,6 @@ const settingsNoticeText = {
 } as const;
 type SettingsNotice = keyof typeof settingsNoticeText | "";
 
-type AnswerFeedback = "correct" | "incorrect" | "skipped" | null;
 
 /** Снимок сессии в sessionStorage, позволяющий продолжить тренировку после обновления вкладки. */
 type StoredPracticeSession = {
@@ -152,7 +154,7 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
       candidate.version !== 1 ||
       candidate.started !== true ||
       (candidate.completed !== undefined && typeof candidate.completed !== "boolean") ||
-      (candidate.completed && candidate.seriesPlan === undefined) ||
+      (candidate.completed && candidate.seriesPlan === undefined && !candidate.results) ||
       typeof candidate.paused !== "boolean" ||
       (candidate.resumeAfterSettings !== undefined && typeof candidate.resumeAfterSettings !== "boolean") ||
       !isStoredProblem(candidate.problem) ||
@@ -192,6 +194,11 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
     ) {
       sessionStorage.removeItem(practiceSessionStorageKey);
       return null;
+    }
+    if (candidate.adaptiveExercise) candidate.adaptiveExercise.key = normalizeAdaptiveKey(candidate.adaptiveExercise.key);
+    for (const lock of Object.values(candidate.adaptiveLocks ?? {})) lock.key = normalizeAdaptiveKey(lock.key);
+    for (const result of candidate.results ?? []) {
+      if (typeof result.adaptive?.key === "string") result.adaptive.key = normalizeAdaptiveKey(result.adaptive.key);
     }
     return candidate as StoredPracticeSession;
   } catch {
@@ -271,7 +278,7 @@ function clearStoredPracticeSession() {
  * Принимает введённую строку; возвращает очищенное значение для поля ответа.
  */
 function sanitizeAnswerInput(value: string) {
-  const sanitized = value.replace(/[^0-9.,]/g, "");
+  const sanitized = value.replace(/−/g, "-").replace(/[^0-9.,-]/g, "");
   const separatorIndex = sanitized.search(/[.,]/);
   if (separatorIndex === -1) return sanitized;
   return `${sanitized.slice(0, separatorIndex + 1)}${sanitized.slice(separatorIndex + 1).replace(/[.,]/g, "")}`;
@@ -279,7 +286,7 @@ function sanitizeAnswerInput(value: string) {
 
 // Максимум 8 цифр у произведения 9999 × 9999, плюс одна запасная.
 const maxAnswerDigits = 9;
-const completeAnswerPattern = /^(?:\d+|\d*[.,]\d+)$/;
+const completeAnswerPattern = /^-?(?:\d+|\d*[.,]\d+)$/;
 
 // Названия, символы и варианты настроек, используемые генератором и экраном.
 const operationNames: Record<Operation, string> = {
@@ -778,6 +785,8 @@ function observeChoiceIndicator(row: HTMLDivElement | null) {
 }
 
 function ArithmeticPage() {
+  const { theme } = useTheme();
+  const isDarkTheme = theme === "dark";
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
   const [restoredPracticeSession] = useState(readStoredPracticeSession);
   const shouldRestoreSettingsOpen = !restoredPracticeSession?.completed && hasSettingsPanelQuery();
@@ -789,6 +798,12 @@ function ArithmeticPage() {
   const adaptiveProfiles = useRef(storedAdaptiveProfiles);
   const adaptiveLocks = useRef<AdaptiveLocks>(restoredPracticeSession?.adaptiveLocks ?? {});
   const adaptiveExercise = useRef(restoredPracticeSession?.adaptiveExercise);
+  const [changeNotice, setChangeNotice] = useState<ChangeNotice | null>(null);
+  useEffect(() => {
+    if (!changeNotice) return;
+    const timeout = window.setTimeout(() => setChangeNotice(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [changeNotice]);
   const [difficultyNotice, setDifficultyNotice] = useState<{ operation: Operation; text: string } | null>(null);
   useEffect(() => {
     if (!difficultyNotice) return;
@@ -811,13 +826,28 @@ function ArithmeticPage() {
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
   const usesOperationWorkbench = selectedTab !== "addition";
   const [productPreviewTask, setProductPreviewTask] = useState<ProductTask>("result");
+  const selectedAdaptive = settings.adaptive[selectedTab];
+  const previewPlan = useMemo(() => adaptivePlan(settings, selectedTab, selectedAdaptive),
+    [settings, selectedTab, selectedAdaptive]);
+  const firstLevel = previewPlan?.levels[0];
+  const previewSettings = useMemo(() => {
+    if (!previewPlan) return settings;
+    if (!firstLevel) return null;
+    const level = firstLevel.settings;
+    return {
+      ...settings, ranges: level.ranges, adaptiveDigits: level.adaptiveDigits,
+      multiplication: level.multiplication,
+      operandLengths: { ...settings.operandLengths, ...level.operandLengths },
+      addition: { ...settings.addition, digitLengths: level.addition.digitLengths },
+    };
+  }, [settings, firstLevel, previewPlan]);
   const previewProblem = useMemo(() => {
-    if (selectedTab !== "multiplication" && selectedTab !== "division") return null;
-    if (settings.productTasks[selectedTab] !== "mixed") return createStaticPreviewProblem(settings, selectedTab);
+    if (!previewSettings || (selectedTab !== "multiplication" && selectedTab !== "division")) return null;
+    if (previewSettings.productTasks[selectedTab] !== "mixed") return createStaticPreviewProblem(previewSettings, selectedTab);
     return createStaticPreviewProblem({
-      ...settings, productTasks: { ...settings.productTasks, [selectedTab]: productPreviewTask },
+      ...previewSettings, productTasks: { ...previewSettings.productTasks, [selectedTab]: productPreviewTask },
     }, selectedTab);
-  }, [selectedTab, settings, productPreviewTask]);
+  }, [selectedTab, previewSettings, productPreviewTask]);
   const [tabIndicator, setTabIndicator] = useState({ left: 0, width: 0 });
   const [highlightedSettingsId, setHighlightedSettingsId] = useState<string | null>(null);
   const [openTimer, setOpenTimer] = useState(false);
@@ -835,9 +865,10 @@ function ArithmeticPage() {
   const seriesResults = useMemo(() => results.slice(seriesStartIndex), [results, seriesStartIndex]);
   const completedByOperation = useMemo(() => countResultsByOperation(seriesResults), [seriesResults]);
   const problemClock = useRef({ ms: restoredPracticeSession?.problemMilliseconds ?? 0, since: null as number | null });
-  const [elapsed, setElapsed] = useState(() => restoredPracticeSession?.elapsed ?? 0);
-  const [remaining, setRemaining] = useState(() => restoredPracticeSession?.remaining ?? 30);
-  const remainingRef = useRef(restoredPracticeSession?.remaining ?? 30);
+  const [elapsed, setElapsed] = useState(() => Math.floor(restoredPracticeSession?.elapsed ?? 0));
+  const [remaining, setRemaining] = useState(() => Math.ceil(restoredPracticeSession?.remaining ?? 30));
+  const sessionClock = useRef({ ms: (restoredPracticeSession?.elapsed ?? 0) * 1000, since: null as number | null });
+  const deadline = useRef(sessionClock.current.ms + (restoredPracticeSession?.remaining ?? 30) * 1000);
   const [hasTouchKeypad, setHasTouchKeypad] = useState(() =>
     window.matchMedia(touchAnswerKeypadMediaQuery).matches,
   );
@@ -846,8 +877,6 @@ function ArithmeticPage() {
   );
   const [correct, setCorrect] = useState(() => restoredPracticeSession?.correct ?? 0);
   const [incorrect, setIncorrect] = useState(() => restoredPracticeSession?.incorrect ?? 0);
-  const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback>(null);
-  const isAcceptingAnswer = answerFeedback === "correct";
   const problemHistoryRef = useRef<GeneratorHistory | null>(null);
   if (!problemHistoryRef.current || !(problemHistoryRef.current.pools instanceof Map)) {
     problemHistoryRef.current = restoreGenerator(restoredPracticeSession?.generatorHistory);
@@ -882,7 +911,6 @@ function ArithmeticPage() {
   const wasCompactTouchLandscapeRef = useRef(false);
   const landscapeRestoreScrollRef = useRef<number | null>(null);
   const practiceExerciseRef = useRef<HTMLElement>(null);
-  const answerAdvanceTimerRef = useRef<number | undefined>(undefined);
   const settingsHighlightTimerRef = useRef<number | undefined>(undefined);
   const settingsScrollObserverRef = useRef<IntersectionObserver | null>(null);
 
@@ -939,14 +967,14 @@ function ArithmeticPage() {
   }, [started, hasTouchKeypad, isCompactTouchLandscape, settingsOpen]);
 
   useLayoutEffect(() => {
-    if (!started || paused || settingsOpen || isAcceptingAnswer) return;
+    if (!started || paused || settingsOpen) return;
     const clock = problemClock.current;
     clock.since = performance.now();
     return () => {
       clock.ms = readProblemMilliseconds(clock);
       clock.since = null;
     };
-  }, [started, paused, settingsOpen, problem, isAcceptingAnswer]);
+  }, [started, paused, settingsOpen, problem]);
 
   // Сохраняет прогресс текущей тренировки, чтобы восстановить его после обновления страницы.
   useEffect(() => {
@@ -954,18 +982,18 @@ function ArithmeticPage() {
       clearStoredPracticeSession();
       return;
     }
-    if (answerFeedback === "correct") return;
 
+    const activeMs = readProblemMilliseconds(sessionClock.current);
     const snapshot: StoredPracticeSession = {
       version: 1,
       started: true,
       completed: sessionComplete,
-      paused,
+      paused: paused && !resumeAfterPracticeHelpRef.current,
       resumeAfterSettings: settingsOpen && resumeAfterSettingsRef.current,
       problem,
       answer,
-      elapsed,
-      remaining,
+      elapsed: activeMs / 1000,
+      remaining: Math.max(0, deadline.current - activeMs) / 1000,
       correct,
       incorrect,
       generatorHistory: generatorHistorySnapshot,
@@ -983,26 +1011,19 @@ function ArithmeticPage() {
     }
   }, [
     started, sessionComplete, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect,
-    answerFeedback, seriesPlan, results, seriesStartIndex, generatorHistorySnapshot,
+    seriesPlan, results, seriesStartIndex, generatorHistorySnapshot,
   ]);
 
   // Очищает снимок сессии при окончательном уходе со страницы тренировки.
   useEffect(() => () => clearStoredPracticeSession(), []);
 
-  // Убирает временную подсветку ошибочного или пропущенного ответа через две секунды.
-  useEffect(() => {
-    if (answerFeedback !== "incorrect" && answerFeedback !== "skipped") return;
-    const timer = window.setTimeout(() => setAnswerFeedback(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [answerFeedback, problem]);
-
   // Возвращает фокус в поле ответа только тогда, когда это уместно для текущего устройства.
   useLayoutEffect(() => {
-    if (!started || paused || settingsOpen || answerFeedback === "correct") return;
+    if (!started || paused || settingsOpen) return;
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
     if (isTouchDevice && !hasUserFocusedAnswerRef.current) return;
     inputRef.current?.focus();
-  }, [started, paused, settingsOpen, settings, problem, answerFeedback]);
+  }, [started, paused, settingsOpen, settings, problem]);
 
   // Выравнивает индикатор активной вкладки после изменения ширины вкладок или окна.
   useLayoutEffect(() => {
@@ -1032,7 +1053,6 @@ function ArithmeticPage() {
   useEffect(() => () => {
     if (settingsHighlightTimerRef.current !== undefined) window.clearTimeout(settingsHighlightTimerRef.current);
     settingsScrollObserverRef.current?.disconnect();
-    if (answerAdvanceTimerRef.current !== undefined) window.clearTimeout(answerAdvanceTimerRef.current);
   }, []);
 
   // Переключает паузу пробелом, не перехватывая ввод в полях и действия элементов управления.
@@ -1060,7 +1080,6 @@ function ArithmeticPage() {
       }
 
       event.preventDefault();
-      if (answerAdvanceTimerRef.current !== undefined) return;
       if (paused) {
         setPaused(false);
       } else {
@@ -1123,32 +1142,33 @@ function ArithmeticPage() {
     selected.focus({ preventScroll: true });
   }, [openTimer]);
 
-  // Считает общее время занятия, пока оно активно и не поставлено на паузу.
-  useEffect(() => {
+  // Оба счётчика используют одно активное время, включая доли секунды между паузами.
+  useLayoutEffect(() => {
     if (!started || paused || settingsOpen) return;
-    const timer = window.setInterval(() => {
-      setElapsed((value) => value + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [started, paused, settingsOpen]);
-
-  // Считает время на текущий ответ и автоматически отмечает истечение лимита как ошибку.
-  useEffect(() => {
-    if (!started || paused || settingsOpen || isAcceptingAnswer) return;
-    const answerTime = settings.answerTimes[problem.operation];
-    if (answerTime === null) return;
-    const timer = window.setInterval(() => {
-      if (answerAdvanceTimerRef.current !== undefined) return;
-      const nextRemaining = remainingRef.current - 1;
-      if (nextRemaining <= 0) {
-        if (!seriesPlan.length) setAnswerFeedback("incorrect");
-        completeCurrentProblem(false, null);
-      } else {
-        setAnswerTimeRemaining(nextRemaining);
+    const clock = sessionClock.current;
+    clock.since = performance.now();
+    const timed = settings.answerTimes[problem.operation] !== null;
+    let timer: number;
+    function tick() {
+      const ms = readProblemMilliseconds(clock);
+      setElapsed(Math.floor(ms / 1000));
+      const left = deadline.current - ms;
+      if (timed && left <= 0) {
+        completeCurrentProblem(false, null, "timeout");
+        return;
       }
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [started, paused, settingsOpen, settings, problem, isAcceptingAnswer]);
+      if (timed) setRemaining(Math.ceil(left / 1000));
+      const nextSecond = 1000 - ms % 1000;
+      const delay = timed ? Math.min(nextSecond, left % 1000 || 1000) : nextSecond;
+      timer = window.setTimeout(tick, Math.ceil(delay));
+    }
+    timer = window.setTimeout(tick, 0);
+    return () => {
+      window.clearTimeout(timer);
+      clock.ms = readProblemMilliseconds(clock);
+      clock.since = null;
+    };
+  }, [started, paused, settingsOpen, settings, problem]);
 
   // Вычисляет подписи, прогресс и признаки, зависящие от текущих настроек и примера.
   const currentRange = settings.ranges[selectedTab];
@@ -1174,7 +1194,6 @@ function ArithmeticPage() {
   const hasLongEquation = activeProblemExpression.length > 10 || String(Math.abs(activeProblem.answer)).length > 4;
 
   function openSettings() {
-    if (answerAdvanceTimerRef.current !== undefined) return;
     setSettingsNotice("");
     resumeAfterSettingsRef.current = started && !paused;
     if (started && !paused) setPaused(true);
@@ -1223,6 +1242,7 @@ function ArithmeticPage() {
 
   function saveSettings() {
     if (!persistSettings()) return;
+    setPaused(false);
     if (!draftSettings) {
       closeSettings();
       return;
@@ -1234,6 +1254,9 @@ function ArithmeticPage() {
       return;
     }
 
+    if (operations.some(op => settings.enabled[op] !== savedSettings.enabled[op])) {
+      problemHistoryRef.current!.pendingOperations = undefined;
+    }
     const nextPlan = makeSeriesPlan(settings);
     const enteringSeries = nextPlan.length > 0 && seriesPlan.length === 0;
     const nextStage = enteringSeries ? nextPlan[0] : getSeriesProgress(nextPlan, completedByOperation)?.stage;
@@ -1254,7 +1277,6 @@ function ArithmeticPage() {
         problemSettingsKey(restrictToOperation(savedSettings, operation));
     if (!canKeepProblem) {
       advanceToNextProblem(nextStage?.operation, settings, nextPlan.length > 0);
-      setAnswerFeedback(null);
     } else if (settings.answerTimes[operation] !== savedSettings.answerTimes[operation]) {
       setAnswerTimeRemaining(settings.answerTimes[operation] ?? 30);
     }
@@ -1263,7 +1285,7 @@ function ArithmeticPage() {
 
   /** Открывает подсказку на паузе и при закрытии восстанавливает прежнее состояние занятия. */
   function setPracticeHelpDialogOpen(open: boolean) {
-    if (open === practiceHelpOpen || answerAdvanceTimerRef.current !== undefined) return;
+    if (open === practiceHelpOpen) return;
     if (open) {
       resumeAfterPracticeHelpRef.current = started && !paused;
       if (resumeAfterPracticeHelpRef.current) setPaused(true);
@@ -1278,7 +1300,7 @@ function ArithmeticPage() {
 
   /** Обновляет остаток времени синхронно в состоянии и ссылке таймера. */
   function setAnswerTimeRemaining(seconds: number) {
-    remainingRef.current = seconds;
+    deadline.current = readProblemMilliseconds(sessionClock.current) + seconds * 1000;
     setRemaining(seconds);
   }
 
@@ -1487,7 +1509,8 @@ function ArithmeticPage() {
         adaptiveLocks.current[operation] = lock;
       }
       const progress = adaptiveProfiles.current[plan.key] ?? newAdaptiveProgress();
-      const exercise = chooseAdaptiveExercise(plan.levels, plan.key, progress, lock?.index, first);
+      const exercise = isDarkTheme ? continuousExercise(plan.levels, plan.key, progress)
+        : chooseAdaptiveExercise(plan.levels, plan.key, progress, lock?.index, first);
       if (progress.shown !== exercise.base) {
         if (progress.shown !== undefined) setDifficultyNotice({ operation,
           text: exercise.base > progress.shown ? "Сложность повышена" : "Сложность снижена" });
@@ -1504,6 +1527,7 @@ function ArithmeticPage() {
     problemHistoryRef.current = createGeneratorHistory();
     const plan = makeSeriesPlan(settings);
     const firstSettings = plan[0] ? restrictToOperation(settings, plan[0].operation) : settings;
+    setChangeNotice(null);
     setDifficultyNotice(null);
     lockAdaptiveLevels(settings, plan);
     const firstProblem = generatePracticeProblem(firstSettings, plan.length > 0, true);
@@ -1514,7 +1538,7 @@ function ArithmeticPage() {
     setProblem(firstProblem);
     setCorrect(0);
     setIncorrect(0);
-    setAnswerFeedback(null);
+    sessionClock.current = { ms: 0, since: null };
     setElapsed(0);
     setSessionComplete(false);
     setAnswerTimeRemaining(settings.answerTimes[firstProblem.operation] ?? 30);
@@ -1544,6 +1568,7 @@ function ArithmeticPage() {
     setSeriesPlan([]);
     setResults([]);
     setSeriesStartIndex(0);
+    sessionClock.current = { ms: 0, since: null };
     setElapsed(0);
     openSettings();
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -1561,21 +1586,40 @@ function ArithmeticPage() {
   }
 
   function endSeries() {
-    setAnswerFeedback(null);
     setAnswer("");
     setStarted(false);
     setPaused(false);
     setSessionComplete(true);
   }
 
-  function completeCurrentProblem(isCorrect: boolean, submittedAnswer: string | null, milliseconds = readProblemMilliseconds(problemClock.current)) {
+  function completeCurrentProblem(isCorrect: boolean, submittedAnswer: string | null, unanswered?: ExerciseResult["unanswered"]) {
+    if (settings.answerTimes[problem.operation] !== null && readProblemMilliseconds(sessionClock.current) >= deadline.current) {
+      isCorrect = false;
+      submittedAnswer = null;
+      unanswered = "timeout";
+    }
+    const milliseconds = readProblemMilliseconds(problemClock.current);
+    let adaptive: ExerciseResult["adaptive"];
     const exercise = adaptiveExercise.current;
+    setChangeNotice(null);
     if (exercise?.key.startsWith(`${problem.operation}:`)) {
       const previous = adaptiveProfiles.current[exercise.key];
-      const current = recordAdaptiveAnswer(previous, exercise, {
+      const sample = {
         correct: isCorrect, ms: milliseconds,
         format: `${exercise.index}:${problem.poolKey ?? ""}:${problem.missingAddendIndex ?? "result"}`,
-      });
+      };
+      const current = recordAdaptiveAnswer(previous, exercise, sample);
+      if (isDarkTheme && activeAdaptivePlan?.key === exercise.key && activeAdaptivePlan.levels[current.index]) {
+        const { levels } = activeAdaptivePlan;
+        adaptive = { key: exercise.key, before: exercise.base, after: current.index,
+          from: levelTitle(levels[exercise.base]), to: levelTitle(levels[current.index]),
+          status: progressStatus(levels, current) };
+        if (previous && (current.index !== previous.index || (exercise.probe && previous.probes.length === 2))) {
+          setChangeNotice({ key: exercise.key,
+            kind: current.index > previous.index ? "up" : current.index < previous.index ? "down" : "stay",
+            checks: exercise.probe ? [...previous.probes, sample].map(item => comfortable(item, previous.pace)) : [] });
+        }
+      }
       if (current !== previous) {
         adaptiveProfiles.current = { ...adaptiveProfiles.current, [exercise.key]: current };
         storeAdaptiveProfiles(adaptiveProfiles.current);
@@ -1584,7 +1628,7 @@ function ArithmeticPage() {
     if (isCorrect) setCorrect((value) => value + 1);
     else setIncorrect((value) => value + 1);
 
-    setResults([...results, { problem, answer: submittedAnswer, correct: isCorrect, milliseconds }]);
+    setResults([...results, { problem, answer: submittedAnswer, correct: isCorrect, milliseconds, unanswered, adaptive }]);
     if (seriesPlan.length) {
       const counts = { ...completedByOperation, [problem.operation]: completedByOperation[problem.operation] + 1 };
       const next = getSeriesProgress(seriesPlan, counts);
@@ -1598,35 +1642,15 @@ function ArithmeticPage() {
     advanceToNextProblem();
   }
 
-  function scheduleCorrectAnswer(submittedAnswer: string) {
-    if (answerAdvanceTimerRef.current !== undefined || !started || paused) return;
-    const milliseconds = readProblemMilliseconds(problemClock.current);
-    setAnswerFeedback("correct");
-    answerAdvanceTimerRef.current = window.setTimeout(() => {
-      answerAdvanceTimerRef.current = undefined;
-      setAnswerFeedback(null);
-      completeCurrentProblem(true, submittedAnswer, milliseconds);
-    }, 420);
-  }
-
-  /** Очищает ввод и автоматически принимает верный ответ после нормализации символов. */
   function updateAnswer(rawAnswer: string) {
     const nextAnswer = sanitizeAnswerInput(rawAnswer);
-    if (nextAnswer.replace(/[.,]/g, "").length > maxAnswerDigits) return;
+    if (nextAnswer.replace(/[.,-]/g, "").length > maxAnswerDigits) return;
     setAnswer(nextAnswer);
-    if (answerFeedback) setAnswerFeedback(null);
-    if (
-      !seriesPlan.length && rawAnswer === nextAnswer &&
-      completeAnswerPattern.test(nextAnswer) &&
-      Number(nextAnswer.replace(",", ".")) === activeProblem.answer
-    ) {
-      scheduleCorrectAnswer(nextAnswer.trim());
-    }
   }
 
   /** Обрабатывает нажатия виртуальной цифровой клавиатуры на сенсорных устройствах. */
   function pressMobileAnswerKey(key: string) {
-    if (paused || answerFeedback === "correct") return;
+    if (paused) return;
     const input = inputRef.current;
     const start = input?.selectionStart ?? answer.length;
     const end = input?.selectionEnd ?? start;
@@ -1645,32 +1669,26 @@ function ArithmeticPage() {
   }
 
   function skipProblem() {
-    if (!started || paused || settingsOpen || answerAdvanceTimerRef.current !== undefined) return;
-    if (!isSeries) setAnswerFeedback("skipped");
-    completeCurrentProblem(false, null);
+    if (!started || paused || settingsOpen) return;
+    completeCurrentProblem(false, null, "skip");
   }
 
   function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!started || paused || answerAdvanceTimerRef.current !== undefined) return;
+    if (!started || paused) return;
     const trimmedAnswer = answer.trim();
-    if (!trimmedAnswer) {
-      if (!seriesPlan.length) skipProblem();
-      return;
-    }
     if (!completeAnswerPattern.test(trimmedAnswer)) return;
     const isCorrect = Number(trimmedAnswer.replace(",", ".")) === problem.answer;
-    if (isSeries) {
-      completeCurrentProblem(isCorrect, trimmedAnswer);
-    } else if (isCorrect) {
-      scheduleCorrectAnswer(trimmedAnswer);
-    } else {
-      setAnswerFeedback("incorrect");
-      if (!hasTouchKeypad) completeCurrentProblem(false, trimmedAnswer);
-    }
+    completeCurrentProblem(isCorrect, trimmedAnswer);
   }
 
-  const seriesActions = (
+  const submitButton = (
+    <button className="quiet-series-submit" type="submit" disabled={!completeAnswerPattern.test(answer) || paused}>
+      Ответить
+    </button>
+  );
+
+  const answerActions = (
     <div className="quiet-series-actions">
       <button
         className="quiet-series-skip"
@@ -1681,17 +1699,15 @@ function ArithmeticPage() {
       >
         Пропустить <ArrowRight size={15} aria-hidden="true" />
       </button>
-      <button className="quiet-series-submit" type="submit" disabled={!completeAnswerPattern.test(answer) || paused}>
-        Ответить
-      </button>
+      {submitButton}
     </div>
   );
 
   const answerInput = (
-    <span className="quiet-answer-field">
+    <span className="quiet-answer-field" style={{ "--practice-answer-length": Math.max(1, answer.length) } as CSSProperties}>
       <input
         ref={inputRef}
-        className={`quiet-answer ${answerFeedback ? `feedback-${answerFeedback}` : ""}`}
+        className="quiet-answer"
         type="text"
         inputMode={hasTouchKeypad ? "none" : "decimal"}
         onFocus={() => {
@@ -1711,15 +1727,19 @@ function ArithmeticPage() {
         onContextMenu={(event) => event.preventDefault()}
         onChange={(event) => updateAnswer(event.currentTarget.value)}
         placeholder="?"
-        aria-label={activeProblem.missingAddendIndex === undefined
-          ? `Ответ для примера ${activeProblemExpression}`
-          : `Пропущенное число в примере ${activeProblemExpression}`}
-        aria-describedby={!isSeries && (answerFeedback === "correct" || answerFeedback === "incorrect" || paused) ? "answer-behavior-hint" : undefined}
+        aria-label="Ответ"
         autoComplete="off"
-        disabled={paused || answerFeedback === "correct"}
+        disabled={paused}
         data-testid="input-answer"
       />
     </span>
+  );
+
+  const practiceEquation = (
+    <div className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${(problem.operation === "addition" || problem.operation === "subtraction") ? "is-addition-equation" : ""}`}
+      data-testid="text-problem">
+      <OperandEquation problem={problem} answerField={answerInput} />
+    </div>
   );
 
   const timerSettings = (
@@ -1800,6 +1820,10 @@ function ArithmeticPage() {
   useLayoutEffect(() => observeChoiceIndicator(seriesChoicesRef.current),
     [selectedSeriesLength, selectedTab, settingsOpen]);
 
+  const draftPlan = makeSeriesPlan(settings);
+  const savingEndsSeries = started && isSeries && draftPlan.length > 0 && !getSeriesProgress(draftPlan, completedByOperation);
+  const keepsEarlierAnswers = started && isSeries && settings.seriesEnabled &&
+    operations.some(op => completedByOperation[op] > (settings.enabled[op] ? settings.seriesLengths[op] : 0));
   const seriesSettings = (
     <>
       <section className="session-series-settings addition-panel" aria-labelledby="session-series-title" data-testid="session-series-settings">
@@ -1816,6 +1840,12 @@ function ArithmeticPage() {
             </p>
           </div>
         </div>
+        {(savingEndsSeries || keepsEarlierAnswers) && (
+          <p role="status" className="addition-panel-hint">
+            {savingEndsSeries ? "После сохранения серия завершится. Все выполненные задания останутся в результатах."
+              : "В результатах останутся все выполненные задания, включая задания вне нового плана."}
+          </p>
+        )}
         <div ref={seriesChoicesRef} className="addition-choice-row session-series-options sliding-choice-row" role="group" aria-label="Количество примеров в серии">
           {([
             [null, "Без лимита"],
@@ -1848,9 +1878,16 @@ function ArithmeticPage() {
             </ol>
             {started && seriesProgress && (
               <div className="session-series-resume">
-                <p className="addition-panel-hint">
-                  Текущий этап: {operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из {seriesProgress.stage.length} пройдено
-                </p>
+                {isDarkTheme ? (
+                  <div className="session-series-stage-copy">
+                    <span>Текущий этап</span>
+                    <strong>{operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из {seriesProgress.stage.length} выполнено</strong>
+                  </div>
+                ) : (
+                  <p className="addition-panel-hint">
+                    Текущий этап: {operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из {seriesProgress.stage.length} пройдено
+                  </p>
+                )}
                 <div className="addition-choice-row">
                   <button type="button" onClick={() => setConfirmSeriesRestart((open) => !open)}
                     aria-expanded={confirmSeriesRestart} aria-controls={confirmSeriesRestart ? "series-restart-confirmation" : undefined}
@@ -1878,7 +1915,6 @@ function ArithmeticPage() {
   );
 
 
-  const selectedAdaptive = settings.adaptive[selectedTab];
   const savedAdaptiveReset = savedSettings.adaptive[selectedTab].reset;
   const adaptiveResetPending = selectedAdaptive.reset !== savedAdaptiveReset;
   const hasAdaptiveProgress = Object.entries(adaptiveProfiles.current).some(([key, progress]) =>
@@ -1891,15 +1927,15 @@ function ArithmeticPage() {
     const next = { ...settings, adaptive: { ...settings.adaptive,
       [selectedTab]: readAdaptiveOptions({ ...selectedAdaptive, ...update }),
     } };
-    if (update.enabled === false && selectedTab === "addition") {
-      next.addition = reconcileAdditionCarryPlace(next.addition, next.ranges.addition);
-    } else if (update.enabled === false && selectedTab === "subtraction") {
-      next.subtraction = normalizeSubtraction(next.subtraction, next.ranges.subtraction, next.operandLengths.subtraction);
+    if (selectedTab === "addition") {
+      next.addition = reconcileAdditionCarryPlace(next.addition, formatRange(next, "addition"));
+    } else if (selectedTab === "subtraction") {
+      next.subtraction = normalizeSubtraction(next.subtraction, formatRange(next, "subtraction"), next.operandLengths.subtraction);
     }
     setDraftSettings(next);
   }
 
-  const firstAdaptiveRange = adaptivePlan(settings, selectedTab, selectedAdaptive)?.levels[0]?.range;
+  const firstAdaptiveRange = firstLevel?.range;
   const adaptiveSettings = (
     <section
       id="adaptive-difficulty-settings"
@@ -1931,7 +1967,7 @@ function ArithmeticPage() {
                     <SelectContent className="adaptive-range-menu arithmetic-settings-range-menu" align="start" collisionPadding={12} sideOffset={4}>
                       {options.map((range) => (
                         <SelectItem className="adaptive-range-option" key={range} value={range}>
-                          {adaptiveRangeLabel(range)}
+                          {range.replace("-", " – ")}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1959,6 +1995,8 @@ function ArithmeticPage() {
   const activeAdaptive = adaptiveExercise.current;
   const activeLevel = activeAdaptive && activeAdaptivePlan?.key === activeAdaptive.key
     ? activeAdaptivePlan.levels[activeAdaptive.base] : undefined;
+  const showDifficulty = isDarkTheme && operations.some(op =>
+    savedSettings.enabled[op] && savedSettings.adaptive[op].enabled);
   const activeOptions = savedSettings.adaptive[problem.operation];
   const activeRanges = adaptiveRanges.slice(adaptiveRanges.indexOf(activeOptions.start), adaptiveRanges.indexOf(activeOptions.ceiling) + 1);
   const adaptiveRangeHint = (
@@ -2044,7 +2082,7 @@ function ArithmeticPage() {
     <section className="addition-panel addition-format-panel" aria-labelledby="subtraction-format-title">
       <h2 id="subtraction-format-title">Формат примеров</h2>
       <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
-        {([["mixed", "Смешанные", "Два числа. Чередуются разность и пропущенное число."],
+        {([["mixed", "Смешанные", "Найдите разность или пропущенное число."],
           ["custom", "Свои настройки", "Выберите задание, число операндов и заимствование."]] as const).map(([mode, label, description]) => (
           <label key={mode} className="addition-format-option">
             <input type="radio" name="subtraction-format" checked={subtraction.mode === mode}
@@ -2216,7 +2254,7 @@ function ArithmeticPage() {
           <PracticeFormatIcon selected={productTask === "mixed"} />
           <span>
             <strong>Смешанные</strong>
-            <small>{productOperation === "multiplication" ? "В одних примерах нужно найти произведение, в других — пропущенный множитель" : "Чередуются результат и пропущенное число."}</small>
+            <small>{productOperation === "multiplication" ? "В одних примерах нужно найти произведение, в других — пропущенный множитель" : "Найдите частное или пропущенное число."}</small>
           </span>
         </label>
         <label className="addition-format-option">
@@ -2249,7 +2287,7 @@ function ArithmeticPage() {
         <div className="addition-preview-variants addition-choice-row task-variant-tabs" role="group" aria-label="Вариант образца">
           {productChoices.map(([task, label]) => (
             <button type="button" key={task} aria-pressed={productPreviewTask === task}
-              onClick={() => setProductPreviewTask(task)}>{label}</button>
+              onClick={() => setProductPreviewTask(task)}>{productOperation === "multiplication" && task === "missing" ? "Множитель" : label}</button>
           ))}
         </div>
       )}
@@ -2264,7 +2302,7 @@ function ArithmeticPage() {
 
   // Разметка меняется между настройками, активной тренировкой и итогами.
   return (
-    <main className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined arithmetic-settings-page" : ""} ${started ? "is-practicing" : ""}`}>
+    <main className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined" : ""} ${settingsOpen || started || sessionComplete ? "arithmetic-settings-page" : ""} ${started && !settingsOpen ? "is-practicing" : ""}`}>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="На главную" data-testid="text-brand">Masikov</Link>
         <nav className="nav-links" aria-label="Главное меню">
@@ -2317,7 +2355,10 @@ function ArithmeticPage() {
           </div>
           <div className="setting-row addition-enable-row">
             <span>{operationNames[selectedTab]} {settings.enabled[selectedTab] ? "включено" : "выключено"}</span>
-            <button className={`switch ${settings.enabled[selectedTab] ? "on" : ""}`} role="switch" aria-checked={settings.enabled[selectedTab]} aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`} title={isLastEnabledOperation(selectedTab) ? "Должен остаться хотя бы один включённый режим" : undefined} disabled={isLastEnabledOperation(selectedTab)} data-testid={`switch-${selectedTab}`} onClick={() => toggleOperation(selectedTab)} />
+            <button type="button" className={`switch ${settings.enabled[selectedTab] ? "on" : ""}`}
+              role="switch" aria-checked={settings.enabled[selectedTab]}
+              aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`}
+              disabled={isLastEnabledOperation(selectedTab)} data-testid={`switch-${selectedTab}`} onClick={() => toggleOperation(selectedTab)} />
           </div>
           {selectedTab === "addition" && (
             <section className="addition-workbench" aria-label="Настройки сложения" data-testid="addition-practice-settings">
@@ -2326,7 +2367,7 @@ function ArithmeticPage() {
                   <h2 id="addition-practice-title">Формат примеров</h2>
                   <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
                     {([
-                      ["mixed", "Смешанные", "Два слагаемых. Чередуются сумма и пропущенное число."],
+                      ["mixed", "Смешанные", "Два слагаемых. Найдите сумму или пропущенное число."],
                       ["custom", "Свои настройки", "Выберите задание, число слагаемых и перенос."],
                     ] as const).map(([mode, label, description]) => (
                       <label key={mode} className="addition-format-option">
@@ -2366,7 +2407,7 @@ function ArithmeticPage() {
                   )}
                 </section>
 
-                <AdditionSettingsPreview range={currentRange} addition={settings.addition} />
+                {previewSettings && <AdditionSettingsPreview range={previewSettings.ranges.addition} addition={previewSettings.addition} />}
                 <section className="addition-panel addition-digits-panel" aria-labelledby="addition-numbers-title">
                   <h2 id="addition-numbers-title">Разрядность чисел</h2>
                   <div className="addition-choice-row addition-choice-length" role="group" aria-label="Длина чисел в примере">
@@ -2442,7 +2483,7 @@ function ArithmeticPage() {
             <section className="addition-workbench operation-workbench" aria-label={`Настройки: ${operationNames[selectedTab]}`}>
               <div className="addition-workbench-controls">
                 {selectedTab === "subtraction" ? subtractionFormat : productFormat}
-                {selectedTab === "subtraction" ? <SubtractionPreview settings={settings} /> : operationPreview}
+                {selectedTab === "subtraction" && previewSettings ? <SubtractionPreview settings={previewSettings} /> : operationPreview}
                 {selectedTab === "multiplication" && multiplicationPanels}
                 {rangeSettings}
                 {selectedTab === "subtraction" && subtractionBorrow}
@@ -2465,12 +2506,12 @@ function ArithmeticPage() {
               Отмена
             </button>
             {started ? (
-              <button type="button" className="primary-button close-button" onClick={saveSettings}
+              <button type="button" className="primary-button close-button arithmetic-primary-action" onClick={saveSettings}
                 disabled={Boolean(unavailableAdaptiveOperation)} data-testid="button-save-settings">
                 Сохранить и применить
               </button>
             ) : (
-              <button type="button" className="primary-button close-button settings-start-button" onClick={startFromSettings}
+              <button type="button" className="primary-button close-button settings-start-button arithmetic-primary-action" onClick={startFromSettings}
                 disabled={!hasEnabledOperation || Boolean(unavailableAdaptiveOperation)} data-testid="button-start">
                 {draftSettings ? "Сохранить и начать" : "Начать тренировку"}
               </button>
@@ -2480,6 +2521,7 @@ function ArithmeticPage() {
       ) : sessionComplete ? (
         <SessionResults
           results={seriesResults}
+          unlimitedTime={!isSeries ? elapsed : undefined}
           operationNames={operationNames}
           getExpression={getProblemExpression}
           formatNumber={formatMathNumber}
@@ -2495,7 +2537,28 @@ function ArithmeticPage() {
               <div>
                 <h1>Тренировка</h1>
               </div>
-              {seriesProgress ? (
+              {isDarkTheme ? (
+                seriesProgress ? (
+                  <div className="quiet-series-progress" aria-label="Ход серии">
+                    <div className="quiet-series-current">
+                      <span className="quiet-series-category" key={seriesProgress.stage.operation}>
+                        <span className="quiet-series-icon" aria-hidden="true">{operationSymbols[seriesProgress.stage.operation]}</span>
+                        {operationNames[seriesProgress.stage.operation]}
+                      </span>
+                      <span>{seriesProgress.completed + 1} из {seriesProgress.stage.length}</span>
+                    </div>
+                    {seriesProgress.next && (
+                      <div className="quiet-series-next">
+                        <span className="quiet-series-category" key={seriesProgress.next.operation}>
+                          <span className="quiet-series-icon" aria-hidden="true">{operationSymbols[seriesProgress.next.operation]}</span>
+                          Далее: {operationNames[seriesProgress.next.operation].toLowerCase()}
+                        </span>
+                        <span>· {seriesProgress.next.length} примеров</span>
+                      </div>
+                    )}
+                  </div>
+                ) : <span className="quiet-task">Задание {correct + incorrect + 1}</span>
+              ) : seriesProgress ? (
                 <div className="quiet-series-progress" aria-label="Ход серии">
                   <div className="quiet-series-stage">
                     <span className="quiet-series-symbol" aria-hidden="true">{operationSymbols[seriesProgress.stage.operation]}</span>
@@ -2528,7 +2591,15 @@ function ArithmeticPage() {
               )}
             </div>
 
-            {activeLevel && (
+            {showDifficulty && (activeAdaptivePlan?.levels.length ? (
+              <TrainingProgress key={problem.operation} plan={activeAdaptivePlan}
+                exercise={activeLevel ? activeAdaptive : undefined}
+                progress={adaptiveProfiles.current[activeAdaptivePlan.key] ?? newAdaptiveProgress()}
+                operation={operationNames[problem.operation]} notice={changeNotice} />
+            ) : (
+              <FixedDifficulty key={problem.operation} problem={problem} operation={operationNames[problem.operation]} />
+            ))}
+            {!isDarkTheme && activeLevel && (
               <div className="adaptive-practice-meter" data-testid="adaptive-practice-meter">
                 <div className="adaptive-meter-heading">
                   <strong>Сложность · {adaptiveRangeLabel(activeLevel.range)}{activeLevel.label && ` · ${activeLevel.label}`}</strong>
@@ -2549,18 +2620,18 @@ function ArithmeticPage() {
 
             <div className="quiet-main">
               <div className="quiet-context">
-                <div className="quiet-status-group">
-                  <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
-                    <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
-                  </span>
-                  {!isSeries && <span
-                    className="quiet-correct-answer"
-                    aria-label={`Ответ примера: ${formatMathNumber(activeProblem.answer)}`}
-                    data-testid="text-correct-answer"
-                  >
-                    Ответ: {formatMathNumber(activeProblem.answer)}
-                  </span>}
-                </div>
+                <button className="quiet-tool quiet-touch-pause" type="button" disabled={!hasEnabledOperation}
+                  onClick={() => setPaused((value) => !value)} aria-keyshortcuts="Space" data-testid="button-session-toggle">
+                  {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+                  <span>{paused ? "Продолжить" : "Пауза"}</span>
+                </button>
+                {!isDarkTheme && (
+                  <div className="quiet-status-group">
+                    <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
+                      <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
+                    </span>
+                  </div>
+                )}
                 <div className="quiet-tools">
                   <button
                     className="quiet-tool"
@@ -2588,6 +2659,11 @@ function ArithmeticPage() {
                     </button>
                     <PracticeHelpDialog
                       open={practiceHelpOpen}
+                      onCloseAutoFocus={(event) => {
+                        if (!inputRef.current || paused || hasTouchKeypad) return;
+                        event.preventDefault();
+                        inputRef.current.focus({ preventScroll: true });
+                      }}
                       onOpenChange={setPracticeHelpDialogOpen}
                       operation={activeProblem.operation}
                       left={activeProblem.left}
@@ -2625,26 +2701,9 @@ function ArithmeticPage() {
                   </div>
                 )}
 
-                <form className="quiet-answer-form" onSubmit={submitAnswer}>
-                  <FittedEquation>
-                    <div className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${(problem.operation === "addition" || problem.operation === "subtraction") ? "is-addition-equation" : ""}`}
-                      data-testid="text-problem">
-                      <OperandEquation problem={problem} answerField={answerInput} />
-                    </div>
-                  </FittedEquation>
-                  {!isSeries && (
-                    <div className="quiet-feedback-slot" id="answer-behavior-hint" role="status">
-                      {answerFeedback === "correct" && (
-                        <span className="quiet-feedback-badge is-correct"><Check size={15} aria-hidden="true" /> Верно</span>
-                      )}
-                      {answerFeedback === "incorrect" && (
-                        <span className="quiet-feedback-badge is-incorrect">
-                          {hasTouchKeypad ? "Неверно — попробуйте ещё раз" : "Неверно — следующий пример"}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {isSeries && !hasTouchKeypad && seriesActions}
+                <form className="quiet-answer-form" onSubmit={submitAnswer} inert={isDarkTheme && paused}>
+                  {isDarkTheme ? practiceEquation : <FittedEquation>{practiceEquation}</FittedEquation>}
+                  {!hasTouchKeypad && answerActions}
                   {hasTouchKeypad && (
                     <div className="quiet-mobile-keypad" role="group" aria-label="Цифровая клавиатура" data-testid="mobile-answer-keypad">
                       <div className="quiet-mobile-keypad-grid">
@@ -2654,7 +2713,7 @@ function ArithmeticPage() {
                             className={`quiet-mobile-key ${key.value === "backspace" ? "is-edit" : ""}`}
                             type="button"
                             aria-label={key.ariaLabel ?? key.label}
-                            disabled={paused || answerFeedback === "correct"}
+                            disabled={paused}
                             onPointerDown={(event) => event.preventDefault()}
                             onClick={() => pressMobileAnswerKey(key.value)}
                             data-testid={`keypad-key-${key.value}`}
@@ -2663,25 +2722,17 @@ function ArithmeticPage() {
                           </button>
                         ))}
                       </div>
-                      {isSeries ? seriesActions : (
-                        <button
-                          className="quiet-mobile-keypad-skip"
-                          type="button"
-                          aria-label="Пропустить пример и засчитать ошибку"
-                          disabled={paused || answerFeedback === "correct"}
-                          onPointerDown={(event) => event.preventDefault()}
-                          onClick={skipProblem}
-                          data-testid="keypad-skip"
-                        >
-                          <span>Пропустить</span>
-                          <small>засчитать как ошибку</small>
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </button>
-                      )}
+                      {answerActions}
                     </div>
                   )}
                 </form>
-                {paused && <div className="quiet-pause-veil" aria-hidden="true">На паузе</div>}
+                {paused && (isDarkTheme ? (
+                  <div className="quiet-pause-panel">
+                    <h2>На паузе</h2>
+                    {!isSeries && <PauseStats correct={correct} incorrect={incorrect} time={formatClock(elapsed)}
+                      resume={() => setPaused(false)} finish={endSeries} />}
+                  </div>
+                ) : <div className="quiet-pause-veil" aria-hidden="true">На паузе</div>)}
               </section>
 
               <section className="quiet-dock" aria-label="Ход занятия">
@@ -2689,43 +2740,19 @@ function ArithmeticPage() {
                   <span className="quiet-dock-label">Время занятия</span>
                   <div className="quiet-elapsed">
                     <strong data-testid="text-session-time">{formatClock(elapsed)}</strong>
-                    <button
-                      className="quiet-pause-button"
-                      type="button"
-                      disabled={isAcceptingAnswer || !hasEnabledOperation}
-                      onClick={() => {
-                        if (paused) startSession();
-                        else setPaused(true);
-                      }}
-                      aria-label={paused ? "Продолжить занятие" : "Приостановить занятие"}
-                      aria-keyshortcuts="Space"
-                      aria-pressed={!paused}
-                      data-testid="button-session-toggle"
-                    >
-                      {paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
-                    </button>
                   </div>
                 </div>
-                {!isSeries && (
-                  <>
-                    <div className="quiet-dock-rule" aria-hidden="true" />
-                    <div className="quiet-score" aria-label="Результаты">
-                      <div className="quiet-score-item">
-                        <span className="quiet-score-dot is-correct" aria-hidden="true" />
-                        <span>Верно</span>
-                        <strong key={`correct-${correct}`} data-testid="text-correct-count">{correct}</strong>
-                      </div>
-                      <div className="quiet-score-item">
-                        <span className="quiet-score-dot is-incorrect" aria-hidden="true" />
-                        <span>Неверно</span>
-                        <strong key={`incorrect-${incorrect}`} data-testid="text-incorrect-count">{incorrect}</strong>
-                      </div>
-                    </div>
-                  </>
-                )}
+                {isDarkTheme && !isSeries && <div className="quiet-dock-session">
+                  <span className="quiet-dock-label">Выполнено</span>
+                  <div className="quiet-elapsed"><strong>{results.length}</strong></div>
+                </div>}
                 <div className="quiet-dock-note">
-                  <kbd>Пробел</kbd>
-                  <span> — {paused ? "продолжить" : "пауза"}</span>
+                  {!paused && <span className="quiet-enter-hint"><kbd>Enter</kbd> — ответ</span>}
+                  {isDarkTheme && !isSeries ? (
+                    <button className="training-space" type="button" onClick={() => setPaused(!paused)}>
+                      <kbd>Пробел</kbd> — {paused ? "продолжить" : "пауза"}
+                    </button>
+                  ) : <><kbd>Пробел</kbd><span> — {paused ? "продолжить" : "пауза"}</span></>}
                 </div>
               </section>
             </div>

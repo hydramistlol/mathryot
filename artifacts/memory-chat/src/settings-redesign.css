@@ -839,14 +839,30 @@
   }
 }
 
-:root[data-theme="dark"] .settings-actions :is([data-testid="button-save-settings"], .settings-start-button):not(:disabled) {
-  border-color: var(--ui-accent-action);
+:root[data-theme="dark"] .arithmetic-settings-page .arithmetic-primary-action:not(:disabled) {
+  border: 1px solid var(--ui-accent-action);
   background: var(--ui-accent-action);
   color: var(--ui-text-on-accent);
+  opacity: 1;
+  transform: none;
+  box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-:root[data-theme="dark"] .settings-actions :is([data-testid="button-save-settings"], .settings-start-button):hover:not(:disabled) {
+:root[data-theme="dark"] .arithmetic-settings-page .arithmetic-primary-action:is(:hover, :active):not(:disabled) {
+  border-color: var(--ui-accent-action-hover);
   background: var(--ui-accent-action-hover);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-page .arithmetic-primary-action:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-page .arithmetic-primary-action:not(:disabled) {
+    transition: none;
+  }
 }
 
 .masikov-refined .settings-actions .settings-start-button:disabled,

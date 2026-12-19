@@ -727,3 +727,92 @@ test("adaptive probes advance a level for the next series and keep the current s
   }
   assert.equal(progress.index, 0);
 });
+
+test("continuous checks survive a 10-task boundary and promote, review and demote independently", async () => {
+  const { adaptivePlan, continuousExercise, newAdaptiveProgress, recordAdaptiveAnswer, progressStatus } = await import("./adaptive-practice.ts");
+  const config = { enabled: true, start: "1-9", ceiling: "100-999", reset: 0 } as const;
+  const plans = (["addition", "subtraction", "multiplication", "division"] as const)
+    .map(op => adaptivePlan(settings(op), op, config)!);
+  const profiles = new Map<string, ReturnType<typeof newAdaptiveProgress>>();
+  function solve(plan: typeof plans[number], correct = true) {
+    const progress = profiles.get(plan.key) ?? newAdaptiveProgress();
+    const task = continuousExercise(plan.levels, plan.key, progress);
+    const next = recordAdaptiveAnswer(progress, task, { correct, ms: 1000, format: String(task.index) });
+    profiles.set(plan.key, JSON.parse(JSON.stringify(next)));
+    return task;
+  }
+  for (const plan of plans) {
+    for (let i = 0; i < 10; i++) assert.equal(solve(plan).probe, i >= 8);
+    assert.equal(progressStatus(plan.levels, profiles.get(plan.key)!), "Проверка 2 из 3");
+  }
+  for (const plan of plans) {
+    assert.equal(solve(plan, false).probe, true);
+    for (let i = 0; i < 3; i++) assert.equal(solve(plan).base, 1);
+    assert.equal(solve(plan).review, true);
+    for (let i = 0; i < 3; i++) solve(plan, false);
+    assert.equal(profiles.get(plan.key)!.index, 0);
+    for (let i = 0; i < 11; i++) solve(plan, i < 8);
+    assert.equal(profiles.get(plan.key)!.index, 0);
+    assert.equal(profiles.get(plan.key)!.probes.length, 0);
+  }
+});
+
+test("mixed practice balances categories, bounds streaks and gaps and resumes a batch", async () => {
+  const { mixedOperation } = await import("./arithmetic-generator.ts");
+  for (const n of [2, 3, 4]) {
+    const enabled = (["addition", "subtraction", "multiplication", "division"] as Operation[]).slice(0, n);
+    const random = seeded(1234 + n);
+    let history = createGeneratorHistory(random);
+    const counts = Array(n).fill(0);
+    const seen = Array(n).fill(-1);
+    let streak = 0, repeats = 0, previous = -1;
+    for (let i = 0; i < 5000; i++) {
+      if (i % 79 === 5) {
+        const restored = restoreGenerator(snapshotGenerator(history));
+        assert.deepEqual(restored.pendingOperations, history.pendingOperations);
+        history = { ...restored, random };
+      }
+      const op = mixedOperation(history, enabled);
+      history.recentKeys.push(op + ":1,2");
+      const index = enabled.indexOf(op);
+      assert.ok(index >= 0);
+      streak = previous === index ? streak + 1 : 1;
+      if (streak > 1) repeats++;
+      previous = index;
+      seen[index] = i;
+      counts[index]++;
+      assert.ok(streak <= (n === 2 ? 3 : 2));
+      assert.ok(i - Math.min(...seen) <= 2 * n);
+      assert.ok(Math.max(...counts) - Math.min(...counts) <= 2);
+    }
+    assert.ok(repeats > 100);
+  }
+});
+
+test("adaptive fixed factors use only the first operand for the level", async () => {
+  const { adaptivePlan, defaultAdaptiveOptions } = await import("./adaptive-practice.ts");
+  const config = settings("multiplication");
+  for (const factor of [0.25, 0.5, 0.2, 50, 75, 99]) {
+    config.multiplication.multipliers = [factor];
+    const plan = adaptivePlan(config, "multiplication", { ...defaultAdaptiveOptions, enabled: true })!;
+    assert.deepEqual(plan.levels.map(level => level.range), ["1-9", "10-99", "100-999"]);
+    for (const level of plan.levels) {
+      const example = nextProblem(level.settings, createGeneratorHistory(seeded(17)));
+      assert.equal(example.right, factor);
+      assert.equal(String(example.left).length, level.settings.adaptiveDigits);
+    }
+  }
+});
+
+test("adaptive selections keep the same key across reordered choices and old saves", async () => {
+  const { adaptivePlan, defaultAdaptiveOptions, normalizeAdaptiveKey } = await import("./adaptive-practice.ts");
+  const config = settings("multiplication");
+  config.multiplication.multipliers = [2, 3];
+  const key = () => adaptivePlan(config, "multiplication", { ...defaultAdaptiveOptions, enabled: true })!.key;
+  const before = key();
+  config.multiplication.multipliers.reverse();
+  assert.equal(key(), before);
+  assert.equal(normalizeAdaptiveKey(before.replace("[2,3]", "[3,2]")), before);
+  config.multiplication.multipliers.pop();
+  assert.notEqual(key(), before);
+});

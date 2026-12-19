@@ -9,6 +9,11 @@
    Вход — DOM и CSS-классы страниц; результат — единый базовый визуальный слой приложения. */
 
 @theme inline {
+  --color-result-correct-label-bg: var(--ui-result-correct-label-bg);
+  --color-result-correct-label-text: var(--ui-result-correct-label-text);
+  --color-result-incorrect-label-bg: var(--ui-result-incorrect-label-bg);
+  --color-result-incorrect-label-text: var(--ui-result-incorrect-label-text);
+  --color-settings-switch-locked: var(--ui-settings-switch-locked);
   --color-settings-picker-border: var(--ui-settings-picker-border);
   --color-settings-picker-hover: var(--ui-settings-picker-hover);
   --color-settings-picker-selected: var(--ui-settings-picker-selected);
@@ -56,6 +61,11 @@
   --ui-settings-picker-selected: var(--ui-bg-selected);
   --ui-settings-switch-on-hover: var(--ui-accent-action-hover);
   --ui-settings-switch-off-hover: var(--ui-bg-hover);
+  --ui-settings-switch-locked: var(--ui-border-default);
+  --ui-result-correct-label-bg: var(--ui-result-success-bg);
+  --ui-result-correct-label-text: var(--ui-result-success);
+  --ui-result-incorrect-label-bg: var(--ui-result-danger-bg);
+  --ui-result-incorrect-label-text: var(--ui-result-danger);
   --ui-settings-card-bg: var(--ui-bg-surface);
   --ui-settings-control-border: var(--ui-border-default);
   --ui-settings-preview-label-bg: var(--ui-bg-elevated);
@@ -115,6 +125,11 @@
   --ui-settings-picker-selected: #1A293D;
   --ui-settings-switch-on-hover: #4C94FA;
   --ui-settings-switch-off-hover: #85888E;
+  --ui-settings-switch-locked: #28558A;
+  --ui-result-correct-label-bg: #14261B;
+  --ui-result-correct-label-text: #8AD6A0;
+  --ui-result-incorrect-label-bg: #302020;
+  --ui-result-incorrect-label-text: #F2A3A3;
   --ui-settings-card-bg: #0D0F11;
   --ui-settings-control-border: #343941;
   --ui-settings-preview-label-bg: #1B1D20;
@@ -136,6 +151,9 @@
   --ui-format-field-label: #62666D;
   --ui-digits-selected-bg: #141517;
   --ui-format-check-fill: #2F81F7;
+  --ui-training-info: #69A7FA;
+  --ui-training-success: #65C995;
+  --ui-training-slow: #D6A75C;
   --ui-switch-track-off: #727274;
   --ui-bg-surface: #161b22;
   --ui-preview-caption-bg-top: #1c232b;

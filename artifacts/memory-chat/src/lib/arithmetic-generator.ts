@@ -69,6 +69,7 @@ type Pool = {
   digitCounts: Map<string, number>;
 };
 export type GeneratorHistory = {
+  pendingOperations?: Operation[];
   random: Random;
   decks: Map<string, string[]>;
   lastChoices: Map<string, string>;
@@ -79,6 +80,7 @@ export type GeneratorHistory = {
   recentAdditionTotals: number[];
 };
 export type StoredGeneratorHistory = {
+  pendingOperations?: Operation[];
   version: 1;
   pools: Array<{
     key: string;
@@ -683,7 +685,7 @@ function makePlan(settings: GeneratorSettings, history: GeneratorHistory, operat
       } else {
         const right = Number(mode.split(":")[1]);
         const fixedLengths = [...new Set(selectedLengths)].filter((length) =>
-          settings.adaptiveDigits === undefined || Math.max(length, String(right).length) === settings.adaptiveDigits,
+          settings.adaptiveDigits === undefined || length === settings.adaptiveDigits,
         );
         if (fixedLengths.length && (settings.adaptiveDigits !== undefined || combinations.length)) {
           operandDigits = Number(choice(history, "fixed-multiplier-lengths", fixedLengths.map(String)));
@@ -935,13 +937,58 @@ export function rememberGeneratedProblem(problem: Problem, history: GeneratorHis
   }
 }
 
+// Two copies per operation allow repeats while keeping totals within two.
+// Plan at most eight positions, including the boundary with the previous batch.
+export function mixedOperation(history: GeneratorHistory, enabled: Operation[]): Operation {
+  if (!enabled.length) throw new Error("No enabled operations");
+  if (enabled.length === 1) return enabled[0];
+  const pending = history.pendingOperations?.shift();
+  if (pending && enabled.includes(pending)) return pending;
+
+  const n = enabled.length;
+  const recent = history.recentKeys.slice(-6 * n).map(key => key.split(":")[0]);
+  const run = n === 2 ? 3 : 2;
+  const batch: Operation[] = [];
+  const remaining = new Map(enabled.map(op => [op, 2]));
+  function fill(): boolean {
+    if (batch.length === 2 * n) return true;
+    const past = [...recent, ...batch];
+    const due = enabled.find(op => past.length >= 2 * n && !past.slice(-2 * n).includes(op));
+    const candidates = enabled.filter(op => remaining.get(op)! > 0 && (!due || due === op)
+      && !(past.length >= run && past.slice(-run).every(item => item === op)));
+    const alternating = n === 2 && past.length >= 5 &&
+      past.slice(-4).every((item, i) => item !== past[past.length - 5 + i]);
+    const ranked = candidates.map(op => {
+      const age = past.length - past.lastIndexOf(op);
+      const frequency = past.slice(-6 * n).filter(item => item === op).length;
+      const weight = (1 + Math.min(age, 2 * n) / n) / (1 + frequency);
+      return { op, score: (alternating && op === past.at(-1) ? 2 : 0) + history.random() * weight };
+    }).sort((a, b) => b.score - a.score);
+    for (const { op } of ranked) {
+      batch.push(op);
+      remaining.set(op, remaining.get(op)! - 1);
+      if (fill()) return true;
+      remaining.set(op, remaining.get(op)! + 1);
+      batch.pop();
+    }
+    return false;
+  }
+  // Old sessions or newly enabled operations can already exceed a gap.
+  if (!fill()) {
+    recent.length = 0;
+    fill();
+  }
+  history.pendingOperations = batch.slice(1);
+  return batch[0];
+}
+
 export function nextProblem(
   settings: GeneratorSettings, history: GeneratorHistory,
   adapt?: (operation: Operation) => GeneratorSettings | undefined,
 ): Problem {
   upgradeHistory(history);
   const enabled = operations.filter((operation) => settings.enabled[operation]);
-  const operation = choice(history, "operations", enabled) as Operation;
+  const operation = mixedOperation(history, enabled);
   settings = adapt?.(operation) ?? settings;
   const plan = makePlan(settings, history, operation);
   const pool = getPool(history, plan.key);
@@ -1015,6 +1062,7 @@ export function snapshotGenerator(history: GeneratorHistory): StoredGeneratorHis
   upgradeHistory(history);
   return {
     version: 1,
+    pendingOperations: history.pendingOperations?.slice(),
     recentKeys: history.recentKeys.slice(),
     seenKeys: [...history.seenKeys],
     recentAdditionTotals: [...history.recentAdditionTotals],
@@ -1059,6 +1107,10 @@ export function restoreGenerator(snapshot: unknown): GeneratorHistory {
         pool.bandCounts = Array(8).fill(0);
         pool.recentBands = [];
       }
+    }
+    if (Array.isArray(candidate.pendingOperations) && candidate.pendingOperations.length <= 7 &&
+        candidate.pendingOperations.every(op => operations.includes(op))) {
+      history.pendingOperations = candidate.pendingOperations.slice();
     }
     history.recentKeys = Array.isArray(candidate.recentKeys)
       ? candidate.recentKeys.filter((key) => typeof key === "string").slice(-512) : [];
