@@ -30,11 +30,27 @@ export function readAdaptiveOptions(value?: Partial<AdaptiveOptions>): AdaptiveO
     reset: Number.isSafeInteger(reset) && reset >= 0 ? reset : 0 };
 }
 
+// Only these arrays represent unordered selections. Tuple positions carry meaning.
+function selectionKey(name: string, value: unknown) {
+  return Array.isArray(value) && ["methods", "multipliers", "tables", "lengths", "digitLengths"].includes(name)
+    ? [...value].sort() : value;
+}
+
+export function normalizeAdaptiveKey(key: string) {
+  const split = key.indexOf(":") + 1;
+  try {
+    return key.slice(0, split) + JSON.stringify(JSON.parse(key.slice(split)), selectionKey);
+  } catch {
+    return key;
+  }
+}
+
 export function readAdaptiveProfiles(): AdaptiveProfiles {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     if (!saved || typeof saved !== "object") return {};
-    return Object.fromEntries(Object.entries(saved).filter(([, value]) =>
+    const profiles: AdaptiveProfiles = {};
+    for (const [key, profile] of Object.entries(saved as AdaptiveProfiles).filter(([, value]) =>
       Number.isInteger(value?.index) && value.index >= 0 && value.index <= 12 &&
       (value.shown === undefined || (Number.isInteger(value.shown) && value.shown >= 0)) &&
       Array.isArray(value.recent) && value.recent.length <= 8 && value.recent.every(validSample) &&
@@ -43,7 +59,16 @@ export function readAdaptiveProfiles(): AdaptiveProfiles {
       value.pace && typeof value.pace === "object" && Object.values(value.pace).every(
         (times) => Array.isArray(times) && times.length <= 12 && times.every((ms) => Number.isFinite(ms) && ms > 0),
       ),
-    ));
+    )) {
+      const id = normalizeAdaptiveKey(key);
+      const old = profiles[id];
+      // Keep the most advanced existing profile without combining unrelated samples.
+      if (!old || profile.index > old.index || (profile.index === old.index &&
+        profile.probes.length * 9 + profile.recent.length > old.probes.length * 9 + old.recent.length)) {
+        profiles[id] = profile;
+      }
+    }
+    return profiles;
   } catch {
     return {};
   }
@@ -67,7 +92,7 @@ export function adaptivePlan(settings: GeneratorSettings, operation: Operation, 
   const formats = operation === "addition" ? settings.addition
     : operation === "subtraction" ? [settings.subtraction, settings.operandLengths?.subtraction]
     : [settings.productTasks?.[operation], settings.operandLengths?.[operation], operation === "multiplication" ? settings.multiplication : null];
-  const key = `${operation}:${JSON.stringify([options, formats])}`;
+  const key = `${operation}:${JSON.stringify([options, formats], selectionKey)}`;
   const levels: Level[] = [];
   for (const range of adaptiveRanges.slice(adaptiveRanges.indexOf(options.start), adaptiveRanges.indexOf(options.ceiling) + 1)) {
     const digits = adaptiveRanges.indexOf(range) + 1;
@@ -96,7 +121,7 @@ export function adaptivePlan(settings: GeneratorSettings, operation: Operation, 
         const multiplication = {
           methods: modes.methods.filter(() => digits === 2),
           tables: modes.tables.filter((table) => String(table).length === digits),
-          multipliers: modes.multipliers.filter((multiplier) => fixedLengths.some((left) => Math.max(left, String(multiplier).length) === digits)),
+          multipliers: fixedLengths.includes(digits) ? modes.multipliers : [],
         };
         if (multiplication.methods.length + multiplication.tables.length + multiplication.multipliers.length === 0) continue;
         ranged.multiplication = multiplication;
@@ -145,7 +170,7 @@ export function chooseAdaptiveExercise(
   return { key, base, index: probe ? base + 1 : review ? base - 1 : base, probe, review };
 }
 
-function comfortable(sample: Sample, pace: AdaptiveProgress["pace"]) {
+export function comfortable(sample: Sample, pace: AdaptiveProgress["pace"]) {
   const times = pace[sample.format] ?? [];
   if (!sample.correct) return false;
   if (times.length < 4) return true;
@@ -182,4 +207,25 @@ export function recordAdaptiveAnswer(
 
 export function adaptiveRangeLabel(range: AdaptiveRange) {
   return range.replace("-", "–");
+}
+
+// Continuous practice resumes a pending check even on the first task of a session.
+export function continuousExercise(levels: Level[], key: string, progress: AdaptiveProgress): AdaptiveExercise {
+  const exercise = chooseAdaptiveExercise(levels, key, progress, undefined, false);
+  if (progress.probes.length && exercise.base < levels.length - 1) {
+    return { ...exercise, index: exercise.base + 1, probe: true, review: false };
+  }
+  return exercise;
+}
+
+export function levelTitle(level: Level) {
+  return [level.range.replace("-", " – "), level.label].filter(Boolean).join(" · ");
+}
+
+export function progressStatus(levels: Level[], progress: AdaptiveProgress) {
+  if (progress.index === levels.length - 1) return "Максимальная ступень";
+  const count = progress.recent.filter(item => comfortable(item, progress.pace)).length;
+  return progress.probes.length || (progress.recent.length === 8 && count >= 7)
+    ? `Проверка ${progress.probes.length} из 3`
+    : `Засчитано ${count} из 8`;
 }

@@ -147,7 +147,7 @@
   .addition-choice-row:not(.task-variant-tabs) button[aria-pressed="false"]:hover:not(:disabled),
   .addition-number-tiles button[aria-pressed="false"]:hover:not(:disabled),
   .multiplication-select-all[aria-pressed="false"]:hover:not(:disabled) {
-    background: var(--ui-bg-hover);
+    background: light-dark(var(--ui-bg-hover), transparent);
   }
 }
 
@@ -650,7 +650,7 @@
   color: var(--ui-text-primary);
 }
 
-.addition-choice-row.task-variant-tabs button:hover {
+:root:not([data-theme="dark"]) .addition-choice-row.task-variant-tabs button:hover {
   background: var(--ui-bg-hover);
 }
 
@@ -770,13 +770,13 @@
   background: var(--ui-bg-base);
 }
 
-.masikov-refined .arithmetic-settings-layout .settings-actions .close-button:not(:disabled) {
+:root:not([data-theme="dark"]) .masikov-refined .arithmetic-settings-layout .settings-actions .close-button:not(:disabled) {
   border-color: transparent;
   background: var(--ui-accent-action);
   color: var(--ui-text-on-accent);
 }
 
-.masikov-refined .arithmetic-settings-layout .settings-actions .close-button:hover:not(:disabled) {
+:root:not([data-theme="dark"]) .masikov-refined .arithmetic-settings-layout .settings-actions .close-button:hover:not(:disabled) {
   background: var(--ui-accent-action-hover);
 }
 
@@ -1490,16 +1490,6 @@
   background: var(--ui-digits-selected-bg);
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-actions .close-button:not(:disabled) {
-  border: 1px solid var(--ui-accent-action);
-}
-
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-actions .close-button:hover:not(:disabled) {
-  border-color: var(--ui-accent-action-hover);
-  opacity: 1;
-  transform: none;
-}
-
 :root[data-theme="dark"] .arithmetic-settings-layout :is(button, [role="combobox"]):focus-visible,
 :root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option:has(input:focus-visible) {
   outline: 2px solid var(--ui-focus-ring);
@@ -1949,6 +1939,11 @@
 }
 
 :root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option strong {
+  color: var(--ui-text-secondary);
+  transition: color 160ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option:is(:has(input:checked), :hover:not(:has(input:disabled))) strong {
   color: var(--ui-format-text);
 }
 
@@ -2039,4 +2034,143 @@
 :root[data-theme="dark"] .arithmetic-settings-themed .multiplication-table-heading .multiplication-select-all:hover {
   background: transparent;
   color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume {
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px solid var(--ui-settings-picker-border);
+  border-radius: 8px;
+  background: var(--ui-digits-selected-bg);
+}
+
+:root[data-theme="dark"] .session-series-stage-copy {
+  display: grid;
+  gap: 4px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+}
+
+:root[data-theme="dark"] .session-series-stage-copy strong {
+  color: var(--ui-format-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"] {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-adaptive-reset-border);
+  border-radius: 8px;
+  background: var(--ui-adaptive-reset-bg);
+  color: var(--ui-format-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"]:hover {
+  background: var(--ui-adaptive-reset-hover);
+}
+
+@media (max-width: 600px) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  :root[data-theme="dark"] .session-series-resume .session-restart-confirmation {
+    width: 100%;
+  }
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled {
+  opacity: 1;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::before {
+  background: var(--ui-settings-switch-locked);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::after {
+  background: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings-heading {
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings .adaptive-settings-heading > h2 {
+  margin: 0;
+  color: var(--ui-format-text);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.arithmetic-settings-layout .addition-preview-equation {
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.arithmetic-settings-layout .addition-preview-equation :is(.addition-equation-term, .addition-equation-part) {
+  display: contents;
+}
+
+.arithmetic-settings-layout .addition-preview-equation :is(.addition-equation-operator, .addition-answer-slot) {
+  margin-inline: 0;
+  padding-inline: 0;
+  min-width: 0;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation .addition-choice-row {
+  gap: 8px;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-settings-control-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation button:hover {
+  background: var(--ui-settings-picker-hover);
+  color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation [data-testid="button-confirm-series-restart"] {
+  border-color: var(--ui-adaptive-reset-border);
+  background: var(--ui-adaptive-reset-bg);
+  color: var(--ui-format-text);
+}
+
+:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation [data-testid="button-confirm-series-restart"]:hover {
+  background: var(--ui-adaptive-reset-hover);
+}
+
+@media (max-width: 600px) {
+  :root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation .addition-choice-row {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option strong,
+  :root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation button {
+    transition: none;
+  }
 }

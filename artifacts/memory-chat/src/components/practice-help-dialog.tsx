@@ -7,6 +7,7 @@ type Operation = "addition" | "subtraction" | "multiplication" | "division";
 type PracticeHelpDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
   operation: Operation;
   left: number;
   right: number;
@@ -547,6 +548,7 @@ function getMethodDescription(
 export default function PracticeHelpDialog({
   open,
   onOpenChange,
+  onCloseAutoFocus,
   operation,
   left,
   right,
@@ -587,6 +589,7 @@ export default function PracticeHelpDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="practice-help-overlay" />
         <Dialog.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           className="practice-help-dialog"
           id="active-practice-help"
           aria-describedby="practice-help-description"
@@ -636,7 +639,7 @@ export default function PracticeHelpDialog({
           </div>
 
           <p className="practice-help-note">
-            Подсказка приостанавливает занятие. Верный ответ засчитывается автоматически; <kbd>Enter</kbd> пропускает пример.
+            Подсказка приостанавливает занятие. Для подтверждения ответа нажмите Ответить или <kbd>Enter</kbd>. Для пропуска нажмите Пропустить.
           </p>
         </Dialog.Content>
       </Dialog.Portal>
