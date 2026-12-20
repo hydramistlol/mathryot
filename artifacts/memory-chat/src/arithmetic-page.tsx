@@ -1,0 +1,941 @@
+import { useTrainingInput } from "./arithmetic/use-training-input";
+import { usePracticeClock } from "./arithmetic/use-practice-clock";
+import { DifficultyDisplay } from "./arithmetic/difficulty-display";
+import { SettingsScreen } from "./arithmetic/settings-screen";
+import { AnswerForm } from "./arithmetic/answer-form";
+import { useProgress } from "./arithmetic/use-progress";
+import "./settings-redesign.css";
+import "./addition-settings-refined.css";
+import "./addition-workbench.css";
+import { useStoredSession } from "./arithmetic/use-stored-session";
+import type { ResultStore } from "./arithmetic/result-store";
+import {
+  clearStoredPracticeSession,
+  pauseStoredSession,
+  practiceSessionStorageKey,
+  type StoredPracticeSession,
+} from "./arithmetic/session";
+import {
+  type SeriesStage,
+  type SettingsState,
+  settingsNoticeText,
+  type SettingsNotice,
+  countResultsByOperation,
+  getSeriesProgress,
+  makeSeriesPlan,
+  restrictToOperation,
+  operationNames,
+  operations,
+  initialSettings,
+  readSettings,
+  problemSettingsKey,
+  formatClock,
+} from "./arithmetic/settings";
+import { formatMathNumber, getProblemExpression } from "./arithmetic/preview";
+import { emptyMemory, mastery, memoryKey, memoryTask, recordFact } from "./lib/multiplication-memory";
+import { PauseStats, type ChangeNotice } from "./components/training-progress";
+import { comfortable, continuousExercise, levelTitle, progressStatus } from "./lib/adaptive-practice";
+import ThemeToggle from "./components/theme-toggle";
+import { useTheme } from "./theme/useTheme";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, CircleHelp, Pause, Play, Settings, TriangleAlert } from "lucide-react";
+import { Link } from "wouter";
+import type { ExerciseResult } from "./components/session-results";
+import {
+  createGeneratorHistory,
+  nextProblem as makeNextExercise,
+  rememberGeneratedProblem,
+  restoreGenerator,
+  snapshotGenerator,
+} from "./lib/arithmetic-generator";
+import type { GeneratorHistory, Operation, Problem, ProductTask } from "./lib/arithmetic-generator";
+import { adaptivePlan, newAdaptiveProgress, recordAdaptiveAnswer } from "./lib/adaptive-practice";
+
+const TrainingScreen = lazy(() => import("./arithmetic/training-screen"));
+const PracticeHelpDialog = lazy(() => import("./components/practice-help-dialog"));
+const SessionResults = lazy(() =>
+  import("./components/session-results").then((module) => ({
+    default: module.SessionResults,
+  })),
+);
+
+const settingsPanelQueryKey = "panel";
+
+/** Восстанавливает открытое состояние панели настроек после перезагрузки страницы. */
+function hasSettingsPanelQuery() {
+  return new URLSearchParams(window.location.search).get(settingsPanelQueryKey) === "settings";
+}
+
+/** Обновляет адрес панели без добавления лишней записи в историю браузера. */
+function syncSettingsPanelQuery(open: boolean) {
+  const url = new URL(window.location.href);
+  if (open) {
+    url.searchParams.set(settingsPanelQueryKey, "settings");
+  } else {
+    url.searchParams.delete(settingsPanelQueryKey);
+  }
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+/**
+ * Управляет настройками и ходом арифметической тренировки.
+ * Принимает данные через браузерное хранилище и действия пользователя;
+ * возвращает экран подготовки, настроек или решения примеров.
+ */
+export default function ArithmeticPage() {
+  const { store, session, failed, discard } = useStoredSession();
+  if (failed)
+    return (
+      <div role="alert" className="p-6">
+        Не удалось загрузить сохранённые результаты. Обновите страницу для повторной попытки.
+        <button className="block mt-4" onClick={discard}>
+          Начать заново без этой тренировки
+        </button>
+      </div>
+    );
+  if (session === undefined) return <span role="status">Загрузка…</span>;
+  return <ArithmeticSession store={store} restoredPracticeSession={session} />;
+}
+
+function ArithmeticSession({
+  store,
+  restoredPracticeSession,
+}: {
+  store: ResultStore;
+  restoredPracticeSession: StoredPracticeSession | null;
+}) {
+  const [saveFailed, setSaveFailed] = useState(false);
+  const { theme } = useTheme();
+  const isDarkTheme = theme === "dark";
+  // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
+
+  const shouldRestoreSettingsOpen =
+    !restoredPracticeSession?.completed && !restoredPracticeSession?.leftPage && hasSettingsPanelQuery();
+  const [savedSettings, setSavedSettings] = useState<SettingsState>(
+    () => restoredPracticeSession?.settings ?? readSettings(),
+  );
+  const [draftSettings, setDraftSettings] = useState<SettingsState | null>(null);
+  const settings = draftSettings ?? savedSettings;
+  const settingsRef = useRef(savedSettings);
+  const { memory, adaptiveProfiles, refreshProfiles, saveProfiles, saveFacts, progressSaveFailed } = useProgress();
+  const assisted = useRef(restoredPracticeSession?.assisted === true);
+  const adaptiveExercise = useRef(restoredPracticeSession?.adaptiveExercise);
+  const [changeNotice, setChangeNotice] = useState<ChangeNotice | null>(null);
+  useEffect(() => {
+    if (!changeNotice) return;
+    const timeout = window.setTimeout(() => setChangeNotice(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [changeNotice]);
+  const [difficultyNotice, setDifficultyNotice] = useState<{ operation: Operation; text: string } | null>(null);
+  useEffect(() => {
+    if (!difficultyNotice) return;
+    const timeout = window.setTimeout(() => setDifficultyNotice(null), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [difficultyNotice]);
+  const [settingsSaveError, setSettingsSaveError] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState<SettingsNotice>("");
+  const isResetNotice = settingsNotice === "resetApplied";
+  useEffect(() => {
+    if (!settingsNotice) return;
+    const timeout = window.setTimeout(() => setSettingsNotice(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [settingsNotice]);
+
+  const [settingsOpen, setSettingsOpen] = useState(shouldRestoreSettingsOpen || !restoredPracticeSession);
+  const [helpRequested, setHelpRequested] = useState(false);
+  const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
+  const resumeAfterPracticeHelpRef = useRef(false);
+  const [selectedTab, setSelectedTab] = useState<Operation>("addition");
+
+  const [productPreviewTask, setProductPreviewTask] = useState<ProductTask>("result");
+
+  const selectedAdaptive = settings.adaptive[selectedTab];
+
+  const [started, setStarted] = useState(() =>
+    Boolean(restoredPracticeSession && !restoredPracticeSession.completed),
+  );
+  const [paused, setPaused] = useState(() => restoredPracticeSession?.paused ?? false);
+  const [sessionComplete, setSessionComplete] = useState(restoredPracticeSession?.completed ?? false);
+  useEffect(() => {
+    if (sessionComplete) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [sessionComplete]);
+  const [seriesPlan, setSeriesPlan] = useState<SeriesStage[]>(() => restoredPracticeSession?.seriesPlan ?? []);
+  const [results, setResults] = useState<ExerciseResult[]>(() => restoredPracticeSession?.results ?? []);
+  const [seriesStartIndex, setSeriesStartIndex] = useState(restoredPracticeSession?.seriesStartIndex ?? 0);
+  const seriesResults = useMemo(
+    () => (seriesStartIndex ? results.slice(seriesStartIndex) : results),
+    [results, seriesStartIndex],
+  );
+  const completedByOperation = useMemo(() => countResultsByOperation(seriesResults), [seriesResults]);
+  const [correct, setCorrect] = useState(() => restoredPracticeSession?.correct ?? 0);
+  const [incorrect, setIncorrect] = useState(() => restoredPracticeSession?.incorrect ?? 0);
+  const problemHistoryRef = useRef<GeneratorHistory | null>(null);
+  if (!problemHistoryRef.current || !(problemHistoryRef.current.pools instanceof Map)) {
+    problemHistoryRef.current = restoreGenerator(restoredPracticeSession?.generatorHistory);
+  }
+  const restoredProblemSeededRef = useRef(false);
+  if (restoredPracticeSession && !restoredProblemSeededRef.current) {
+    if (!restoredPracticeSession.generatorHistory) {
+      rememberGeneratedProblem(restoredPracticeSession.problem, problemHistoryRef.current);
+    }
+    restoredProblemSeededRef.current = true;
+  }
+  const [problem, setProblem] = useState<Problem>(
+    () => restoredPracticeSession?.problem ?? makeNextExercise(initialSettings, createGeneratorHistory()),
+  );
+  const generatorHistorySnapshot = useMemo(() => snapshotGenerator(problemHistoryRef.current!), [problem]);
+  const [answer, setAnswer] = useState(() => restoredPracticeSession?.answer ?? "");
+  const resumeAfterSettingsRef = useRef(
+    shouldRestoreSettingsOpen ? (restoredPracticeSession?.resumeAfterSettings ?? false) : false,
+  );
+
+  // Reconcile a restored exercise only once, before the first interactive frame.
+  const restoredChecked = useRef(false);
+  useLayoutEffect(() => {
+    if (restoredChecked.current || !restoredPracticeSession || sessionComplete) return;
+    restoredChecked.current = true;
+    if (restoredPracticeSession.leftPage && hasSettingsPanelQuery()) syncSettingsPanelQuery(false);
+    const plan = makeSeriesPlan(savedSettings);
+    const samePlan = JSON.stringify(plan) === JSON.stringify(seriesPlan);
+    const operation = restoredPracticeSession.problem.operation;
+    const expected = adaptivePlan(savedSettings, operation, savedSettings.adaptive[operation]);
+    const sameGeneration =
+      restoredPracticeSession.generation !== undefined
+        ? restoredPracticeSession.generation === problemSettingsKey(restrictToOperation(savedSettings, operation))
+        : restoredPracticeSession.adaptiveExercise?.key === expected?.key;
+    if (samePlan && sameGeneration && savedSettings.enabled[operation]) return;
+    if (!samePlan) setSeriesPlan(plan);
+    const stage = getSeriesProgress(plan, completedByOperation)?.stage;
+    if (plan.length && !stage) {
+      endSeries();
+      return;
+    }
+    problemHistoryRef.current!.pendingOperations = undefined;
+    advanceToNextProblem(stage?.operation, savedSettings);
+  }, [restoredPracticeSession, sessionComplete, savedSettings, seriesPlan, completedByOperation]);
+
+  // Синхронизирует актуальные настройки для отложенных обработчиков.
+  useLayoutEffect(() => {
+    settingsRef.current = savedSettings;
+  }, [savedSettings]);
+
+  const { hasTouchKeypad, inputRef, hasUserFocusedAnswerRef } = useTrainingInput({
+    started,
+    paused,
+    settingsOpen,
+    practiceHelpOpen,
+    settings,
+    problem,
+    setPaused,
+  });
+  const {
+    elapsed,
+    remaining,
+    resetProblemClock,
+    resetSessionClock,
+    setAnswerTimeRemaining,
+    sessionMs,
+    problemMs,
+    deadlineMs,
+  } = usePracticeClock(restoredPracticeSession, savedSettings, problem, started && !paused && !settingsOpen, () =>
+    completeCurrentProblem(false, null, "timeout"),
+  );
+
+  // Сохраняет прогресс текущей тренировки, чтобы восстановить его после обновления страницы.
+  useEffect(() => {
+    if (!started && !sessionComplete) {
+      clearStoredPracticeSession();
+      try {
+        store.clear();
+      } catch {
+        /* Storage is disabled. */
+      }
+      if (saveFailed) setSaveFailed(false);
+      return;
+    }
+
+    const activeMs = sessionMs();
+    const snapshot: StoredPracticeSession = {
+      version: 1,
+      started: true,
+      completed: sessionComplete,
+      paused: paused && !resumeAfterPracticeHelpRef.current,
+      resumeAfterSettings: settingsOpen && resumeAfterSettingsRef.current,
+      problem,
+      answer,
+      elapsed: activeMs / 1000,
+      remaining: Math.max(0, deadlineMs() - activeMs) / 1000,
+      answerLimit: savedSettings.answerTimes[problem.operation],
+      generation: problemSettingsKey(restrictToOperation(savedSettings, problem.operation)),
+      assisted: assisted.current,
+      correct,
+      incorrect,
+
+      seriesPlan: seriesPlan.length ? seriesPlan : undefined,
+      seriesStartIndex,
+      problemMilliseconds: problemMs(),
+      adaptiveExercise: adaptiveExercise.current,
+    };
+    try {
+      store.save(results, generatorHistorySnapshot, savedSettings, (history) => {
+        sessionStorage.setItem(practiceSessionStorageKey, JSON.stringify({ ...snapshot, history }));
+      });
+      if (saveFailed) setSaveFailed(false);
+    } catch {
+      if (!saveFailed) setSaveFailed(true);
+    }
+  }, [
+    started,
+    sessionComplete,
+    paused,
+    settingsOpen,
+    practiceHelpOpen,
+    savedSettings,
+    problem,
+    answer,
+    elapsed,
+    remaining,
+    correct,
+    incorrect,
+    seriesPlan,
+    results,
+    seriesStartIndex,
+    generatorHistorySnapshot,
+  ]);
+
+  useEffect(() => pauseStoredSession, []);
+
+  // Вычисляет подписи, прогресс и признаки, зависящие от текущих настроек и примера.
+
+  const seriesProgress = getSeriesProgress(seriesPlan, completedByOperation);
+  const isSeries = seriesPlan.length > 0;
+  const currentAnswerTime = settings.answerTimes[problem.operation];
+  const answerDuration = currentAnswerTime ?? 30;
+  const progress = currentAnswerTime === null ? 1 : Math.max(0, Math.min(1, remaining / answerDuration));
+  const enabledOperationCount = operations.filter((operation) => settings.enabled[operation]).length;
+  const hasEnabledOperation = enabledOperationCount > 0;
+
+  function openSettings() {
+    setSettingsNotice("");
+    resumeAfterSettingsRef.current = started && !paused;
+    if (started && !paused) setPaused(true);
+    syncSettingsPanelQuery(true);
+    setSettingsOpen(true);
+  }
+
+  function closeSettings(resume = true, keepOpen = false) {
+    setDraftSettings(null);
+    setSettingsSaveError(false);
+
+    syncSettingsPanelQuery(keepOpen);
+    setSettingsOpen(keepOpen);
+    if (resume && resumeAfterSettingsRef.current) setPaused(false);
+    resumeAfterSettingsRef.current = false;
+  }
+
+  const unavailableAdaptiveOperation = useMemo(
+    () =>
+      operations.find(
+        (operation) =>
+          settings.enabled[operation] &&
+          adaptivePlan(settings, operation, settings.adaptive[operation])?.levels.length === 0,
+      ),
+    [settings],
+  );
+
+  function persistSettings() {
+    if (unavailableAdaptiveOperation) return false;
+    try {
+      localStorage.setItem("masikov-settings", JSON.stringify(settings));
+    } catch {
+      setSettingsSaveError(true);
+      return false;
+    }
+
+    const resetOperations = operations.filter(
+      (operation) => settings.adaptive[operation].reset !== savedSettings.adaptive[operation].reset,
+    );
+    if (resetOperations.length) {
+      refreshProfiles();
+      if (resetOperations.includes("multiplication")) {
+        memory.current = emptyMemory();
+        saveFacts();
+      }
+      adaptiveProfiles.current = Object.fromEntries(
+        Object.entries(adaptiveProfiles.current).filter(
+          ([key]) => !resetOperations.some((operation) => key.startsWith(`${operation}:`)),
+        ),
+      );
+      saveProfiles();
+    }
+    setSavedSettings(settings);
+    setSettingsNotice(resetOperations.length ? "resetApplied" : "saved");
+    return true;
+  }
+
+  function saveSettings() {
+    if (!persistSettings()) return;
+    setPaused(false);
+    if (!draftSettings) {
+      closeSettings();
+      return;
+    }
+    if (seriesPlan.length > 0 && !settings.seriesEnabled) {
+      closeSettings(false);
+      beginSession();
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+
+    if (operations.some((op) => settings.enabled[op] !== savedSettings.enabled[op])) {
+      problemHistoryRef.current!.pendingOperations = undefined;
+    }
+    const nextPlan = makeSeriesPlan(settings);
+    const enteringSeries = nextPlan.length > 0 && seriesPlan.length === 0;
+    const nextStage = enteringSeries ? nextPlan[0] : getSeriesProgress(nextPlan, completedByOperation)?.stage;
+    if (enteringSeries) setSeriesStartIndex(results.length);
+    setSeriesPlan(nextPlan);
+    if (nextPlan.length && !nextStage) {
+      endSeries();
+      closeSettings(false);
+      return;
+    }
+
+    const operation = problem.operation;
+    const canKeepProblem =
+      !enteringSeries &&
+      settings.enabled[operation] &&
+      (!nextStage || nextStage.operation === operation) &&
+      problemSettingsKey(restrictToOperation(settings, operation)) ===
+        problemSettingsKey(restrictToOperation(savedSettings, operation));
+    if (!canKeepProblem) {
+      advanceToNextProblem(nextStage?.operation, settings);
+    } else if (settings.answerTimes[operation] !== savedSettings.answerTimes[operation]) {
+      setAnswerTimeRemaining(settings.answerTimes[operation] ?? 30);
+    }
+    closeSettings();
+  }
+
+  /** Открывает подсказку на паузе и при закрытии восстанавливает прежнее состояние занятия. */
+  function setPracticeHelpDialogOpen(open: boolean) {
+    if (open === practiceHelpOpen) return;
+    if (open) {
+      setHelpRequested(true);
+      assisted.current = true;
+      resumeAfterPracticeHelpRef.current = started && !paused;
+      if (resumeAfterPracticeHelpRef.current) setPaused(true);
+      setPracticeHelpOpen(true);
+      return;
+    }
+
+    setPracticeHelpOpen(false);
+    if (resumeAfterPracticeHelpRef.current) setPaused(false);
+    resumeAfterPracticeHelpRef.current = false;
+  }
+
+  /** Начинает занятие или снимает паузу, если сессия уже создана. */
+  function startSession() {
+    if (started) {
+      setPaused(false);
+      return;
+    }
+    beginSession();
+  }
+
+  function generatePracticeProblem(config: SettingsState) {
+    assisted.current = false;
+    refreshProfiles();
+    adaptiveExercise.current = undefined;
+    return makeNextExercise(config, problemHistoryRef.current!, (operation) => {
+      if (operation === "multiplication" && config.adaptive.multiplication.enabled) {
+        const task = memoryTask(config, problemHistoryRef.current!, memory.current);
+        if (task) return task;
+      }
+      const plan = adaptivePlan(config, operation, config.adaptive[operation]);
+      if (!plan?.levels.length) return undefined;
+      const stored = adaptiveProfiles.current[plan.key];
+      const progress = stored && stored.index < plan.levels.length ? stored : newAdaptiveProgress();
+      const exercise = continuousExercise(plan.levels, plan.key, progress);
+      if (progress.shown !== exercise.base) {
+        if (progress.shown !== undefined)
+          setDifficultyNotice({
+            operation,
+            text: exercise.base > progress.shown ? "Сложность повышена" : "Сложность снижена",
+          });
+        adaptiveProfiles.current = {
+          ...adaptiveProfiles.current,
+          [plan.key]: { ...progress, shown: exercise.base },
+        };
+        saveProfiles();
+      }
+      adaptiveExercise.current = exercise;
+      return plan.levels[exercise.index].settings;
+    });
+  }
+
+  function beginSession() {
+    if (!hasEnabledOperation || unavailableAdaptiveOperation) return;
+    problemHistoryRef.current = createGeneratorHistory();
+    const plan = makeSeriesPlan(settings);
+    const firstSettings = plan[0] ? restrictToOperation(settings, plan[0].operation) : settings;
+    setChangeNotice(null);
+    setDifficultyNotice(null);
+    const firstProblem = generatePracticeProblem(firstSettings);
+    resetProblemClock();
+    setSeriesPlan(plan);
+    setResults([]);
+    setSeriesStartIndex(0);
+    setProblem(firstProblem);
+    setCorrect(0);
+    setIncorrect(0);
+    resetSessionClock();
+    setSessionComplete(false);
+    setAnswerTimeRemaining(settings.answerTimes[firstProblem.operation] ?? 30);
+    setAnswer("");
+    setStarted(true);
+    setPaused(false);
+  }
+
+  function startFromSettings() {
+    if (!hasEnabledOperation || (draftSettings && !persistSettings())) return;
+    closeSettings(false);
+    startSession();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function restartSeriesFromSettings() {
+    if (!settings.seriesEnabled || !hasEnabledOperation) return;
+    if (draftSettings && !persistSettings()) return;
+    closeSettings(false);
+    beginSession();
+    setSettingsNotice((notice) => (notice === "resetApplied" ? notice : "restarted"));
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function finishSeries() {
+    setSessionComplete(false);
+    setSeriesPlan([]);
+    setResults([]);
+    setSeriesStartIndex(0);
+    resetSessionClock();
+    openSettings();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  /** Генерирует следующий пример по последним настройкам и обновляет таймер ответа. */
+  function advanceToNextProblem(operation?: Operation, currentSettings = settingsRef.current) {
+    const nextProblem = generatePracticeProblem(
+      operation ? restrictToOperation(currentSettings, operation) : currentSettings,
+    );
+    resetProblemClock();
+    setProblem(nextProblem);
+    setAnswer("");
+    setAnswerTimeRemaining(currentSettings.answerTimes[nextProblem.operation] ?? 30);
+  }
+
+  function endSeries() {
+    setAnswer("");
+    setStarted(false);
+    setPaused(false);
+    setSessionComplete(true);
+  }
+
+  function completeCurrentProblem(
+    isCorrect: boolean,
+    submittedAnswer: string | null,
+    unanswered?: ExerciseResult["unanswered"],
+  ) {
+    if (settings.answerTimes[problem.operation] !== null && sessionMs() >= deadlineMs()) {
+      isCorrect = false;
+      submittedAnswer = null;
+      unanswered = "timeout";
+    }
+    const milliseconds = problemMs();
+    let adaptive: ExerciseResult["adaptive"];
+    const exercise = adaptiveExercise.current;
+    setChangeNotice(null);
+    if (factKey) {
+      refreshProfiles();
+      memory.current = recordFact(memory.current, factKey, isCorrect, assisted.current);
+      saveFacts();
+      const summary = mastery(memory.current, savedSettings.multiplication.tables, factKey);
+      adaptive = {
+        key: factKey.includes("method:") ? factKey : "multiplication:tables",
+        before: 0,
+        after: 0,
+        from: summary.title,
+        to: summary.title,
+        status: summary.value,
+      };
+    } else if (exercise?.key.startsWith(`${problem.operation}:`)) {
+      refreshProfiles();
+      const previous = adaptiveProfiles.current[exercise.key];
+      const sample = {
+        correct: isCorrect,
+        ms: milliseconds,
+        format: `${exercise.index}:${problem.poolKey ?? ""}:${problem.missingAddendIndex ?? "result"}`,
+      };
+      const current = recordAdaptiveAnswer(previous, exercise, sample, assisted.current);
+      if (
+        isDarkTheme &&
+        activeAdaptivePlan?.key === exercise.key &&
+        activeAdaptivePlan.levels[exercise.base] &&
+        activeAdaptivePlan.levels[current.index]
+      ) {
+        const { levels } = activeAdaptivePlan;
+        adaptive = {
+          key: exercise.key,
+          before: exercise.base,
+          after: current.index,
+          from: levelTitle(levels[exercise.base]),
+          to: levelTitle(levels[current.index]),
+          status: progressStatus(levels, current),
+        };
+        if (
+          previous &&
+          current !== previous &&
+          (current.index !== previous.index || (exercise.probe && previous.probes.length === 2))
+        ) {
+          setChangeNotice({
+            key: exercise.key,
+            kind: current.index > previous.index ? "up" : current.index < previous.index ? "down" : "stay",
+            checks: exercise.probe
+              ? [...previous.probes, sample].map((item) => comfortable(item, previous.pace))
+              : [],
+          });
+        }
+      }
+      if (current !== previous) {
+        adaptiveProfiles.current = { ...adaptiveProfiles.current, [exercise.key]: current };
+        saveProfiles();
+      }
+    }
+    if (isCorrect) setCorrect((value) => value + 1);
+    else setIncorrect((value) => value + 1);
+
+    setResults([
+      ...results,
+      {
+        problem,
+        answer: submittedAnswer,
+        correct: isCorrect,
+        assisted: assisted.current,
+        milliseconds,
+        unanswered,
+        adaptive,
+      },
+    ]);
+    if (seriesPlan.length) {
+      const counts = { ...completedByOperation, [problem.operation]: completedByOperation[problem.operation] + 1 };
+      const next = getSeriesProgress(seriesPlan, counts);
+      if (!next) {
+        endSeries();
+        return;
+      }
+      advanceToNextProblem(next.stage.operation);
+      return;
+    }
+    advanceToNextProblem();
+  }
+
+  const savedAdaptiveReset = savedSettings.adaptive[selectedTab].reset;
+  const adaptiveResetPending = selectedAdaptive.reset !== savedAdaptiveReset;
+  const hasAdaptiveProgress = Object.entries(adaptiveProfiles.current).some(
+    ([key, progress]) =>
+      key.startsWith(`${selectedTab}:`) &&
+      (progress.index > 0 ||
+        progress.recent.length > 0 ||
+        progress.probes.length > 0 ||
+        Object.values(progress.pace).some((times) => times.length > 0)),
+  );
+  const canResetAdaptiveProgress =
+    !adaptiveResetPending &&
+    (hasAdaptiveProgress || (selectedTab === "multiplication" && memory.current.turn > 0));
+
+  const factKey = savedSettings.adaptive.multiplication.enabled ? memoryKey(problem) : undefined;
+  const factProgress = factKey ? mastery(memory.current, savedSettings.multiplication.tables, factKey) : null;
+  const activeAdaptivePlan = useMemo(
+    () => adaptivePlan(savedSettings, problem.operation, savedSettings.adaptive[problem.operation]),
+    [savedSettings, problem.operation],
+  );
+
+  // Разметка меняется между настройками, активной тренировкой и итогами.
+  return (
+    <main
+      className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined" : ""} ${settingsOpen || started || sessionComplete ? "arithmetic-settings-page" : ""} ${started && !settingsOpen ? "is-practicing" : ""}`}
+    >
+      <header className="topbar">
+        <Link className="brand" href="/" aria-label="Masikov — на главную" data-testid="text-brand">
+          Masikov
+        </Link>
+        <nav className="nav-links" aria-label="Главное меню">
+          <Link className="nav-item active" href="/math" data-testid="text-nav-math">
+            Математика
+          </Link>
+          <span className="nav-item" data-testid="text-nav-help">
+            Справка
+          </span>
+          <span className="nav-item" data-testid="text-nav-subscription">
+            Подписка
+          </span>
+        </nav>
+        <div className="header-account">
+          <ThemeToggle />
+          <span className="login-label" data-testid="text-login">
+            Войти
+          </span>
+        </div>
+      </header>
+
+      <div role="status" className="settings-save-status">
+        {settingsNotice && (
+          <span className={`settings-save-confirmation${isResetNotice ? " is-warning" : ""}`}>
+            {isResetNotice ? (
+              <TriangleAlert size={17} aria-hidden="true" />
+            ) : (
+              <Check size={17} aria-hidden="true" />
+            )}
+            {settingsNoticeText[settingsNotice]}
+          </span>
+        )}
+      </div>
+
+      {progressSaveFailed && (
+        <p role="alert" className="text-warning">
+          Не удалось сохранить прогресс сложности. Можно продолжать тренировку. Повторим сохранение автоматически.
+        </p>
+      )}
+      {saveFailed && (
+        <p role="alert" className="text-warning">
+          Не удалось сохранить тренировку. После обновления страницы часть результатов может потеряться.
+        </p>
+      )}
+      {settingsOpen ? (
+        <SettingsScreen
+          settings={settings}
+          setDraftSettings={setDraftSettings}
+          selectedTab={selectedTab}
+          setSelectedTab={setSelectedTab}
+          productPreviewTask={productPreviewTask}
+          setProductPreviewTask={setProductPreviewTask}
+          started={started}
+          isSeries={isSeries}
+          isDarkTheme={isDarkTheme}
+          hasResults={results.length > 0}
+          completedByOperation={completedByOperation}
+          seriesProgress={seriesProgress}
+          canResetAdaptiveProgress={canResetAdaptiveProgress}
+          settingsSaveError={settingsSaveError}
+          hasDraft={Boolean(draftSettings)}
+          unavailableAdaptiveOperation={unavailableAdaptiveOperation}
+          closeSettings={closeSettings}
+          endSeries={endSeries}
+          restartSeriesFromSettings={restartSeriesFromSettings}
+          startFromSettings={startFromSettings}
+          saveSettings={saveSettings}
+        />
+      ) : sessionComplete ? (
+        <Suspense fallback={<span role="status">Загрузка результатов…</span>}>
+          <SessionResults
+            results={seriesResults}
+            unlimitedTime={!isSeries ? elapsed : undefined}
+            operationNames={operationNames}
+            getExpression={getProblemExpression}
+            formatNumber={formatMathNumber}
+            formatClock={formatClock}
+            onRestart={startSession}
+            onFinish={finishSeries}
+          />
+        </Suspense>
+      ) : started ? (
+        /* Активная сессия: текущий пример, ввод ответа, счёт и пауза. */
+        <TrainingScreen
+          isSeries={isSeries}
+          isDarkTheme={isDarkTheme}
+          seriesProgress={seriesProgress}
+          questionNumber={correct + incorrect + 1}
+        >
+          <DifficultyDisplay
+            problem={problem}
+            savedSettings={savedSettings}
+            isDarkTheme={isDarkTheme}
+            activeAdaptivePlan={activeAdaptivePlan}
+            activeAdaptive={adaptiveExercise.current}
+            profiles={adaptiveProfiles.current}
+            factProgress={factProgress}
+            changeNotice={changeNotice}
+            difficultyNotice={difficultyNotice}
+          />
+          <div className="quiet-main">
+            <div className="quiet-context">
+              <button
+                className="quiet-tool quiet-touch-pause"
+                type="button"
+                disabled={!hasEnabledOperation}
+                onClick={() => setPaused((value) => !value)}
+                aria-keyshortcuts="Space"
+                data-testid="button-session-toggle"
+              >
+                {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+                <span>{paused ? "Продолжить" : "Пауза"}</span>
+              </button>
+              {!isDarkTheme && (
+                <div className="quiet-status-group">
+                  <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
+                    <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
+                  </span>
+                </div>
+              )}
+              <div className="quiet-tools">
+                <button
+                  className="quiet-tool"
+                  type="button"
+                  aria-label="Настройки"
+                  onClick={() => {
+                    setPracticeHelpDialogOpen(false);
+                    openSettings();
+                  }}
+                  data-testid="button-settings"
+                >
+                  <Settings size={17} aria-hidden="true" /> <span>Настройки</span>
+                </button>
+                {!isSeries && (
+                  <div className="quiet-tool-wrap">
+                    <button
+                      className={`quiet-tool ${practiceHelpOpen ? "is-open" : ""}`}
+                      type="button"
+                      aria-label="Подсказка по ответу"
+                      aria-expanded={practiceHelpOpen}
+                      aria-controls="active-practice-help"
+                      onClick={() => setPracticeHelpDialogOpen(true)}
+                      data-testid="button-practice-help"
+                    >
+                      <CircleHelp size={17} aria-hidden="true" /> <span data-testid="text-hint">Подсказка</span>
+                    </button>
+                    {helpRequested && (
+                      <Suspense fallback={<span role="status">Загрузка подсказки…</span>}>
+                        <PracticeHelpDialog
+                          open={practiceHelpOpen}
+                          onCloseAutoFocus={(event) => {
+                            if (!inputRef.current || paused || hasTouchKeypad) return;
+                            event.preventDefault();
+                            inputRef.current.focus({ preventScroll: true });
+                          }}
+                          onOpenChange={setPracticeHelpDialogOpen}
+                          operation={problem.operation}
+                          left={problem.left}
+                          right={problem.right}
+                          answer={problem.answer}
+                          terms={problem.terms}
+                          missingAddendIndex={problem.missingAddendIndex}
+                        />
+                      </Suspense>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <section
+              className={`quiet-exercise${isSeries ? " quiet-exercise-series" : ""}${paused ? " is-paused" : ""}`}
+              aria-label="Текущий пример"
+              tabIndex={-1}
+            >
+              {currentAnswerTime !== null && (
+                <div
+                  className="quiet-countdown"
+                  data-testid="answer-countdown"
+                  aria-label="Оставшееся время на ответ"
+                >
+                  <div className="quiet-countdown-copy">
+                    <span>На этот пример</span>
+                    <strong data-testid="text-answer-time-left">
+                      {remaining}
+                      <small>с</small>
+                    </strong>
+                  </div>
+                  <div
+                    className="quiet-countdown-track"
+                    role="progressbar"
+                    aria-label="Оставшееся время на ответ"
+                    aria-valuemin={0}
+                    aria-valuemax={answerDuration}
+                    aria-valuenow={remaining}
+                  >
+                    <span style={{ transform: `scaleX(${progress})` }} data-testid="progress-answer-time" />
+                  </div>
+                </div>
+              )}
+
+              <AnswerForm
+                problem={problem}
+                answer={answer}
+                setAnswer={setAnswer}
+                paused={paused}
+                isDarkTheme={isDarkTheme}
+                hasTouchKeypad={hasTouchKeypad}
+                inputRef={inputRef}
+                hasUserFocusedAnswerRef={hasUserFocusedAnswerRef}
+                completeCurrentProblem={completeCurrentProblem}
+              />
+              {paused &&
+                (isDarkTheme ? (
+                  <div className="quiet-pause-panel" tabIndex={-1}>
+                    <h2>На паузе</h2>
+                    {!isSeries && (
+                      <PauseStats
+                        correct={correct}
+                        assisted={results.filter((row) => row.correct && row.assisted).length}
+                        incorrect={incorrect}
+                        time={formatClock(elapsed)}
+                        resume={() => setPaused(false)}
+                        finish={endSeries}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <div className="quiet-pause-veil" aria-hidden="true">
+                    На паузе
+                  </div>
+                ))}
+            </section>
+
+            <section className="quiet-dock" aria-label="Ход занятия">
+              <div className="quiet-dock-session">
+                <span className="quiet-dock-label">Время занятия</span>
+                <div className="quiet-elapsed">
+                  <strong data-testid="text-session-time">{formatClock(elapsed)}</strong>
+                </div>
+              </div>
+              {isDarkTheme && !isSeries && (
+                <div className="quiet-dock-session">
+                  <span className="quiet-dock-label">Выполнено</span>
+                  <div className="quiet-elapsed">
+                    <strong>{results.length}</strong>
+                  </div>
+                </div>
+              )}
+              <div className="quiet-dock-note">
+                {!paused && (
+                  <span className="quiet-enter-hint">
+                    <kbd>Enter</kbd> — ответ
+                  </span>
+                )}
+                {isDarkTheme && !isSeries ? (
+                  <button className="training-space" type="button" onClick={() => setPaused(!paused)}>
+                    <kbd>Пробел</kbd> — {paused ? "продолжить" : "пауза"}
+                  </button>
+                ) : (
+                  <>
+                    <kbd>Пробел</kbd>
+                    <span> — {paused ? "продолжить" : "пауза"}</span>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+        </TrainingScreen>
+      ) : null}
+    </main>
+  );
+}

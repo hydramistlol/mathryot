@@ -13,7 +13,7 @@ export default function MathCategoriesPage() {
   return (
     <main className="memory-page masikov-refined math-categories-page">
       <header className="topbar">
-        <Link className="brand" href="/" aria-label="На главную" data-testid="text-brand">
+        <Link className="brand" href="/" aria-label="Masikov — на главную" data-testid="text-brand">
           Masikov
         </Link>
         <nav className="nav-links" aria-label="Главное меню">

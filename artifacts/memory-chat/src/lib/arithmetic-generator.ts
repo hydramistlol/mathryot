@@ -36,6 +36,7 @@ export type ProductTask = "result" | "mixed" | "missing-left" | "missing-right" 
 
 export type GeneratorSettings = {
   adaptiveDigits?: number;
+  tableLeft?: number;
   enabled: Record<Operation, boolean>;
   ranges: Record<Operation, RangeKey>;
   multiplication: MultiplicationSettings;
@@ -199,7 +200,7 @@ function shuffle<T>(history: GeneratorHistory, values: T[]) {
 }
 
 /** Shuffle bags balance modes without a fixed repeating order. */
-function choice(history: GeneratorHistory, key: string, values: string[], avoidConsecutive = true) {
+export function choice(history: GeneratorHistory, key: string, values: string[], avoidConsecutive = true) {
   if (!values.length) throw new Error(`No choices for ${key}`);
   const deckKey = `${key}:${[...values].sort().join(",")}`;
   let deck = history.decks.get(deckKey);
@@ -797,7 +798,8 @@ function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Pro
   if (!candidates.length) throw new Error(`Нет допустимых примеров: ${plan.key}`);
   const notSeen = candidates.filter((problem) => !history.seenKeys.has(exerciseKey(problem)));
   if (notSeen.length) candidates = notSeen;
-  const notRecentlyShown = candidates.filter((problem) => !history.recentKeys.includes(exerciseKey(problem)));
+  const recentKeys = new Set(history.recentKeys);
+  const notRecentlyShown = candidates.filter((problem) => !recentKeys.has(exerciseKey(problem)));
   let available = notRecentlyShown.length ? notRecentlyShown : candidates;
   const operationAnswers = history.operationAnswers.get(plan.operation) ?? [];
   const lastAnswer = operationAnswers.at(-1);
@@ -822,9 +824,11 @@ function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Pro
     if (urgent.length) available = urgent;
   }
   // Quality floor precedes balancing. A rare answer never justifies a trivial exercise.
-  const bestQuality = Math.min(...available.map(operandQuality));
-  available = available.filter((problem) => operandQuality(problem) <= bestQuality + 4);
-  const freshResults = available.filter((problem) => !recentResults.slice(-5).includes(displayedResult(problem)));
+  const qualities = available.map(operandQuality);
+  const bestQuality = Math.min(...qualities);
+  available = available.filter((_, index) => qualities[index] <= bestQuality + 4);
+  const lastResults = recentResults.slice(-5);
+  const freshResults = available.filter((problem) => !lastResults.includes(displayedResult(problem)));
   if (freshResults.length) available = freshResults;
   if (plan.operation === "addition" && available[0]?.missingAddendIndex !== undefined) {
     // Some totals have far more operand combinations. Balance visible unit digits
@@ -843,7 +847,8 @@ function pick(history: GeneratorHistory, plan: Plan, pool: Pool, candidates: Pro
     (plan.fixedRight && index === 1) || !recentOperands.has(value),
   ));
   if (freshOperands.length) available = freshOperands;
-  const freshAnswers = available.filter((problem) => !operationAnswers.slice(-5).includes(problem.answer));
+  const lastAnswers = operationAnswers.slice(-5);
+  const freshAnswers = available.filter((problem) => !lastAnswers.includes(problem.answer));
   if (freshAnswers.length) available = freshAnswers;
   const bands = [...new Set(available.map((problem) => answerBand(displayedResult(problem), plan)))];
   const previousBand = pool.recentBands.at(-1);
@@ -1029,7 +1034,9 @@ export function nextProblem(
       return buildProblem("addition", problem.terms!, indices[integer(history, 0, indices.length - 1)]);
     });
   }
-  const selected = pick(history, plan, pool, candidates);
+  const selected = settings.tableLeft && plan.key.startsWith("multiplication:table:")
+    ? { ...buildProblem("multiplication", [settings.tableLeft, settings.multiplication.tables[0]]), fixedRight: true }
+    : pick(history, plan, pool, candidates);
   if (pool.remaining) {
     const selectedKey = exerciseKey(selected);
     const index = pool.remaining.findIndex((problem) => exerciseKey(problem) === selectedKey);

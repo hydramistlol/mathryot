@@ -909,12 +909,6 @@
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 480px) {
-  .arithmetic-settings-summary {
-    flex-basis: 100%;
-  }
-}
-
 .arithmetic-settings-layout .addition-format-options .addition-format-option:has(input:checked) {
   border: 0;
   background: var(--ui-bg-selected);

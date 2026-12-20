@@ -1,9 +1,8 @@
 @layer theme, base, components, utilities;
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100..800&text=0123456789&display=swap');
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./light-palette.css";
+@import "./fonts/local.css";
 
 /* Глобальная основа интерфейса: шрифт, цвета, сброс браузерных стилей и общие элементы.
    Вход — DOM и CSS-классы страниц; результат — единый базовый визуальный слой приложения. */

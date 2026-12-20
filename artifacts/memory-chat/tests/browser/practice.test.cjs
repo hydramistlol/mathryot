@@ -1,0 +1,313 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const engine = process.env.BROWSER || "chromium";
+const browserType = require("playwright")[engine];
+const base = process.env.BASE_URL || "http://127.0.0.1:3000";
+let browser;
+before(async () => {
+  browser = await browserType.launch({
+    executablePath: engine === "chromium" ? process.env.CHROMIUM_PATH : undefined,
+  });
+});
+after(() => browser?.close());
+async function open(
+  t,
+  { theme = "dark", mobile = false, blocked = false } = {},
+) {
+  const p = await browser.newPage({
+    viewport: { width: mobile ? 390 : 1280, height: 844 },
+    hasTouch: mobile,
+  });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  t.after(async () => {
+    await p.close();
+    assert.deepEqual(errors, []);
+  });
+  p.setDefaultTimeout(10000);
+  await p.route("https://fonts.**", (r) => r.abort());
+  await p.addInitScript(
+    ({ theme, blocked }) => {
+      localStorage["masikov-theme"] = theme;
+      localStorage["masikov-settings"] ??= JSON.stringify({
+        adaptive: { addition: { enabled: true } },
+        seriesEnabled: false,
+        answerTimes: { addition: null },
+      });
+      if (blocked)
+        Object.defineProperty(window, "indexedDB", {
+          get() {
+            throw new Error("disabled");
+          },
+        });
+    },
+    { theme, blocked },
+  );
+  await p.goto(base + "/math/arithmetic?panel=settings");
+  await p.getByTestId("button-start").click();
+  await p.getByTestId("panel-exercise").waitFor();
+  return p;
+}
+const snapshot = (p) =>
+  p.evaluate(() => JSON.parse(sessionStorage["masikov-active-practice"]));
+const count = (p, n) =>
+  p.waitForFunction(
+    (n) =>
+      JSON.parse(sessionStorage["masikov-active-practice"] || "{}").history
+        ?.count === n,
+    n,
+  );
+test("pause, settings, assisted answer and adaptive progress", async (t) => {
+  const p = await open(t);
+  const input = p.locator(".quiet-answer");
+  await input.press("Space");
+  await p.getByText("На паузе", { exact: true }).first().waitFor();
+  await p.getByTestId("button-settings").click();
+  await p.getByTestId("button-save-settings").click();
+  await input.waitFor();
+  await p.getByTestId("button-practice-help").click();
+  await p.locator(".practice-help-answer").waitFor();
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(
+    () => JSON.parse(sessionStorage["masikov-active-practice"]).assisted,
+  );
+  for (let i = 1; i <= 2; i++) {
+    await input.fill(String((await snapshot(p)).problem.answer));
+    await input.press("Enter");
+    await count(p, i);
+  }
+  await p.reload();
+  await input.waitFor();
+  await count(p, 2);
+  assert.equal(
+    await p.evaluate(
+      () =>
+        Object.values(JSON.parse(localStorage["masikov-adaptive-progress"]))[0]
+          .recent.length,
+    ),
+    1,
+  );
+});
+for (const theme of ["light", "dark"])
+  test("touch pause and resume " + theme, async (t) => {
+    const p = await open(t, { theme, mobile: true });
+    const toggle = p.getByTestId("button-session-toggle");
+    await toggle.click();
+    await p.getByText("На паузе", { exact: true }).first().waitFor();
+    await toggle.click();
+    await p.locator(".quiet-answer").waitFor();
+    assert.equal(
+      await p.evaluate(() => document.documentElement.dataset.theme),
+      theme,
+    );
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  });
+for (const blocked of [false, true])
+  test(
+    "51 results, reload and pagination " +
+      (blocked ? "without IndexedDB" : "with IndexedDB"),
+    async (t) => {
+      const p = await open(t, { blocked });
+      for (let i = 1; i <= 51; i++) {
+        if (i > 1) await p.waitForTimeout(270); // Separate deliberate skips from a double click.
+        await p.getByTestId("series-skip").click();
+        await count(p, i);
+      }
+      if (!blocked)
+        await p.waitForFunction(
+          () =>
+            !Object.keys(sessionStorage).some(
+              (k) => k.startsWith("masikov-practice-page:") && k.length > 30,
+            ),
+        );
+      await p.reload();
+      await p.locator(".quiet-answer").waitFor();
+      await count(p, 51);
+      assert.equal((await snapshot(p)).incorrect, 51);
+      await p.locator(".quiet-answer").press("Space");
+      await p.locator("button.training-finish:visible").first().click();
+      await p.locator(".training-confirm-submit").click();
+      await p.locator(".session-complete-results").waitFor();
+      await p.getByLabel("Следующая страница").click();
+      await p.getByLabel("Предыдущая страница").click();
+      await p.reload();
+      await p.locator(".session-complete-results").waitFor();
+      assert.equal(await p.locator("tbody tr").count(), 10);
+    },
+  );
+test("timer choice survives reload", async (t) => {
+  const p = await open(t);
+  await p.getByTestId("button-settings").click();
+  await p.getByTestId("button-answer-timer").click();
+  await p.getByTestId("option-answer-time-addition-10").click();
+  await p.getByTestId("button-save-settings").click();
+  await p.getByTestId("text-answer-time-left").waitFor();
+  await p.reload();
+  await p.getByTestId("text-answer-time-left").waitFor();
+  assert.equal((await snapshot(p)).answerLimit, 10);
+});
+
+test("settings use local fonts and allow zoom in both themes", async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const external = [];
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === new URL(base).origin) return route.continue();
+    external.push(url.hostname);
+    return route.abort();
+  });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ["dark", "light"]) {
+      await page.goto(base + "/math/arithmetic?panel=settings");
+      await page.evaluate(
+        (value) => localStorage.setItem("masikov-theme", value),
+        theme,
+      );
+      await page.reload();
+      await page.getByTestId("button-start").waitFor();
+      assert.equal(
+        await page.locator("html").getAttribute("data-theme"),
+        theme,
+      );
+      assert.doesNotMatch(
+        await page.locator("meta[name=viewport]").getAttribute("content"),
+        /maximum-scale|user-scalable=no/,
+      );
+      assert.ok(
+        await page
+          .getByRole("link", { name: /Masikov/ })
+          .first()
+          .isVisible(),
+      );
+      const fonts = await page.evaluate(async () => {
+        const faces = await Promise.all([
+          document.fonts.load("600 16px Inter", "Сложение"),
+          document.fonts.load("400 16px Inter", "Masikov"),
+          document.fonts.load('500 16px "JetBrains Mono"', "123"),
+        ]);
+        await document.fonts.ready;
+        return faces.every(
+          (group) =>
+            group.length && group.every((face) => face.status === "loaded"),
+        );
+      });
+      assert.ok(fonts);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+  }
+  assert.deepEqual(external, []);
+});
+
+test("double skip and route change keep one paused checkpoint", async (t) => {
+  const p = await open(t);
+  await p.getByTestId("series-skip").dblclick({ delay: 55 });
+  await count(p, 1);
+  const prior = await snapshot(p);
+  await p.getByTestId("text-nav-math").click();
+  await p.getByTestId("link-arithmetic").click();
+  await p.getByText("На паузе", { exact: true }).first().waitFor();
+  const restored = await snapshot(p);
+  assert.equal(restored.history.count, 1);
+  assert.deepEqual(restored.problem, prior.problem);
+  await p.keyboard.press("Space");
+  await p.locator(".quiet-answer").waitFor();
+});
+
+test("reload isolates settings and ignores invalid adaptive level", async (t) => {
+  const p = await open(t);
+  await p.getByTestId("series-skip").click();
+  await count(p, 1);
+  await p.evaluate(() => {
+    const key = "masikov-active-practice";
+    const s = JSON.parse(sessionStorage[key]);
+    s.adaptiveExercise.base = 999;
+    sessionStorage[key] = JSON.stringify(s);
+    localStorage["masikov-settings"] = JSON.stringify({
+      seriesEnabled: true,
+      answerTimes: { addition: 10 },
+    });
+  });
+  await p.reload();
+  await p.locator(".quiet-answer").waitFor();
+  const restored = await snapshot(p);
+  assert.equal(restored.answerLimit, null);
+  assert.equal(restored.seriesPlan, undefined);
+  await p.getByTestId("series-skip").click();
+  await count(p, 2);
+  assert.ok((await snapshot(p)).adaptiveExercise.base < 999);
+});
+
+async function solve(p, n) {
+  const input = p.locator(".quiet-answer");
+  await input.fill(String((await snapshot(p)).problem.answer));
+  await input.press("Enter");
+  await count(p, n);
+}
+test("failed progress writes retain answers and recover on focus", async (t) => {
+  const p = await open(t);
+  await p.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "masikov-adaptive-progress")
+        throw new DOMException("quota", "QuotaExceededError");
+      return original.call(this, key, value);
+    };
+    window.restoreWrites = () => {
+      Storage.prototype.setItem = original;
+      window.dispatchEvent(new Event("focus"));
+    };
+  });
+  await solve(p, 1);
+  await p.getByRole("alert").waitFor();
+  await solve(p, 2);
+  await p.evaluate(() => window.restoreWrites());
+  await p.getByRole("alert").waitFor({ state: "hidden" });
+  assert.equal(
+    await p.evaluate(
+      () =>
+        Object.values(JSON.parse(localStorage["masikov-adaptive-progress"]))[0]
+          .recent.length,
+    ),
+    2,
+  );
+});
+for (const theme of ["light", "dark"])
+  test("adaptive probes and skip statistics " + theme, async (t) => {
+    const p = await open(t, { theme });
+    // Keep the pace independent of browser and CI scheduling.
+    await p.evaluate(() => {
+      window.practiceTime = performance.now();
+      performance.now = () => window.practiceTime;
+    });
+    await p.getByTestId("button-settings").click();
+    await p.getByTestId("session-length-10").click();
+    await p.getByTestId("button-save-settings").click();
+    await p.locator(".quiet-answer").waitFor();
+    for (let n = 1; n <= 9; n++) {
+      await p.evaluate(() => {
+        window.practiceTime += 1000;
+      });
+      await solve(p, n);
+    }
+    assert.equal((await snapshot(p)).adaptiveExercise.probe, true);
+    await p.getByTestId("series-skip").click();
+    await p.locator(".session-complete-results").waitFor();
+    assert.equal(
+      await p.getByTestId("session-result-incorrect").innerText(),
+      "0",
+    );
+    assert.match(
+      await p.locator(".session-complete-results").innerText(),
+      /Пропуски\s*1/,
+    );
+  });

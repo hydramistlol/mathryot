@@ -1,0 +1,31 @@
+name: Arithmetic
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PORT: "3000"
+      BASE_PATH: /
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @workspace/memory-chat typecheck
+      - run: pnpm --filter @workspace/memory-chat test
+      - run: pnpm --filter @workspace/memory-chat build
+      - working-directory: artifacts/memory-chat/tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+          (cd ../.. && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 3000 --strictPort) &
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/ >/dev/null
+          for engine in chromium firefox webkit; do
+            BROWSER=$engine npm test
+          done

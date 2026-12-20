@@ -6,8 +6,6 @@
   --refined-ink: light-dark(var(--ui-light-243f61), var(--ui-text-primary));
   --refined-line: light-dark(var(--ui-light-e4ebf2), var(--ui-border-subtle));
   --refined-blue: light-dark(var(--ui-light-438dcc), var(--ui-focus-ring));
-  background: light-dark(var(--ui-light-f8fafc), var(--ui-bg-base));
-  color: var(--refined-ink);
 }
 
 .masikov-addition-refined .topbar {
@@ -41,6 +39,7 @@
 }
 
 .masikov-addition-refined .tab.selected {
+  font-weight: 600;
   color: light-dark(var(--ui-light-2d5278), var(--ui-text-primary));
 }
 
