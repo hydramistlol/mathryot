@@ -1,6 +1,6 @@
 import {
   getAdditionLengthCombinations, getAvailableAdditionCarryPlaces, getAvailableSubtractionBorrowPlaces,
-  type GeneratorSettings, type Operation, type ProductTask,
+  type AdditionSettings, type GeneratorSettings, type Operation, type ProductTask,
 } from "./arithmetic-generator.ts";
 
 export const adaptiveRanges = ["1-9", "10-99", "100-999", "1000-9999"] as const;
@@ -18,7 +18,6 @@ export type AdaptiveProgress = {
   pace: Record<string, number[]>;
 };
 export type AdaptiveProfiles = Record<string, AdaptiveProgress>;
-export type AdaptiveLocks = Partial<Record<Operation, { key: string; index: number }>>;
 export type AdaptiveExercise = { key: string; index: number; base: number; probe: boolean; review: boolean };
 const storageKey = "masikov-adaptive-progress";
 
@@ -31,21 +30,36 @@ export function readAdaptiveOptions(value?: Partial<AdaptiveOptions>): AdaptiveO
 }
 
 // Only these arrays represent unordered selections. Tuple positions carry meaning.
-function selectionKey(name: string, value: unknown) {
+function selectionKey(name: string, value: unknown): unknown {
+  if (value && typeof value === "object" && "mode" in value && value.mode === "mixed") {
+    if ("digitLengthMode" in value) {
+      const { digitLengthMode, digitLengths } = value as AdditionSettings;
+      return { mode: "mixed", digitLengthMode, digitLengths: digitLengthMode === "different" ? digitLengths : undefined };
+    }
+    return { mode: "mixed" };
+  }
+  if (value && typeof value === "object" && "digitLengthMode" in value && value.digitLengthMode === "same") {
+    return { ...value, digitLengths: undefined };
+  }
+  if (value && typeof value === "object" && "mode" in value && value.mode === "same") return { mode: "same" };
   return Array.isArray(value) && ["methods", "multipliers", "tables", "lengths", "digitLengths"].includes(name)
     ? [...value].sort() : value;
+}
+
+export function generationKey(value: unknown) {
+  return JSON.stringify(value, selectionKey);
 }
 
 export function normalizeAdaptiveKey(key: string) {
   const split = key.indexOf(":") + 1;
   try {
-    return key.slice(0, split) + JSON.stringify(JSON.parse(key.slice(split)), selectionKey);
+    return key.slice(0, split) + generationKey(JSON.parse(key.slice(split)));
   } catch {
     return key;
   }
 }
 
-export function readAdaptiveProfiles(): AdaptiveProfiles {
+export function readAdaptiveProfiles(fallback: AdaptiveProfiles = {}): AdaptiveProfiles {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     if (!saved || typeof saved !== "object") return {};
@@ -70,7 +84,7 @@ export function readAdaptiveProfiles(): AdaptiveProfiles {
     }
     return profiles;
   } catch {
-    return {};
+    return fallback;
   }
 }
 
@@ -82,17 +96,30 @@ function validSample(sample: Sample) {
 export function storeAdaptiveProfiles(profiles: AdaptiveProfiles) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(profiles));
+    return true;
   } catch {
-    // Training can continue when the browser restricts storage.
+    return false;
   }
 }
 
 export function adaptivePlan(settings: GeneratorSettings, operation: Operation, options: AdaptiveOptions) {
   if (!options.enabled) return null;
+  // Tables and special methods use their own memory, independent of digit limits.
+  if (operation === "multiplication") {
+    const { methods, tables, multipliers } = settings.multiplication;
+    if (methods.length || tables.length) {
+      if (!multipliers.length) {
+        const range = methods.length ? "10-99" : "1-9";
+        return { key: "multiplication:memory", levels: [{ range, label: "",
+          settings: { ...settings, ranges: { ...settings.ranges, multiplication: range } } }] as Level[] };
+      }
+      settings = { ...settings, multiplication: { methods: [], tables: [], multipliers } };
+    }
+  }
   const formats = operation === "addition" ? settings.addition
     : operation === "subtraction" ? [settings.subtraction, settings.operandLengths?.subtraction]
     : [settings.productTasks?.[operation], settings.operandLengths?.[operation], operation === "multiplication" ? settings.multiplication : null];
-  const key = `${operation}:${JSON.stringify([options, formats], selectionKey)}`;
+  const key = `${operation}:${generationKey([options, formats])}`;
   const levels: Level[] = [];
   for (const range of adaptiveRanges.slice(adaptiveRanges.indexOf(options.start), adaptiveRanges.indexOf(options.ceiling) + 1)) {
     const digits = adaptiveRanges.indexOf(range) + 1;
@@ -119,8 +146,8 @@ export function adaptivePlan(settings: GeneratorSettings, operation: Operation, 
       const fixedLengths = size?.mode === "different" ? lengths : [digits];
       if (special) {
         const multiplication = {
-          methods: modes.methods.filter(() => digits === 2),
-          tables: modes.tables.filter((table) => String(table).length === digits),
+          methods: [],
+          tables: [],
           multipliers: fixedLengths.includes(digits) ? modes.multipliers : [],
         };
         if (multiplication.methods.length + multiplication.tables.length + multiplication.multipliers.length === 0) continue;
@@ -183,11 +210,13 @@ export function newAdaptiveProgress(index = 0): AdaptiveProgress {
 }
 
 export function recordAdaptiveAnswer(
-  previous: AdaptiveProgress | undefined, exercise: AdaptiveExercise, sample: Sample,
+  previous: AdaptiveProgress | undefined, exercise: AdaptiveExercise, sample: Sample, assisted = false,
 ): AdaptiveProgress {
   const progress = previous ?? newAdaptiveProgress(exercise.base);
   if (progress.index !== exercise.base) return progress;
+  // A revealed probe must be replaced, even if the learner skips it.
   if (exercise.review) return { ...progress, sinceProbe: progress.sinceProbe + 1 };
+  if (assisted && (sample.correct || exercise.probe)) return progress;
   const times = progress.pace[sample.format] ?? [];
   const pace = sample.correct && sample.ms > 0
     ? { ...progress.pace, [sample.format]: [...times, sample.ms].slice(-12) } : progress.pace;

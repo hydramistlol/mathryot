@@ -816,3 +816,71 @@ test("adaptive selections keep the same key across reordered choices and old sav
   config.multiplication.multipliers.pop();
   assert.notEqual(key(), before);
 });
+
+test("hidden custom choices do not split mixed adaptive profiles", async () => {
+  const { adaptivePlan, defaultAdaptiveOptions } = await import("./adaptive-practice.ts");
+  const config = settings("addition");
+  config.addition.mode = "mixed";
+  const key = () => adaptivePlan(config, "addition", { ...defaultAdaptiveOptions, enabled: true })!.key;
+  const before = key();
+  config.addition.addends = 3;
+  config.addition.carry = "yes";
+  assert.equal(key(), before);
+  config.addition.digitLengthMode = "different";
+  assert.notEqual(key(), before);
+});
+
+test("hints exclude correct answers from pace and replace probes without resetting progress", async () => {
+  const { newAdaptiveProgress, recordAdaptiveAnswer } = await import("./adaptive-practice.ts");
+  const progress = newAdaptiveProgress();
+  const task = { key: "addition", index: 0, base: 0, probe: false, review: false };
+  const sample = { correct: true, ms: 200, format: "sum" };
+  assert.equal(recordAdaptiveAnswer(progress, task, sample, true), progress);
+  assert.equal(recordAdaptiveAnswer(progress, task, { ...sample, correct: false }, true).recent.length, 1);
+  const probe = { ...task, index: 1, probe: true };
+  const checking = { ...progress, probes: [sample, sample] };
+  for (const correct of [true, false]) {
+    assert.equal(recordAdaptiveAnswer(checking, probe, { ...sample, correct }, true), checking);
+  }
+  assert.equal(recordAdaptiveAnswer(checking, probe, sample).index, 1);
+});
+
+test("adaptive tables repeat misses, keep every selected fact and separate reversed pairs", async () => {
+  const { memoryTask, memoryKey, recordFact, emptyMemory, mastery } = await import("./multiplication-memory.ts");
+  const config = settings("multiplication");
+  config.multiplication.tables = [2, 3];
+  const history = createGeneratorHistory(seeded(42));
+  let memory = emptyMemory();
+  let last = "";
+  const counts = new Map<string, number>();
+  for (let i = 0; i < 400; i++) {
+    const problem = nextProblem(config, history, () => memoryTask(config, history, memory));
+    const key = memoryKey(problem)!;
+    assert.notEqual(key, last);
+    assert.equal(problem.answer, problem.left * problem.right);
+    assert.ok([2, 3].includes(problem.right));
+    last = key;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    memory = recordFact(memory, key, key !== "2x3", false);
+  }
+  assert.equal(counts.size, 16);
+  assert.ok(counts.get("2x3")! > counts.get("3x2")! * 2);
+  assert.equal(mastery(memory, [2, 3], last).value, "Освоено 15 из 16");
+  assert.equal(mastery(memory, [2], last).value, "Освоено 8 из 8");
+  assert.deepEqual(recordFact(memory, "2x3", true, true).entries["2x3"].answers, memory.entries["2x3"].answers);
+});
+
+test("tables and techniques stay available outside digit bounds and rotate with fixed factors", async () => {
+  const { memoryTask, emptyMemory } = await import("./multiplication-memory.ts");
+  const { adaptivePlan, defaultAdaptiveOptions } = await import("./adaptive-practice.ts");
+  const config = settings("multiplication");
+  config.multiplication = { methods: ["two-digit-by-11"], tables: [2], multipliers: [5] };
+  const history = createGeneratorHistory(seeded(2));
+  const plan = adaptivePlan(config, "multiplication", { ...defaultAdaptiveOptions, enabled: true, start: "100-999" })!;
+  for (let i = 0; i < 5; i++) {
+    const batch = Array.from({ length: 3 }, () => nextProblem(config, history,
+      () => memoryTask(config, history, emptyMemory()) ?? plan.levels[0].settings));
+    assert.deepEqual(batch.map(p => p.right).sort((a,b) => a-b), [2,5,11]);
+    for (const p of batch) assert.equal(String(p.left).length, p.right === 2 ? 1 : p.right === 11 ? 2 : 3);
+  }
+});

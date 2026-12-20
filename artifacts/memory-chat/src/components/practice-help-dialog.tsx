@@ -1,3 +1,4 @@
+import "../practice-help.css";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
@@ -634,12 +635,12 @@ export default function PracticeHelpDialog({
           </ol>
 
           <div className={`practice-help-answer ${operation === "addition" ? "is-addition" : ""}`}>
-            <span>Ваш ответ</span>
+            <span>Правильный ответ</span>
             <strong>{solvedProblem}</strong>
           </div>
 
           <p className="practice-help-note">
-            Подсказка приостанавливает занятие. Для подтверждения ответа нажмите Ответить или <kbd>Enter</kbd>. Для пропуска нажмите Пропустить.
+            Подсказка приостанавливает занятие. Верный ответ с подсказкой не повышает точность и сложность. Для подтверждения ответа нажмите Ответить или <kbd>Enter</kbd>. Для пропуска нажмите Пропустить.
           </p>
         </Dialog.Content>
       </Dialog.Portal>

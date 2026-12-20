@@ -1,5 +1,6 @@
+import "../session-results.css";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { Flag, Check, ChevronLeft, ChevronRight, ChevronDown, Clock3, ListChecks, RotateCcw, X } from "lucide-react";
+import { Lightbulb, Flag, Check, ChevronLeft, ChevronRight, ChevronDown, Clock3, ListChecks, RotateCcw, X } from "lucide-react";
 import { useTheme } from "../theme/useTheme";
 import type { Operation, Problem } from "../lib/arithmetic-generator";
 
@@ -7,6 +8,7 @@ export type ExerciseResult = {
   problem: Problem;
   answer: string | null;
   correct: boolean;
+  assisted?: boolean;
   milliseconds: number;
   unanswered?: "skip" | "timeout";
   adaptive?: { key: string; before: number; after: number; from: string; to: string; status: string };
@@ -31,15 +33,15 @@ function formatAnswerDuration(milliseconds: number) {
 
 const sizes = [10, 20, 50];
 const sizeKey = "masikov-result-page-size";
-const filters = { all: "Все", wrong: "Неверные", skip: "Пропуски", timeout: "Время вышло", unknown: "Без ответа" };
+const filters = { all: "Все", assisted: "С подсказкой", wrong: "Неверные", skip: "Пропуски", timeout: "Время вышло", unknown: "Без ответа" };
 type Filter = keyof typeof filters;
 function outcome(result: ExerciseResult) {
-  if (result.correct) return "correct";
+  if (result.correct) return result.assisted ? "assisted" : "correct";
   if (result.answer !== null) return "wrong";
   return result.unanswered === "skip" || result.unanswered === "timeout" ? result.unanswered : "unknown";
 }
 
-const labels = { correct: "Верно", wrong: "Неверно", skip: "Пропуск", timeout: "Время вышло", unknown: "Без ответа" };
+const labels = { correct: "Верно", assisted: "С подсказкой", wrong: "Неверно", skip: "Пропуск", timeout: "Время вышло", unknown: "Без ответа" };
 
 function readSize() {
   try {
@@ -108,9 +110,10 @@ function ResultRow({ result, getExpression, formatNumber, isDarkTheme }: {
           </span>
         )}
       </td>
-      <td role="cell" headers="session-result-status-column" className={correct ? "session-result-correct" : "session-result-incorrect"}>
+      <td role="cell" headers="session-result-status-column" className={correct && result.assisted ? "session-result-assisted" : correct ? "session-result-correct" : "session-result-incorrect"}>
         <span className="session-result-status">
-          {isDarkTheme ? labels[outcome(result)] : correct ? "Верно" : "Неверно"}
+          {correct && result.assisted && <Lightbulb size={14} aria-hidden="true" />}
+          {labels[outcome(result)]}
         </span>
       </td>
       <td role="cell" headers="session-result-duration-column" className="session-result-duration">
@@ -176,7 +179,7 @@ export function SessionResults({
     setPages({});
     try { localStorage.setItem(sizeKey, String(size)); } catch { /* Keep the in-memory preference. */ }
   }
-  const counts = { correct: 0, wrong: 0, skip: 0, timeout: 0, unknown: 0 };
+  const counts = { correct: 0, assisted: 0, wrong: 0, skip: 0, timeout: 0, unknown: 0 };
   for (const result of results) counts[outcome(result)]++;
   const correctCount = counts.correct;
   const accuracy = results.length ? Math.round(correctCount * 100 / results.length) : 0;
@@ -204,15 +207,19 @@ export function SessionResults({
           <span>{!isDarkTheme && <Check size={15} aria-hidden="true" />} Верно</span>
           <strong data-testid="session-result-correct">{correctCount}</strong>
         </div>
+        {counts.assisted > 0 && <div>
+          <span>С подсказкой</span>
+          <strong>{counts.assisted}</strong>
+        </div>}
         <div className="session-stat-incorrect">
           <span>{!isDarkTheme && <X size={15} aria-hidden="true" />} Неверно</span>
-          <strong data-testid="session-result-incorrect">{isDarkTheme ? counts.wrong : results.length - correctCount}</strong>
+          <strong data-testid="session-result-incorrect">{counts.wrong}</strong>
         </div>
         <div>
           <span>{!isDarkTheme && <ListChecks size={15} aria-hidden="true" />} Примеров</span>
           <strong>{results.length}</strong>
         </div>
-        {isDarkTheme && (["skip", "timeout", "unknown"] as const).map(kind => counts[kind] > 0 && (
+        {(["skip", "timeout", "unknown"] as const).map(kind => counts[kind] > 0 && (
           <div key={kind}><span>{filters[kind]}</span><strong>{counts[kind]}</strong></div>
         ))}
         {isDarkTheme && timeStatistic}
@@ -264,7 +271,7 @@ export function SessionResults({
           <div className="result-filters" role="group" aria-label="Фильтр результатов">
             {(Object.keys(filters) as Filter[]).map(id => {
               const count = id === "all" ? categoryResults.length : categoryResults.filter(row => outcome(row) === id).length;
-              if (!count && id !== filter && id === "unknown") return null;
+              if (!count && id !== filter && (id === "unknown" || (id === "assisted" && !counts.assisted))) return null;
               return <button key={id} type="button" aria-pressed={filter === id} disabled={!count && id !== filter}
                 onClick={() => setFilter(id)}>{filters[id]} ({count})</button>;
             })}

@@ -107,21 +107,26 @@ export function FixedDifficulty({ problem, operation }: { problem: Problem; oper
   );
 }
 
-export function PauseStats({ correct, incorrect, time, finish, resume }: {
-  correct: number; incorrect: number; time: string; finish: () => void; resume: () => void;
+export function PauseStats({ correct, assisted, incorrect, time, finish, resume }: {
+  correct: number; assisted: number; incorrect: number; time: string; finish: () => void; resume: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const total = correct + incorrect;
   return <>
     <div className="training-stats">
-      {[["Точность", total ? Math.round(correct * 100 / total) + "%" : "—"], ["Выполнено", total],
-        ["Верно", correct], ["Ошибки и пропуски", incorrect]].map(([label, value]) =>
+      {[["Точность", total ? Math.round((correct - assisted) * 100 / total) + "%" : "—"], ["Выполнено", total],
+        ["Верно", correct - assisted], ...(assisted ? [["С подсказкой", assisted]] : []), ["Ошибки и пропуски", incorrect]].map(([label, value]) =>
           <span key={label}>{label}<strong>{value}</strong></span>)}
     </div>
     <button className="training-finish" type="button" onClick={() => dialog.current?.showModal()}>
       <Flag size={16} aria-hidden="true"/> Завершить тренировку
     </button>
-    <dialog ref={dialog} className="training-confirm" aria-labelledby="finish-title" onKeyDown={e => e.stopPropagation()}>
+    <dialog ref={dialog} className="training-confirm" aria-labelledby="finish-title" onKeyDown={e => e.stopPropagation()}
+      onCancel={event => {
+        event.preventDefault();
+        event.currentTarget.close();
+        event.currentTarget.closest<HTMLElement>(".quiet-pause-panel")?.focus({ preventScroll: true });
+      }}>
       <h2 id="finish-title">Завершить тренировку?</h2>
       <p>Выполнено заданий: {total}. Время занятия: {time}. После завершения откроются результаты.</p>
       <div>
