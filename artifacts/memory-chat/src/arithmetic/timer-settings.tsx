@@ -93,6 +93,7 @@ export function TimerSettings({
             {selectedTab === "multiplication"
               ? "Сколько времени даётся на ответ в каждом примере"
               : "Время на один ответ для выбранной категории."}
+            {" "}Изменение лимита действует со следующего примера.
           </p>
         </div>
         <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>

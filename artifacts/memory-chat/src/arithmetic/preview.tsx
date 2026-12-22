@@ -77,7 +77,7 @@ export function OperandEquation({ problem, answerField }: { problem: Problem; an
   );
 }
 
-export function AdditionSettingsPreview({ range, addition }: { range: RangeKey; addition: AdditionSettings }) {
+export function AdditionSettingsPreview({ range, addition, adaptiveDigits }: { range: RangeKey; addition: AdditionSettings; adaptiveDigits?: number }) {
   const [variant, setVariant] = useState(false);
   const mixed = addition.mode === "mixed";
   const chooseCarry = !mixed && addition.carry === "any";
@@ -97,8 +97,9 @@ export function AdditionSettingsPreview({ range, addition }: { range: RangeKey; 
           : chooseCarry
             ? { ...addition, carry: variant ? "yes" : "no", carryPlace: "any" }
             : addition,
+        adaptiveDigits,
       ),
-    [range, addition, mixed, chooseCarry, variant],
+    [range, addition, mixed, chooseCarry, variant, adaptiveDigits],
   );
   const terms = getProblemOperands(problem);
   const lengths = terms.map((term) => String(term).length).sort((a, b) => a - b);

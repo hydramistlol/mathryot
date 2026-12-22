@@ -15,7 +15,9 @@ export type ExerciseResult = {
 };
 
 type SessionResultsProps = {
-  unlimitedTime?: number;
+  elapsedSeconds: number;
+  unlimited: boolean;
+  planChanged: boolean;
   results: ExerciseResult[];
   operationNames: Record<Operation, string>;
   getExpression: (problem: Problem) => string;
@@ -125,7 +127,7 @@ function ResultRow({ result, getExpression, formatNumber, isDarkTheme }: {
 }
 
 export function SessionResults({
-  unlimitedTime, results, operationNames, getExpression, formatNumber, formatClock, onRestart, onFinish,
+  elapsedSeconds, unlimited, planChanged, results, operationNames, getExpression, formatNumber, formatClock, onRestart, onFinish,
 }: SessionResultsProps) {
   const { theme } = useTheme();
   const isDarkTheme = theme === "dark";
@@ -165,7 +167,7 @@ export function SessionResults({
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const page = Math.min(pages[pageKey] ?? 1, pageCount);
   const offset = (page - 1) * pageSize;
-  const visible = isDarkTheme ? filtered.slice(offset, offset + pageSize) : categoryResults;
+  const visible = filtered.slice(offset, offset + pageSize);
   function goToPage(next: number) {
     if (page === next) return;
     setPages(previous => ({ ...previous, [pageKey]: next }));
@@ -183,14 +185,12 @@ export function SessionResults({
   for (const result of results) counts[outcome(result)]++;
   const correctCount = counts.correct;
   const accuracy = results.length ? Math.round(correctCount * 100 / results.length) : 0;
-  const unlimited = unlimitedTime !== undefined;
   const progress = new Map<string, NonNullable<ExerciseResult["adaptive"]> & { operation: Operation }>();
-  if (isDarkTheme) for (const { adaptive, problem } of results) {
+  for (const { adaptive, problem } of results) {
     if (!adaptive) continue;
     const first = progress.get(adaptive.key) ?? adaptive;
     progress.set(adaptive.key, { ...adaptive, operation: problem.operation, before: first.before, from: first.from });
   }
-  const elapsedSeconds = unlimitedTime ?? Math.floor(results.reduce((sum, result) => sum + result.milliseconds, 0) / 1000);
 
   const timeStatistic = (
     <div>
@@ -267,7 +267,7 @@ export function SessionResults({
             ))}
           </div>
         )}
-        {isDarkTheme && <div className="result-controls">
+        <div className="result-controls">
           <div className="result-filters" role="group" aria-label="Фильтр результатов">
             {(Object.keys(filters) as Filter[]).map(id => {
               const count = id === "all" ? categoryResults.length : categoryResults.filter(row => outcome(row) === id).length;
@@ -281,7 +281,7 @@ export function SessionResults({
               {sizes.map(size => <option key={size}>{size}</option>)}
             </select>
           </label>}
-        </div>}
+        </div>
         {isDarkTheme && hint}
         {!visible.length ? <p role="status">В этой категории нет заданий с выбранным результатом.</p> : <>
         <div ref={table} className="session-result-table-wrap">
@@ -301,7 +301,7 @@ export function SessionResults({
             </tbody>
           </table>
         </div>
-        {isDarkTheme && pageCount > 1 && <nav className="result-pagination" aria-label="Страницы результатов">
+        {pageCount > 1 && <nav className="result-pagination" aria-label="Страницы результатов">
           <span aria-live="polite">{offset + 1}–{offset + visible.length} из {filtered.length}</span>
           <div>
             <button type="button" disabled={page === 1} aria-label="Предыдущая страница" onClick={() => goToPage(page - 1)}>
@@ -322,7 +322,7 @@ export function SessionResults({
         {!isDarkTheme && summary}
         <div className="session-complete-actions" data-unlimited={unlimited}>
           <button className="secondary-button arithmetic-primary-action" type="button" onClick={onRestart} data-testid="button-session-restart">
-            <RotateCcw size={16} aria-hidden="true" /> {unlimited ? "Новая тренировка" : "Повторить серию"}
+            <RotateCcw size={16} aria-hidden="true" /> {unlimited ? "Новая тренировка" : planChanged ? "Начать новую серию" : "Повторить серию"}
           </button>
           <button className="secondary-button" type="button" onClick={onFinish} data-testid="button-session-finish">
             {isDarkTheme && <Flag size={16} aria-hidden="true"/>} Завершить

@@ -1328,7 +1328,7 @@
   min-height: 44px;
 }
 
-@media (max-width: 600px), (pointer: coarse) {
+@media (max-width: 600px), (any-pointer: coarse) {
   .quiet-practice .quiet-context .quiet-touch-pause {
     display: inline-flex;
   }
@@ -1442,8 +1442,6 @@
     transition: background-color 200ms ease;
   }
   .training-segments [data-mark="hit"], .training-full { background: var(--ui-format-check-fill); }
-  .training-segments [data-mark="miss"] { background: var(--ui-format-field-label); }
-  .training-segments [data-mark="slow"] { background: transparent; border: 1px dashed var(--ui-training-slow); }
   .training-slow { color: var(--ui-training-slow); font-size: 13px; }
   .training-probes i { width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; }
   .training-probes [data-done="true"] { background: currentColor; }
@@ -1493,9 +1491,6 @@
     .training-stats { gap: 12px; font-size: 12px; }
     .training-stats strong { font-size: 16px; }
   }
-  @media (pointer: coarse), (max-width: 600px) {
-    .quiet-practice .quiet-dock-note:has(.training-space) { display: none; }
-  }
   @media (prefers-reduced-motion: reduce) {
     .training-progress-head, .training-progress-body, .quiet-exercise:has(.training-stats) .quiet-pause-panel { animation: none; }
     .training-segments i, .training-space, .training-finish, .training-confirm .training-confirm-submit { transition: none; }
@@ -1506,4 +1501,91 @@
 .training-stats {
   flex-wrap: wrap;
   justify-content: center;
+}
+
+.quiet-mobile-count { display: none; }
+
+@media (max-width: 600px), (any-pointer: coarse) {
+  .quiet-practice .quiet-context {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--ui-bg-base);
+  }
+  .quiet-practice .quiet-mobile-count {
+    margin-inline: auto;
+    display: inline-flex;
+    gap: 8px;
+    color: var(--ui-text-primary);
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .quiet-practice .quiet-mobile-count ~ .quiet-tools { margin-inline-start: 0; }
+  .quiet-practice .quiet-answer { scroll-margin-top: 64px; }
+  .quiet-practice .quiet-dock { position: static; order: 0; }
+  .quiet-practice .quiet-dock-label { display: block; }
+}
+
+@media (max-width: 600px) {
+  :root .quiet-practice .quiet-tools .quiet-tool > span { display: none; }
+  :root .quiet-practice .quiet-tools .quiet-tool {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+:root[data-theme="light"] .quiet-pause-panel {
+  align-content: center;
+  gap: 12px;
+  background: var(--ui-bg-base);
+  color: var(--ui-text-primary);
+  .training-stats, .training-confirm > div { display: flex; gap: 12px; }
+  .training-stats strong { display: block; text-align: center; }
+  .training-finish {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: 8px;
+    color: var(--ui-text-primary);
+    background: var(--ui-bg-surface);
+    border: 1px solid var(--ui-border-default);
+  }
+  .training-confirm {
+    width: min(390px, calc(100% - 32px));
+    margin: auto;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .training-confirm > div { flex-wrap: wrap; }
+  .training-confirm p { margin-block: 12px; }
+}
+
+.settings-decision {
+  margin: auto;
+  width: min(28rem, calc(100% - 32px));
+  padding: 24px;
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 12px;
+}
+.settings-decision::backdrop { background: var(--ui-overlay); }
+.settings-decision p { color: var(--ui-text-secondary); margin: 16px 0; }
+.settings-decision > div { display: grid; gap: 8px; }
+.settings-decision button {
+  padding: 12px;
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.settings-decision button.arithmetic-primary-action {
+  color: var(--ui-text-on-accent);
+  background: var(--ui-accent-action);
 }

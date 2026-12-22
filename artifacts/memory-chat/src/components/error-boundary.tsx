@@ -50,11 +50,10 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
     <div className="min-h-screen w-full flex items-center justify-center bg-bg-base p-6">
       <div className="max-w-lg w-full text-center">
         <h1 className="text-xl font-semibold text-text-primary">
-          Something went wrong
+          Не удалось открыть страницу
         </h1>
         <p className="mt-2 text-sm text-text-secondary">
-          This part of the app hit an error. The rest of the app is still
-          running.
+          Проверьте подключение к интернету и попробуйте ещё раз.
         </p>
         {/* В режиме разработки показывает подробности; в production они скрыты. */}
         {import.meta.env.DEV ? (
@@ -64,10 +63,10 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
         ) : null}
         <button
           type="button"
-          onClick={resetError}
+          onClick={() => /dynamic.*import|module script|chunk/i.test(error.message) ? window.location.reload() : resetError()}
           className="mt-4 rounded bg-bg-elevated px-4 py-2 text-sm text-text-primary hover:bg-bg-hover"
         >
-          Try again
+          Повторить
         </button>
       </div>
     </div>
