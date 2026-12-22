@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Menu, X, ChevronDown } from "lucide-react";
 
 const phone = window.matchMedia("(max-width: 680px), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse)");
@@ -33,13 +33,33 @@ export function Sheet({ title, close, children, testId }: {
 }
 
 export function PhoneMenu() {
-  return <details className="phone-menu" onBlur={e => {
-    if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
-  }} onKeyDown={e => { if (e.key === "Escape") e.currentTarget.open = false; }}>
-    <summary aria-label="Навигация"><Menu size={21}/></summary>
-    <nav onClick={e => { e.currentTarget.closest("details")!.open = false; }}>
-      <Link href="/">Главная</Link><Link href="/math">Математика</Link>
-      <Link href="/math/arithmetic?panel=settings">Арифметика</Link><Link href="/math/tasks">Задачи</Link>
+  const [path] = useLocation();
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const current = menu.current;
+      if (current?.open && !current.contains(event.target as Node)) current.open = false;
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
+  return <details ref={menu} className="phone-menu" onKeyDown={event => {
+    if (event.key === "Escape") {
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector("summary")?.focus();
+    }
+  }}>
+    <summary aria-label="Навигация"><Menu size={20}/><X size={20}/></summary>
+    <nav aria-label="Главное меню" onClick={() => { if (menu.current) menu.current.open = false; }}>
+      {[
+        ["/", "Главная"], ["/math", "Математика"],
+        ["/math/arithmetic?panel=settings", "Арифметика"], ["/math/tasks", "Задачи"],
+      ].map(([href, label]) => <Link key={href} href={href}
+        aria-current={path === href.split("?")[0] ? "page" : undefined}>{label}</Link>)}
     </nav>
   </details>;
 }

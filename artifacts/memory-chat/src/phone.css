@@ -10,7 +10,7 @@
     box-sizing:border-box;
     width:100%; margin:0;
     padding:env(safe-area-inset-top) max(var(--gutter),env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--gutter),env(safe-area-inset-left));
-    > .topbar {display:none}
+    > .site-header-phone {display:none}
     .settings-save-status {position:absolute;top:0;left:0;pointer-events:none}
     .settings-save-confirmation {clip-path:inset(50%)}
     .quiet-practice,.quiet-shell,.quiet-main,.quiet-exercise,.quiet-answer-form {
@@ -20,7 +20,7 @@
       display:flex; flex-direction:column; gap:8px; min-height:100dvh;
       min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
-    .quiet-heading,.quiet-status-group,.quiet-tool > span,.quiet-dock-note {display:none}
+    .quiet-heading,.quiet-tool > span,.quiet-dock-note {display:none}
     .quiet-main {display:contents}
     .quiet-context {
       order:-1;display:flex;align-items:center;justify-content:space-between;gap:4px;
@@ -31,7 +31,7 @@
     .quiet-tool > svg {width:20px;height:20px}
     .quiet-mobile-count {display:flex;align-items:center;gap:6px;margin:auto;font-size:14px;white-space:nowrap}
     .phone-operation {display:inline}
-    .training-progress,.adaptive-practice-meter {
+    .training-progress {
       box-sizing:border-box; min-height:0; margin:0; width:100%; padding:8px 12px;
       display:flex; flex-direction:column;gap:4px;justify-content:center;
       background:var(--ui-bg-surface);border-radius:12px; border:0;
@@ -43,7 +43,7 @@
     .training-progress[data-expanded=true] .training-badge {max-width:100%}
     .training-progress-head > div > div {font-size:12px;line-height:16px;color:var(--ui-text-secondary)}
     .training-progress-head strong {font-size:18px;line-height:22px;margin:0}
-    .training-progress-head span,.training-progress-body,.training-progress-info,.adaptive-meter-heading {font-size:13px;line-height:17px}
+    .training-progress-head span,.training-progress-body,.training-progress-info {font-size:13px;line-height:17px}
     .training-progress-body,.training-progress-info {display:flex;flex-direction:column;align-items:stretch;gap:5px;min-height:0;margin:0}
     .training-progress-info {align-items:start}
     .phone-progress-toggle {display:block;position:absolute;right:8px;top:0;height:44px;background:none;border:0;color:var(--ui-text-secondary);font-size:12px}
@@ -53,7 +53,6 @@
     .training-progress[data-expanded=false] .training-progress-head > div > div {font-size:0;line-height:0}
     .training-progress[data-expanded=false] .training-progress-head > div > div:after {content:'Сложность';font-size:13px;line-height:18px}
     .training-segments {width:100%;margin:0}
-    .adaptive-meter-ranges {display:none}
     .quiet-exercise {flex:1;display:flex;flex-direction:column;gap:0;position:relative;justify-content:center}
     .quiet-countdown {position:static;display:grid;gap:4px;width:100%;margin:0;padding:0;min-height:0}
     .quiet-countdown-copy {font-size:13px;line-height:18px;margin:0}
@@ -73,7 +72,7 @@
     .quiet-mobile-key {
       display:grid;place-items:center; padding:0; min-height:44px;height:var(--key-h);
       font-size:21px;font-weight:500;border:0;border-radius:10px;
-      background:var(--ui-bg-surface);color:var(--ui-text-primary);touch-action:manipulation;
+      background:var(--ui-key-bg);color:var(--ui-text-primary);touch-action:manipulation;
     }
     .quiet-mobile-key:active {background:var(--ui-bg-selected)}
     .quiet-series-actions {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);width:100%;gap:8px;margin:0 auto;padding:0}
@@ -103,7 +102,7 @@
     @media (orientation:landscape) and (max-height:500px) {
       .quiet-shell {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;gap:4px 16px}
       .quiet-context {grid-column:1/-1;grid-row:1}
-      .training-progress,.adaptive-practice-meter {grid-column:1;grid-row:2}
+      .training-progress {grid-column:1;grid-row:2}
       .quiet-exercise:not(.is-paused),.quiet-exercise:not(.is-paused) .quiet-answer-form {display:contents}
       .quiet-countdown {grid-column:1;grid-row:3}
       .quiet-answer-form > :is(.fitted-equation,.quiet-equation) {grid-column:1;grid-row:4;align-self:center}
@@ -118,19 +117,12 @@
 
 @media (max-width:680px), (max-height:500px) and (orientation:landscape) and (any-pointer:coarse) {
   :root main.memory-page.masikov-refined:not(.is-practicing) {
-    .topbar {position:relative;z-index:15;height:56px;min-height:56px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-    .nav-links,.login-label,.math-category-card-soon {display:none}
-    .header-account {display:flex;align-items:center;gap:4px}
-    .header-account button,.phone-menu summary {display:grid;place-items:center;width:44px;height:44px;list-style:none}
-    .phone-menu {display:block;position:relative}
-    .phone-menu summary::-webkit-details-marker {display:none}
-    .phone-menu nav {position:absolute;right:0;top:100%;z-index:50;padding:8px;background:var(--ui-bg-elevated);border:1px solid var(--ui-border-subtle);border-radius:12px}
-    .phone-menu a,.phone-resume {display:flex;align-items:center;min-height:44px;padding:0 16px;color:var(--ui-text-primary)}
-    .phone-resume {justify-content:space-between;background:var(--ui-bg-selected);border-radius:10px;margin-bottom:16px}
+    .math-category-card-soon {display:none}
+    .phone-resume {display:flex;align-items:center;min-height:44px;padding:0 16px;color:var(--ui-text-primary);justify-content:space-between;background:var(--ui-bg-selected);border-radius:10px;margin-bottom:16px}
   }
   :root #panel-settings.settings-stage {
     --bar-bg:var(--ui-bg-base);
-    gap:16px; width:100%; min-width:0;
+    gap:16px; width:100%; min-width:0; margin-bottom:0; padding-bottom:0;
     .tabs {height:auto;position:sticky;top:0;z-index:10;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--bar-bg);padding:0}
     .tab {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:4px 0;min-width:0;height:56px;font-size:12px}
     .phone-symbol {display:block;font-size:20px;line-height:22px}
@@ -156,7 +148,11 @@
     .addition-range-options button:last-of-type:nth-of-type(odd) {grid-column:1/-1}
     .session-launch-modes {display:flex;flex-wrap:wrap;gap:8px}
     .timer-row,.timer-copy {display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:0;width:100%}
-    .settings-timer,.timer-picker-trigger {width:100%;max-width:none}
+    .settings-timer,.timer-picker-trigger {width:100%;max-width:none;flex:none;margin:0}
+    .timer-copy {flex:none;min-height:0}
+    .addition-preview-heading h2 {margin:0;padding:0}
+    .phone-preview-toggle,.adaptive-range-trigger {padding-block:0;line-height:1}
+    .phone-preview-toggle svg,.adaptive-range-trigger svg {display:block;flex:none;margin:0;align-self:center}
     .adaptive-settings-ranges {display:grid;grid-template-columns:1fr 1fr;gap:12px}
     .adaptive-range-trigger {display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 12px}
     .addition-live-preview {position:static;min-height:0;gap:8px}
@@ -169,7 +165,7 @@
     }
     .settings-actions {
       position:sticky;bottom:0;z-index:12;display:flex;align-items:center;flex-flow:row wrap;
-      background:var(--bar-bg);padding:12px 8px calc(12px + env(safe-area-inset-bottom));gap:8px;min-height:0;width:100%;
+      background:var(--bar-bg);padding:8px 8px max(8px, env(safe-area-inset-bottom, 0px));gap:8px;min-height:0;width:100%;
       button {width:auto;min-width:0;min-height:48px;padding:8px;font-size:14px;margin:0;white-space:normal}
       .settings-cancel-button {flex:0 0 auto}
       .arithmetic-primary-action {flex:1}
@@ -187,6 +183,8 @@
     button {min-height:44px}
     &::backdrop {background:var(--ui-overlay)}
   }
+  /* Нижнее окно не должно наследовать смещение анимации диалога на ПК. */
+  :root body .practice-help-dialog {animation-name:practice-help-fade}
   :root body:has(dialog.phone-sheet[open]) {overflow:hidden}
   :root main.memory-page dialog.phone-sheet {
     header {display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:12px}
@@ -211,7 +209,7 @@
     .problems-primary,.problems-form input {width:100%;height:48px;font-size:16px}
   }
   :root main.memory-page.masikov-refined .session-complete-page {
-    .session-complete-card {padding:12px;gap:16px;overflow:visible}
+    .session-complete-card {border:0;box-shadow:none;background:var(--ui-bg-base);padding:12px;gap:16px;overflow:visible}
     .session-complete-results {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
     .session-complete-results > div {min-width:0;padding:0;background:none;border:0}
     .session-complete-results > div:first-child {grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between}
@@ -219,7 +217,7 @@
     .training-summary button {border:0;background:none;padding:0;font-size:16px;font-weight:600;min-height:44px;width:100%;text-align:left;color:var(--ui-text-primary)}
     .session-result-mobile-label {display:none}
     .result-filters button {min-height:44px}
-    .session-complete-actions {position:sticky;bottom:0;z-index:4;display:flex;gap:8px;flex-direction:row;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--ui-bg-base)}
+    .session-complete-actions {border:0;box-shadow:none;position:sticky;bottom:0;z-index:4;display:flex;gap:8px;flex-direction:row;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--ui-bg-base)}
     .session-complete-actions button:first-child {flex:1.4}
     .session-complete-actions button {width:auto;flex:1;min-width:0;padding:4px;height:auto;min-height:48px;font-size:14px}
   }

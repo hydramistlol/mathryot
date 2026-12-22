@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Sheet, usePhone } from "../components/phone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -76,7 +77,7 @@ export function AdaptiveSettings({
                       <label htmlFor={id}>{label}</label>
                       {phone ? <>
                         <button className="adaptive-range-trigger" type="button" id={id} aria-haspopup="dialog"
-                          onClick={() => setPanel(field)}>{selectedAdaptive[field].replace("-", " – ")} <span aria-hidden="true">⌄</span></button>
+                          onClick={() => setPanel(field)}>{selectedAdaptive[field].replace("-", " – ")} <ChevronDown size={16} aria-hidden="true" /></button>
                         {panel === field && <Sheet title={label} close={close}>
                           {options.map(range => <button key={range} type="button" aria-pressed={selectedAdaptive[field] === range}
                             onClick={() => { changeAdaptive({ [field]: range }); close(); }}>{range.replace("-", " – ")}</button>)}

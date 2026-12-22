@@ -1,8 +1,8 @@
 import { usePhone } from "../components/phone";
 import "../session-results.css";
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { Lightbulb, Flag, Check, ChevronLeft, ChevronRight, ChevronDown, Clock3, ListChecks, RotateCcw, X } from "lucide-react";
-import { useTheme } from "../theme/useTheme";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Lightbulb, Flag, ChevronLeft, ChevronRight, ChevronDown, RotateCcw } from "lucide-react";
+
 import type { Operation, Problem } from "../lib/arithmetic-generator";
 
 export type ExerciseResult = {
@@ -66,11 +66,10 @@ function pageLinks(page: number, last: number) {
   return links;
 }
 
-function ResultRow({ result, getExpression, formatNumber, compactLayout }: {
+function ResultRow({ result, getExpression, formatNumber, }: {
   result: ExerciseResult;
   getExpression: SessionResultsProps["getExpression"];
   formatNumber: SessionResultsProps["formatNumber"];
-  compactLayout: boolean;
 }) {
   const [revealed, setRevealed] = useState(false);
   const revealId = useId();
@@ -80,26 +79,12 @@ function ResultRow({ result, getExpression, formatNumber, compactLayout }: {
   const expression = problem.missingAddendIndex === undefined
     ? `${getExpression(problem)} = ?`
     : getExpression(problem);
-  const answer = correct ? submittedAnswer : compactLayout ? (
+  const answer = correct ? submittedAnswer : (
     <button type="button" className="session-result-answer" aria-expanded={revealed}
       aria-controls={revealId}
       aria-label={revealed ? "Скрыть правильный ответ" : "Показать правильный ответ"}
       onClick={() => setRevealed((value) => !value)}>
       <span className="session-result-answer-chip">{submittedAnswer}<ChevronDown size={12} aria-hidden="true" /></span>
-    </button>
-  ) : (
-    <button
-      type="button"
-      className="session-result-answer"
-      aria-pressed={revealed}
-      aria-label={revealed
-        ? `Правильный ответ: ${expectedAnswer}. Вернуть исходный ответ`
-        : `${result.answer === null ? "Пропуск" : `Ваш ответ: ${submittedAnswer}`}. Показать правильный ответ для примера ${expression}`}
-      title={revealed ? "Вернуть ваш ответ" : "Показать правильный ответ"}
-      onClick={() => setRevealed(!revealed)}
-    >
-      <span>{revealed ? expectedAnswer : submittedAnswer}</span>
-      <ChevronDown size={12} aria-hidden="true" />
     </button>
   );
   const [before, after] = expression.split("?");
@@ -107,7 +92,7 @@ function ResultRow({ result, getExpression, formatNumber, compactLayout }: {
     <tr role="row">
       <td role="cell" headers="session-result-example-column" className="session-result-expression">
         <span>{before}{answer}{after}</span>
-        {compactLayout && !correct && (
+        {!correct && (
           <span id={revealId} className="session-result-revealed" hidden={!revealed}>
             Правильный ответ <strong>{expectedAnswer}</strong>
           </span>
@@ -120,7 +105,7 @@ function ResultRow({ result, getExpression, formatNumber, compactLayout }: {
         </span>
       </td>
       <td role="cell" headers="session-result-duration-column" className="session-result-duration">
-        {compactLayout && <span className="session-result-mobile-label" aria-hidden="true">Время ответа: </span>}
+        <span className="session-result-mobile-label" aria-hidden="true">Время ответа: </span>
         {formatAnswerDuration(result.milliseconds)}
       </td>
     </tr>
@@ -130,10 +115,10 @@ function ResultRow({ result, getExpression, formatNumber, compactLayout }: {
 export function SessionResults({
   elapsedSeconds, unlimited, planChanged, results, operationNames, getExpression, formatNumber, formatClock, onRestart, onFinish,
 }: SessionResultsProps) {
-  const { theme } = useTheme();
+
   const phone = usePhone();
   const [expanded, setExpanded] = useState(false);
-  const compactLayout = theme === "dark" || phone;
+
   const categories = [...new Set(results.map(({ problem }) => problem.operation))];
   const [category, setCategory] = useState(categories[0]);
   const [hasChangedCategory, setHasChangedCategory] = useState(false);
@@ -197,17 +182,17 @@ export function SessionResults({
 
   const timeStatistic = (
     <div>
-      <span>{!compactLayout && <Clock3 size={15} aria-hidden="true" />} Общее время</span>
+      <span>Общее время</span>
       <strong data-testid="session-result-time">{formatClock(elapsedSeconds)}</strong>
     </div>
   );
   const summary = (
     <section className="session-result-summary" aria-label={unlimited ? "Сводка тренировки" : "Сводка серии"}>
-      {!compactLayout && <h2>Сводка</h2>}
+
       <div className="session-complete-results">
-        {compactLayout ? <div><span>Точность</span><strong>{accuracy}%</strong></div> : timeStatistic}
+        <div><span>Точность</span><strong>{accuracy}%</strong></div>
         <div className="session-stat-correct">
-          <span>{!compactLayout && <Check size={15} aria-hidden="true" />} Верно</span>
+          <span>Верно</span>
           <strong data-testid="session-result-correct">{correctCount}</strong>
         </div>
         {counts.assisted > 0 && <div>
@@ -215,17 +200,17 @@ export function SessionResults({
           <strong>{counts.assisted}</strong>
         </div>}
         <div className="session-stat-incorrect">
-          <span>{!compactLayout && <X size={15} aria-hidden="true" />} Неверно</span>
+          <span>Неверно</span>
           <strong data-testid="session-result-incorrect">{counts.wrong}</strong>
         </div>
         <div>
-          <span>{!compactLayout && <ListChecks size={15} aria-hidden="true" />} Примеров</span>
+          <span>Примеров</span>
           <strong>{results.length}</strong>
         </div>
         {(["skip", "timeout", "unknown"] as const).map(kind => counts[kind] > 0 && (
           <div key={kind}><span>{filters[kind]}</span><strong>{counts[kind]}</strong></div>
         ))}
-        {compactLayout && timeStatistic}
+        {timeStatistic}
       </div>
     </section>
   );
@@ -238,16 +223,8 @@ export function SessionResults({
       <div className="session-complete-card">
         <header className="session-result-header">
           <h1 id="session-complete-title">{unlimited ? "Тренировка завершена" : "Серия завершена"}</h1>
-          {!compactLayout && (
-            <div className="session-result-accuracy">
-              <div className="session-result-ring" style={{ "--accuracy": `${accuracy}%` } as CSSProperties}>
-                <strong>{accuracy}%</strong>
-              </div>
-              <span>Точность</span>
-            </div>
-          )}
         </header>
-        {compactLayout && summary}
+        {summary}
         {progress.size > 0 && <section className="training-summary">
           {phone ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             Прогресс сложности {expanded ? "−" : "+"}
@@ -259,15 +236,15 @@ export function SessionResults({
             </div>)}
         </section>}
         {!results.length ? <p>Нет завершённых примеров.</p> : <>
-        {compactLayout && <h2 className="session-result-review-title">Разбор примеров</h2>}
-        {compactLayout && categories.length === 1 ? (
+        <h2 className="session-result-review-title">Разбор примеров</h2>
+        {categories.length === 1 ? (
           <p className="session-result-category-label">{operationNames[category]}</p>
         ) : (
           <div className="session-result-categories" role="group" aria-label="Категории результатов">
             {categories.map((operation) => (
               <button type="button" key={operation} aria-pressed={category === operation} onClick={() => selectCategory(operation)}>
                 {operationNames[operation]}
-                {compactLayout && category === operation && <span ref={indicatorRef} className="session-result-category-indicator" aria-hidden="true" />}
+                {category === operation && <span ref={indicatorRef} className="session-result-category-indicator" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -287,21 +264,21 @@ export function SessionResults({
             </select>
           </label>}
         </div>
-        {compactLayout && hint}
+        {hint}
         {!visible.length ? <p role="status">В этой категории нет заданий с выбранным результатом.</p> : <>
         <div ref={table} className="session-result-table-wrap">
           <table className="session-result-table" role="table" aria-label={operationNames[category]}>
-            {compactLayout && <colgroup><col /><col /><col /></colgroup>}
+            <colgroup><col /><col /><col /></colgroup>
             <thead role="rowgroup">
               <tr role="row">
-                <th scope="col" role="columnheader" id="session-result-example-column">{compactLayout ? "Пример" : "Примеры"}</th>
-                <th scope="col" role="columnheader" id="session-result-status-column">{compactLayout ? "Результат" : "Ответы"}</th>
-                <th scope="col" role="columnheader" id="session-result-duration-column">{compactLayout ? "Время ответа" : "Время на ответ"}</th>
+                <th scope="col" role="columnheader" id="session-result-example-column">Пример</th>
+                <th scope="col" role="columnheader" id="session-result-status-column">Результат</th>
+                <th scope="col" role="columnheader" id="session-result-duration-column">Время ответа</th>
               </tr>
             </thead>
-            <tbody key={`${pageKey}-${page}-${pageSize}`} role="rowgroup" className={compactLayout && hasChangedCategory ? "session-result-rows-enter" : undefined}>
+            <tbody key={`${pageKey}-${page}-${pageSize}`} role="rowgroup" className={hasChangedCategory ? "session-result-rows-enter" : undefined}>
               {visible.map((result, index) => (
-                <ResultRow key={`${category}-${index}`} result={result} getExpression={getExpression} formatNumber={formatNumber} compactLayout={compactLayout} />
+                <ResultRow key={`${category}-${index}`} result={result} getExpression={getExpression} formatNumber={formatNumber} />
               ))}
             </tbody>
           </table>
@@ -322,15 +299,14 @@ export function SessionResults({
           </div>
         </nav>}
         </>}
-        {!compactLayout && hint}
         </>}
-        {!compactLayout && summary}
+
         <div className="session-complete-actions" data-unlimited={unlimited}>
           <button className="secondary-button arithmetic-primary-action" type="button" onClick={onRestart} data-testid="button-session-restart">
             <RotateCcw size={16} aria-hidden="true" /> {unlimited ? "Новая тренировка" : planChanged ? "Начать новую серию" : "Повторить серию"}
           </button>
           <button className="secondary-button" type="button" onClick={onFinish} data-testid="button-session-finish">
-            {compactLayout && <Flag size={16} aria-hidden="true"/>} Завершить
+            {<Flag size={16} aria-hidden="true"/>} Завершить
           </button>
         </div>
       </div>

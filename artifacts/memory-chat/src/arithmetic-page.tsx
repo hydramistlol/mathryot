@@ -36,12 +36,11 @@ import { formatMathNumber, getProblemExpression } from "./arithmetic/preview";
 import { emptyMemory, mastery, memoryKey, memoryTask, recordFact } from "./lib/multiplication-memory";
 import { PauseStats, type ChangeNotice } from "./components/training-progress";
 import { comfortable, continuousExercise, levelTitle, progressStatus } from "./lib/adaptive-practice";
-import { PhoneMenu, usePhone } from "./components/phone";
-import ThemeToggle from "./components/theme-toggle";
-import { useTheme } from "./theme/useTheme";
+import { usePhone } from "./components/phone";
+import SiteHeader from "./components/site-header";
+
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleHelp, Flag, Pause, Play, Settings, TriangleAlert } from "lucide-react";
-import { Link } from "wouter";
 import { SessionResults, type ExerciseResult } from "./components/session-results";
 import {
   createGeneratorHistory,
@@ -102,9 +101,9 @@ function ArithmeticSession({
   restoredPracticeSession: StoredPracticeSession | null;
 }) {
   const [saveFailed, setSaveFailed] = useState(false);
-  const { theme } = useTheme();
+
   const phone = usePhone();
-  const isDarkTheme = theme === "dark";
+
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
 
   const shouldRestoreSettingsOpen =
@@ -125,12 +124,7 @@ function ArithmeticSession({
     return () => window.clearTimeout(timeout);
   }, [changeNotice]);
   const [slowAnswerKey, setSlowAnswerKey] = useState<string>();
-  const [difficultyNotice, setDifficultyNotice] = useState<{ operation: Operation; text: string } | null>(null);
-  useEffect(() => {
-    if (!difficultyNotice) return;
-    const timeout = window.setTimeout(() => setDifficultyNotice(null), 3500);
-    return () => window.clearTimeout(timeout);
-  }, [difficultyNotice]);
+
   const [settingsSaveError, setSettingsSaveError] = useState(false);
   const [settingsNotice, setSettingsNotice] = useState<SettingsNotice>("");
   const isResetNotice = settingsNotice === "resetApplied";
@@ -516,11 +510,7 @@ function ArithmeticSession({
       const progress = stored && stored.index < plan.levels.length ? stored : newAdaptiveProgress();
       const exercise = continuousExercise(plan.levels, plan.key, progress);
       if (progress.shown !== exercise.base) {
-        if (progress.shown !== undefined)
-          setDifficultyNotice({
-            operation,
-            text: exercise.base > progress.shown ? "Сложность повышена" : "Сложность снижена",
-          });
+
         adaptiveProfiles.current = {
           ...adaptiveProfiles.current,
           [plan.key]: { ...progress, shown: exercise.base },
@@ -539,7 +529,7 @@ function ArithmeticSession({
     const firstSettings = plan[0] ? restrictToOperation(settings, plan[0].operation) : settings;
     setSlowAnswerKey(undefined);
     setChangeNotice(null);
-    setDifficultyNotice(null);
+
     const firstProblem = generatePracticeProblem(firstSettings);
     resetProblemClock();
     setSeriesPlan(plan);
@@ -746,29 +736,7 @@ function ArithmeticSession({
     <main
       className={`memory-page masikov-refined focus-experience ${settingsOpen ? "masikov-addition-refined" : ""} ${settingsOpen || started || sessionComplete ? "arithmetic-settings-page" : ""} ${started && !settingsOpen ? "is-practicing" : ""}`}
     >
-      <header className="topbar">
-        <Link className="brand" href="/" aria-label="Masikov — на главную" data-testid="text-brand">
-          Masikov
-        </Link>
-        <nav className="nav-links" aria-label="Главное меню">
-          <Link className="nav-item active" href="/math" data-testid="text-nav-math">
-            Математика
-          </Link>
-          <span className="nav-item" data-testid="text-nav-help">
-            Справка
-          </span>
-          <span className="nav-item" data-testid="text-nav-subscription">
-            Подписка
-          </span>
-        </nav>
-        <div className="header-account">
-          <ThemeToggle />
-          <PhoneMenu />
-          <span className="login-label" data-testid="text-login">
-            Войти
-          </span>
-        </div>
-      </header>
+      <SiteHeader />
 
       <div role="status" className="settings-save-status">
         {settingsNotice && (
@@ -826,7 +794,6 @@ function ArithmeticSession({
           setProductPreviewTask={setProductPreviewTask}
           started={started}
           isSeries={isSeries}
-          isDarkTheme={isDarkTheme}
           hasResults={results.length > 0}
           completedByOperation={completedByOperation}
           seriesProgress={seriesProgress}
@@ -857,21 +824,19 @@ function ArithmeticSession({
         /* Активная сессия: текущий пример, ввод ответа, счёт и пауза. */
         <TrainingScreen
           isSeries={isSeries}
-          isDarkTheme={isDarkTheme}
           seriesProgress={seriesProgress}
           questionNumber={correct + incorrect + 1}
         >
           <DifficultyDisplay
             problem={problem}
             savedSettings={savedSettings}
-            isDarkTheme={isDarkTheme}
             activeAdaptivePlan={activeAdaptivePlan}
             activeAdaptive={adaptiveExercise.current}
             profiles={adaptiveProfiles.current}
             factProgress={factProgress}
             changeNotice={changeNotice}
             slowAnswerKey={slowAnswerKey}
-            difficultyNotice={difficultyNotice}
+
           />
           <div className="quiet-main">
             <div className="quiet-context">
@@ -897,13 +862,7 @@ function ArithmeticSession({
                   {seriesProgress.completed + 1} из {seriesProgress.stage.length}
                 </span>
               )}
-              {!isDarkTheme && (
-                <div className="quiet-status-group">
-                  <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
-                    <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
-                  </span>
-                </div>
-              )}
+
               <div className="quiet-tools">
                 {!paused && <button type="button" className="quiet-tool" aria-label="Завершить тренировку"
                   data-testid="finish-active" onClick={() => { setFinishRequested(true); setPaused(true); }}>
@@ -935,7 +894,7 @@ function ArithmeticSession({
                       <CircleHelp size={17} aria-hidden="true" /> <span data-testid="text-hint">Подсказка</span>
                     </button>
                     {helpRequested && (
-                      <Suspense fallback={<span role="status">Загрузка подсказки…</span>}>
+                      <Suspense fallback=<span role="status">Загрузка подсказки…</span>>
                         <PracticeHelpDialog
                           open={practiceHelpOpen}
                           onCloseAutoFocus={(event) => {
@@ -994,14 +953,13 @@ function ArithmeticSession({
                 answer={answer}
                 setAnswer={setAnswer}
                 paused={paused}
-                isDarkTheme={isDarkTheme}
                 hasTouchKeypad={hasTouchKeypad}
                 inputRef={inputRef}
                 hasUserFocusedAnswerRef={hasUserFocusedAnswerRef}
                 completeCurrentProblem={completeCurrentProblem}
               />
               {paused && (
-                <div className={isDarkTheme ? "quiet-pause-panel" : "quiet-pause-panel quiet-pause-veil"} tabIndex={-1}>
+                <div className="quiet-pause-panel" tabIndex={-1}>
                   <h2>На паузе</h2>
                   <PauseStats
                     openImmediately={finishRequested}
@@ -1025,7 +983,7 @@ function ArithmeticSession({
                 </div>
               </div>
               {!isSeries && (
-                <div className={isDarkTheme ? "quiet-dock-session" : "quiet-dock-session phone-only"}>
+                <div className="quiet-dock-session">
                   <span className="quiet-dock-label">Выполнено</span>
                   <div className="quiet-elapsed">
                     <strong>{results.length}</strong>
@@ -1038,7 +996,7 @@ function ArithmeticSession({
                     <kbd>Enter</kbd> — ответ
                   </span>
                 )}
-                {isDarkTheme && !isSeries ? (
+                {!isSeries ? (
                   <button className="training-space" type="button" onClick={() => setPaused(!paused)}>
                     <kbd>Пробел</kbd> — {paused ? "продолжить" : "пауза"}
                   </button>

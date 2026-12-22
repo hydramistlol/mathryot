@@ -13,7 +13,6 @@ export function AnswerForm({
   answer,
   setAnswer,
   paused,
-  isDarkTheme,
   hasTouchKeypad,
   inputRef,
   hasUserFocusedAnswerRef,
@@ -23,7 +22,6 @@ export function AnswerForm({
   answer: string;
   setAnswer: (value: string) => void;
   paused: boolean;
-  isDarkTheme: boolean;
   hasTouchKeypad: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
   hasUserFocusedAnswerRef: React.RefObject<boolean>;
@@ -178,7 +176,7 @@ export function AnswerForm({
 
   return (
     <form className="quiet-answer-form" onSubmit={submitAnswer} inert={paused}>
-      {isDarkTheme && !hasTouchKeypad ? practiceEquation : <FittedEquation>{practiceEquation}</FittedEquation>}
+      {!hasTouchKeypad ? practiceEquation : <FittedEquation>{practiceEquation}</FittedEquation>}
       {inputWarning && (
         <span className="text-sm text-warning" role="status">
           Символ не введён. Проверьте ответ.
