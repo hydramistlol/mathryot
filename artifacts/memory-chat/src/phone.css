@@ -6,7 +6,7 @@
   :root main.memory-page.masikov-refined.is-practicing {
     --key-h:clamp(44px,6.7dvh,60px);
     --key-gap:clamp(6px,1dvh,8px);
-    --gutter:clamp(12px,4vw,20px);
+    --gutter:var(--phone-gutter,clamp(12px,4vw,20px));
     box-sizing:border-box;
     width:100%; margin:0;
     padding:env(safe-area-inset-top) max(var(--gutter),env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--gutter),env(safe-area-inset-left));
@@ -130,7 +130,7 @@
       .phone-tab-title {display:none}
       .tab {height:44px}
     }
-    .addition-enable-row {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 12px;margin:0}
+    .addition-enable-row {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 12px;margin:16px 0}
     .addition-workbench,.addition-workbench-controls,.multiplication-panels {display:flex;flex-direction:column;gap:16px;min-width:0;width:100%}
     .addition-panel,.addition-live-preview {padding:16px;min-width:0;width:100%;scroll-margin-top:72px;margin:0}
     .addition-format-options {display:grid;grid-template-columns:1fr;gap:16px}
@@ -220,5 +220,35 @@
     .session-complete-actions {border:0;box-shadow:none;position:sticky;bottom:0;z-index:4;display:flex;gap:8px;flex-direction:row;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--ui-bg-base)}
     .session-complete-actions button:first-child {flex:1.4}
     .session-complete-actions button {width:auto;flex:1;min-width:0;padding:4px;height:auto;min-height:48px;font-size:14px}
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --phone-gutter: 12px;
+    --phone-insets: max(var(--phone-gutter), env(safe-area-inset-left, 0px))
+                    max(var(--phone-gutter), env(safe-area-inset-right, 0px));
+  }
+  @media (min-width: 360px) {
+    :root { --phone-gutter: 16px; }
+  }
+  @media (min-width: 430px) {
+    :root { --phone-gutter: 20px; }
+  }
+
+  :root main .site-header.site-header-phone,
+  :root .home-intro,
+  :root #panel-settings.settings-stage,
+  :root main.memory-page.masikov-refined .session-complete-page {
+    padding-inline: var(--phone-insets);
+  }
+
+  :root :is(.math-categories-content, .problems-shell) {
+    width: auto;
+    margin-inline: var(--phone-insets);
+  }
+
+  :root #panel-settings.settings-stage .settings-actions {
+    padding-inline: 0;
   }
 }
