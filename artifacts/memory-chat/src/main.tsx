@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { ThemeProvider } from './theme/ThemeProvider';
 import './index.css';
 import './theme-controls.css';
+import './phone.css';
 
 /**
  * Подключает стили и запускает React-приложение в корневом элементе страницы.

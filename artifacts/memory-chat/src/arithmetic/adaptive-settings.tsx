@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Sheet, usePhone } from "../components/phone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import {
   adaptiveRanges,
@@ -26,6 +28,13 @@ export function AdaptiveSettings({
   canResetAdaptiveProgress: boolean;
   changeAdaptive: (next: Partial<AdaptiveOptions>) => void;
 }) {
+  const phone = usePhone();
+  const [panel, setPanel] = useState<"start" | "ceiling" | "reset" | null>(null);
+  const close = () => setPanel(null);
+  function reset() {
+    changeAdaptive({ reset: selectedAdaptive.reset + 1 });
+    close();
+  }
   return (
     <section
       id="adaptive-difficulty-settings"
@@ -65,7 +74,14 @@ export function AdaptiveSettings({
                   return (
                     <div className="adaptive-range-field" key={field}>
                       <label htmlFor={id}>{label}</label>
-                      <Select
+                      {phone ? <>
+                        <button className="adaptive-range-trigger" type="button" id={id} aria-haspopup="dialog"
+                          onClick={() => setPanel(field)}>{selectedAdaptive[field].replace("-", " – ")} <span aria-hidden="true">⌄</span></button>
+                        {panel === field && <Sheet title={label} close={close}>
+                          {options.map(range => <button key={range} type="button" aria-pressed={selectedAdaptive[field] === range}
+                            onClick={() => { changeAdaptive({ [field]: range }); close(); }}>{range.replace("-", " – ")}</button>)}
+                        </Sheet>}
+                      </> : <Select
                         value={selectedAdaptive[field]}
                         onValueChange={(range) => changeAdaptive({ [field]: range as AdaptiveRange })}
                       >
@@ -84,7 +100,7 @@ export function AdaptiveSettings({
                             </SelectItem>
                           ))}
                         </SelectContent>
-                      </Select>
+                      </Select>}
                     </div>
                   );
                 })}
@@ -118,10 +134,15 @@ export function AdaptiveSettings({
               type="button"
               className="adaptive-reset-button"
               disabled={!canResetAdaptiveProgress}
-              onClick={() => changeAdaptive({ reset: selectedAdaptive.reset + 1 })}
+              onClick={phone ? () => setPanel("reset") : reset}
             >
               Сбросить прогресс сложности
             </button>
+            {phone && panel === "reset" && <Sheet title="Сбросить прогресс сложности?" close={close}>
+              <p>Сброс вступит в силу после сохранения настроек.</p>
+              <button type="button" onClick={reset}>Сбросить прогресс</button>
+              <button type="button" onClick={close}>Отмена</button>
+            </Sheet>}
           </div>
         </>
       )}

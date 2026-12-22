@@ -1,3 +1,4 @@
+import { Sheet, usePhone } from "../components/phone";
 import { useState, useRef, useLayoutEffect } from "react";
 import type { Operation } from "../lib/arithmetic-generator";
 import {
@@ -40,6 +41,7 @@ export function SeriesSettings({
   const selectedSeriesLength = settings.seriesEnabled ? settings.seriesLengths[selectedTab] : null;
   useLayoutEffect(() => observeChoiceIndicator(seriesChoicesRef.current), [selectedSeriesLength, selectedTab]);
 
+  const phone = usePhone();
   const draftPlan = makeSeriesPlan(settings);
   const savingEndsSeries =
     started && isSeries && draftPlan.length > 0 && !getSeriesProgress(draftPlan, completedByOperation);
@@ -48,6 +50,25 @@ export function SeriesSettings({
     isSeries &&
     settings.seriesEnabled &&
     operations.some((op) => completedByOperation[op] > (settings.enabled[op] ? settings.seriesLengths[op] : 0));
+  const confirmation = (
+    <div className="session-restart-confirmation" id="series-restart-confirmation">
+      <p className="addition-panel-hint" role="status">
+        Прогресс текущей серии будет сброшен.
+      </p>
+      <div className="addition-choice-row">
+        <button type="button" onClick={() => setConfirmSeriesRestart(false)}>
+          Отменить перезапуск
+        </button>
+        <button
+          type="button"
+          onClick={restartSeriesFromSettings}
+          data-testid="button-confirm-series-restart"
+        >
+          Подтвердить перезапуск
+        </button>
+      </div>
+    </div>
+  );
   return (
     <>
       <section
@@ -117,7 +138,7 @@ export function SeriesSettings({
           <div className="session-series-plan">
             <h3>Порядок категорий</h3>
             <ol className="session-launch-modes" aria-label="Включённые категории серии">
-              {makeSeriesPlan(settings).map(({ operation, length }) => (
+              {draftPlan.map(({ operation, length }) => (
                 <li key={operation} data-testid={`series-category-${operation}`}>
                   <span>{operationNames[operation]}</span>
                   <span aria-hidden="true">·</span>
@@ -125,6 +146,7 @@ export function SeriesSettings({
                 </li>
               ))}
             </ol>
+            {phone && draftPlan.length > 1 && <p>Всего примеров — {draftPlan.reduce((sum, item) => sum + item.length, 0)}</p>}
             {started && seriesProgress && (
               <div className="session-series-resume">
                 {isDarkTheme ? (
@@ -153,23 +175,9 @@ export function SeriesSettings({
                   </button>
                 </div>
                 {confirmSeriesRestart && (
-                  <div className="session-restart-confirmation" id="series-restart-confirmation">
-                    <p className="addition-panel-hint" role="status">
-                      Прогресс текущей серии будет сброшен.
-                    </p>
-                    <div className="addition-choice-row">
-                      <button type="button" onClick={() => setConfirmSeriesRestart(false)}>
-                        Отменить перезапуск
-                      </button>
-                      <button
-                        type="button"
-                        onClick={restartSeriesFromSettings}
-                        data-testid="button-confirm-series-restart"
-                      >
-                        Подтвердить перезапуск
-                      </button>
-                    </div>
-                  </div>
+                  phone ? <Sheet title="Начать серию заново?" close={() => setConfirmSeriesRestart(false)}>
+                    {confirmation}
+                  </Sheet> : confirmation
                 )}
               </div>
             )}

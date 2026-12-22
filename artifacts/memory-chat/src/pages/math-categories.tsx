@@ -1,7 +1,15 @@
+import { PhoneMenu } from "../components/phone";
 import ThemeToggle from "../components/theme-toggle";
 import { ArrowRight, Puzzle } from "lucide-react";
 import { Link } from "wouter";
 import "./math-categories.css";
+
+function hasTraining() {
+  try {
+    const active = JSON.parse(sessionStorage.getItem("masikov-active-practice") ?? "null");
+    return active?.started && !active.completed;
+  } catch { return false; }
+}
 
 const comingSoonItems = ["soon-two", "soon-three"];
 
@@ -25,12 +33,16 @@ export default function MathCategoriesPage() {
         </nav>
         <div className="header-account">
           <ThemeToggle />
+          <PhoneMenu />
           <span className="login-label" data-testid="text-login">Войти</span>
         </div>
       </header>
 
       <section className="math-categories-content" aria-labelledby="math-categories-title">
         <h1 id="math-categories-title">Математика</h1>
+        {hasTraining() && <Link className="phone-resume" href="/math/arithmetic">
+          Продолжить тренировку <ArrowRight size={18} />
+        </Link>}
         <div className="math-categories-grid">
           <Link
             className="math-category-card math-category-card-active"

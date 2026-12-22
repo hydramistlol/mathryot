@@ -1,3 +1,4 @@
+import { usePhone } from "../components/phone";
 import "../session-results.css";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Lightbulb, Flag, Check, ChevronLeft, ChevronRight, ChevronDown, Clock3, ListChecks, RotateCcw, X } from "lucide-react";
@@ -65,11 +66,11 @@ function pageLinks(page: number, last: number) {
   return links;
 }
 
-function ResultRow({ result, getExpression, formatNumber, isDarkTheme }: {
+function ResultRow({ result, getExpression, formatNumber, compactLayout }: {
   result: ExerciseResult;
   getExpression: SessionResultsProps["getExpression"];
   formatNumber: SessionResultsProps["formatNumber"];
-  isDarkTheme: boolean;
+  compactLayout: boolean;
 }) {
   const [revealed, setRevealed] = useState(false);
   const revealId = useId();
@@ -79,7 +80,7 @@ function ResultRow({ result, getExpression, formatNumber, isDarkTheme }: {
   const expression = problem.missingAddendIndex === undefined
     ? `${getExpression(problem)} = ?`
     : getExpression(problem);
-  const answer = correct ? submittedAnswer : isDarkTheme ? (
+  const answer = correct ? submittedAnswer : compactLayout ? (
     <button type="button" className="session-result-answer" aria-expanded={revealed}
       aria-controls={revealId}
       aria-label={revealed ? "Скрыть правильный ответ" : "Показать правильный ответ"}
@@ -106,7 +107,7 @@ function ResultRow({ result, getExpression, formatNumber, isDarkTheme }: {
     <tr role="row">
       <td role="cell" headers="session-result-example-column" className="session-result-expression">
         <span>{before}{answer}{after}</span>
-        {isDarkTheme && !correct && (
+        {compactLayout && !correct && (
           <span id={revealId} className="session-result-revealed" hidden={!revealed}>
             Правильный ответ <strong>{expectedAnswer}</strong>
           </span>
@@ -119,7 +120,7 @@ function ResultRow({ result, getExpression, formatNumber, isDarkTheme }: {
         </span>
       </td>
       <td role="cell" headers="session-result-duration-column" className="session-result-duration">
-        {isDarkTheme && <span className="session-result-mobile-label" aria-hidden="true">Время ответа: </span>}
+        {compactLayout && <span className="session-result-mobile-label" aria-hidden="true">Время ответа: </span>}
         {formatAnswerDuration(result.milliseconds)}
       </td>
     </tr>
@@ -130,7 +131,9 @@ export function SessionResults({
   elapsedSeconds, unlimited, planChanged, results, operationNames, getExpression, formatNumber, formatClock, onRestart, onFinish,
 }: SessionResultsProps) {
   const { theme } = useTheme();
-  const isDarkTheme = theme === "dark";
+  const phone = usePhone();
+  const [expanded, setExpanded] = useState(false);
+  const compactLayout = theme === "dark" || phone;
   const categories = [...new Set(results.map(({ problem }) => problem.operation))];
   const [category, setCategory] = useState(categories[0]);
   const [hasChangedCategory, setHasChangedCategory] = useState(false);
@@ -194,17 +197,17 @@ export function SessionResults({
 
   const timeStatistic = (
     <div>
-      <span>{!isDarkTheme && <Clock3 size={15} aria-hidden="true" />} Общее время</span>
+      <span>{!compactLayout && <Clock3 size={15} aria-hidden="true" />} Общее время</span>
       <strong data-testid="session-result-time">{formatClock(elapsedSeconds)}</strong>
     </div>
   );
   const summary = (
     <section className="session-result-summary" aria-label={unlimited ? "Сводка тренировки" : "Сводка серии"}>
-      {!isDarkTheme && <h2>Сводка</h2>}
+      {!compactLayout && <h2>Сводка</h2>}
       <div className="session-complete-results">
-        {isDarkTheme ? <div><span>Точность</span><strong>{accuracy}%</strong></div> : timeStatistic}
+        {compactLayout ? <div><span>Точность</span><strong>{accuracy}%</strong></div> : timeStatistic}
         <div className="session-stat-correct">
-          <span>{!isDarkTheme && <Check size={15} aria-hidden="true" />} Верно</span>
+          <span>{!compactLayout && <Check size={15} aria-hidden="true" />} Верно</span>
           <strong data-testid="session-result-correct">{correctCount}</strong>
         </div>
         {counts.assisted > 0 && <div>
@@ -212,17 +215,17 @@ export function SessionResults({
           <strong>{counts.assisted}</strong>
         </div>}
         <div className="session-stat-incorrect">
-          <span>{!isDarkTheme && <X size={15} aria-hidden="true" />} Неверно</span>
+          <span>{!compactLayout && <X size={15} aria-hidden="true" />} Неверно</span>
           <strong data-testid="session-result-incorrect">{counts.wrong}</strong>
         </div>
         <div>
-          <span>{!isDarkTheme && <ListChecks size={15} aria-hidden="true" />} Примеров</span>
+          <span>{!compactLayout && <ListChecks size={15} aria-hidden="true" />} Примеров</span>
           <strong>{results.length}</strong>
         </div>
         {(["skip", "timeout", "unknown"] as const).map(kind => counts[kind] > 0 && (
           <div key={kind}><span>{filters[kind]}</span><strong>{counts[kind]}</strong></div>
         ))}
-        {isDarkTheme && timeStatistic}
+        {compactLayout && timeStatistic}
       </div>
     </section>
   );
@@ -235,7 +238,7 @@ export function SessionResults({
       <div className="session-complete-card">
         <header className="session-result-header">
           <h1 id="session-complete-title">{unlimited ? "Тренировка завершена" : "Серия завершена"}</h1>
-          {!isDarkTheme && (
+          {!compactLayout && (
             <div className="session-result-accuracy">
               <div className="session-result-ring" style={{ "--accuracy": `${accuracy}%` } as CSSProperties}>
                 <strong>{accuracy}%</strong>
@@ -244,25 +247,27 @@ export function SessionResults({
             </div>
           )}
         </header>
-        {isDarkTheme && summary}
+        {compactLayout && summary}
         {progress.size > 0 && <section className="training-summary">
-          <h2 className="session-result-review-title">Прогресс сложности</h2>
-          {[...progress.values()].map(({key, operation, before, after, from, to, status}) =>
+          {phone ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            Прогресс сложности {expanded ? "−" : "+"}
+          </button> : <h2 className="session-result-review-title">Прогресс сложности</h2>}
+          {(!phone || expanded) && [...progress.values()].map(({key, operation, before, after, from, to, status}) =>
             <div key={key}><strong>{operationNames[operation]}</strong>
               <span>{before !== after && from + " → "}{to}</span>
               <span>{after > before ? "↑ Повышение · " : after < before ? "↓ Снижение · " : ""}{status}</span>
             </div>)}
         </section>}
         {!results.length ? <p>Нет завершённых примеров.</p> : <>
-        {isDarkTheme && <h2 className="session-result-review-title">Разбор примеров</h2>}
-        {isDarkTheme && categories.length === 1 ? (
+        {compactLayout && <h2 className="session-result-review-title">Разбор примеров</h2>}
+        {compactLayout && categories.length === 1 ? (
           <p className="session-result-category-label">{operationNames[category]}</p>
         ) : (
           <div className="session-result-categories" role="group" aria-label="Категории результатов">
             {categories.map((operation) => (
               <button type="button" key={operation} aria-pressed={category === operation} onClick={() => selectCategory(operation)}>
                 {operationNames[operation]}
-                {isDarkTheme && category === operation && <span ref={indicatorRef} className="session-result-category-indicator" aria-hidden="true" />}
+                {compactLayout && category === operation && <span ref={indicatorRef} className="session-result-category-indicator" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -271,7 +276,7 @@ export function SessionResults({
           <div className="result-filters" role="group" aria-label="Фильтр результатов">
             {(Object.keys(filters) as Filter[]).map(id => {
               const count = id === "all" ? categoryResults.length : categoryResults.filter(row => outcome(row) === id).length;
-              if (!count && id !== filter && (id === "unknown" || (id === "assisted" && !counts.assisted))) return null;
+              if (!count && id !== filter && (phone || id === "unknown" || (id === "assisted" && !counts.assisted))) return null;
               return <button key={id} type="button" aria-pressed={filter === id} disabled={!count && id !== filter}
                 onClick={() => setFilter(id)}>{filters[id]} ({count})</button>;
             })}
@@ -282,21 +287,21 @@ export function SessionResults({
             </select>
           </label>}
         </div>
-        {isDarkTheme && hint}
+        {compactLayout && hint}
         {!visible.length ? <p role="status">В этой категории нет заданий с выбранным результатом.</p> : <>
         <div ref={table} className="session-result-table-wrap">
           <table className="session-result-table" role="table" aria-label={operationNames[category]}>
-            {isDarkTheme && <colgroup><col /><col /><col /></colgroup>}
+            {compactLayout && <colgroup><col /><col /><col /></colgroup>}
             <thead role="rowgroup">
               <tr role="row">
-                <th scope="col" role="columnheader" id="session-result-example-column">{isDarkTheme ? "Пример" : "Примеры"}</th>
-                <th scope="col" role="columnheader" id="session-result-status-column">{isDarkTheme ? "Результат" : "Ответы"}</th>
-                <th scope="col" role="columnheader" id="session-result-duration-column">{isDarkTheme ? "Время ответа" : "Время на ответ"}</th>
+                <th scope="col" role="columnheader" id="session-result-example-column">{compactLayout ? "Пример" : "Примеры"}</th>
+                <th scope="col" role="columnheader" id="session-result-status-column">{compactLayout ? "Результат" : "Ответы"}</th>
+                <th scope="col" role="columnheader" id="session-result-duration-column">{compactLayout ? "Время ответа" : "Время на ответ"}</th>
               </tr>
             </thead>
-            <tbody key={`${pageKey}-${page}-${pageSize}`} role="rowgroup" className={isDarkTheme && hasChangedCategory ? "session-result-rows-enter" : undefined}>
+            <tbody key={`${pageKey}-${page}-${pageSize}`} role="rowgroup" className={compactLayout && hasChangedCategory ? "session-result-rows-enter" : undefined}>
               {visible.map((result, index) => (
-                <ResultRow key={`${category}-${index}`} result={result} getExpression={getExpression} formatNumber={formatNumber} isDarkTheme={isDarkTheme} />
+                <ResultRow key={`${category}-${index}`} result={result} getExpression={getExpression} formatNumber={formatNumber} compactLayout={compactLayout} />
               ))}
             </tbody>
           </table>
@@ -317,15 +322,15 @@ export function SessionResults({
           </div>
         </nav>}
         </>}
-        {!isDarkTheme && hint}
+        {!compactLayout && hint}
         </>}
-        {!isDarkTheme && summary}
+        {!compactLayout && summary}
         <div className="session-complete-actions" data-unlimited={unlimited}>
           <button className="secondary-button arithmetic-primary-action" type="button" onClick={onRestart} data-testid="button-session-restart">
             <RotateCcw size={16} aria-hidden="true" /> {unlimited ? "Новая тренировка" : planChanged ? "Начать новую серию" : "Повторить серию"}
           </button>
           <button className="secondary-button" type="button" onClick={onFinish} data-testid="button-session-finish">
-            {isDarkTheme && <Flag size={16} aria-hidden="true"/>} Завершить
+            {compactLayout && <Flag size={16} aria-hidden="true"/>} Завершить
           </button>
         </div>
       </div>

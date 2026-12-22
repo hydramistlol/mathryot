@@ -1,5 +1,6 @@
+import { usePhone } from "./phone";
 import { additionHasCarry, operands, subtractionBorrowPlaces, type Problem } from "../lib/arithmetic-generator";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Flag, RotateCcw, Sparkles, X } from "lucide-react";
 import { creditWindow, levelTitle, type AdaptiveExercise, type AdaptiveProgress, type adaptivePlan } from "../lib/adaptive-practice";
 
@@ -15,6 +16,7 @@ type CardProps = {
 };
 
 export function TrainingProgress({ plan, exercise, progress, notice, slow, operation }: CardProps) {
+  const [expanded, setExpanded] = useState(false);
   const base = exercise?.base ?? Math.min(progress.index, plan.levels.length - 1);
   const probe = exercise?.probe ?? progress.probes.length > 0;
   const review = exercise?.review;
@@ -29,13 +31,15 @@ export function TrainingProgress({ plan, exercise, progress, notice, slow, opera
     : base === 0 ? "Минимальная ступень" : null;
   const state = change?.kind ?? (probe ? "probe" : review ? "review" : !next ? "max" : base === 0 ? "min" : "normal");
   return (
-    <section className="training-progress" data-state={state} aria-label="Адаптивная сложность">
+    <section className="training-progress" data-expanded={expanded} data-state={state} aria-label="Адаптивная сложность">
       <div className="training-progress-head">
         <div>
           <div>Текущая сложность · {operation}</div>
           <strong>{level.range.replace("-", " – ")}</strong>
           {level.label && <span>{level.label}</span>}
         </div>
+        <button type="button" className="phone-progress-toggle" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>{expanded ? "Свернуть" : "Подробнее"}</button>
         {badge && <span className="training-badge">{badge}</span>}
       </div>
       <div className="training-progress-body" key={state} aria-live="polite">
@@ -60,7 +64,7 @@ export function TrainingProgress({ plan, exercise, progress, notice, slow, opera
               <div className="training-segments" aria-hidden="true">
                 {Array.from({length: 8}, (_, i) => <i key={i} data-mark={i < credit.count ? "hit" : undefined}/>)}
               </div>
-              {slow && <span className="training-slow">Предыдущий ответ верный, но медленнее обычного · без зачёта для повышения</span>}
+              {slow && <span className="training-slow"><span className="phone-only">Верно, но медленно · без зачёта</span><span className="slow-note">Предыдущий ответ верный, но медленнее обычного · без зачёта для повышения</span></span>}
             </>}
           </>}
       </div>
@@ -109,6 +113,7 @@ export function PauseStats({ openImmediately, onOpened, correct, assisted, incor
   openImmediately: boolean; onOpened: () => void;
   correct: number; assisted: number; incorrect: number; time: string; finish: () => void; resume: () => void;
 }) {
+  const phone = usePhone();
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     if (openImmediately) {
@@ -123,6 +128,7 @@ export function PauseStats({ openImmediately, onOpened, correct, assisted, incor
         ["Верно", correct - assisted], ...(assisted ? [["С подсказкой", assisted]] : []), ["Ошибки и пропуски", incorrect]].map(([label, value]) =>
           <span key={label}>{label}<strong>{value}</strong></span>)}
     </div>
+    {phone && <button className="phone-continue" data-testid="button-session-toggle" type="button" onClick={resume}>Продолжить тренировку</button>}
     <button className="training-finish" type="button" onClick={() => dialog.current?.showModal()}>
       <Flag size={16} aria-hidden="true"/> Завершить тренировку
     </button>

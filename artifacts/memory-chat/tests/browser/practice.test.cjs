@@ -574,3 +574,31 @@ test("math tasks preserve the active draft and completed task after reload", asy
   assert.equal(await field.inputValue(), "123");
   assert.match(await p.locator(".problems-picker-heading").innerText(), /Решено 1 из/);
 });
+
+test("phone settings sheets, touch keypad and rotation", async t => {
+  const p = await browser.newPage({
+    viewport: { width: 320, height: 568 }, isMobile: engine !== "firefox", hasTouch: true,
+  });
+  t.after(() => p.close());
+  p.setDefaultTimeout(10000);
+  await p.goto(base + "/math");
+  await p.locator('a[href*="arithmetic"]:visible').first().tap();
+  await p.getByTestId("button-answer-timer").tap();
+  await p.getByTestId("option-answer-time-addition-30").tap();
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  await p.getByTestId("button-start").tap();
+  await p.getByTestId("keypad-skip").waitFor();
+  for (const [width, height] of [[320, 568], [568, 320], [390, 844]]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForFunction(() => {
+      const root = document.documentElement;
+      const dock = document.querySelector(".quiet-dock").getBoundingClientRect();
+      const keys = document.querySelector(".quiet-mobile-keypad").getBoundingClientRect();
+      return root.scrollWidth <= innerWidth && dock.bottom <= innerHeight + 1 &&
+        keys.top >= 0 && keys.bottom <= innerHeight + 1 && keys.height > 0;
+    });
+  }
+  await p.getByTestId("button-session-toggle").tap();
+  await p.getByRole("button", { name: "Продолжить тренировку" }).tap();
+  await p.getByTestId("keypad-skip").waitFor();
+});

@@ -1,3 +1,4 @@
+import { PreviewHeading } from "../components/phone";
 import { type SettingsState } from "./settings";
 import { AdditionPreviewEquation, PracticeFormatIcon, createStaticPreviewProblem } from "./preview";
 import { useMemo } from "react";
@@ -109,9 +110,7 @@ export function ProductControls({
   );
   const operationPreview = previewProblem && (
     <aside className="addition-live-preview" aria-label="Образец задания">
-      <div className="addition-preview-heading">
-        <h2>Как выглядит задание</h2>
-      </div>
+      <PreviewHeading />
       {productTask === "mixed" && (
         <div
           className="addition-preview-variants addition-choice-row task-variant-tabs"
