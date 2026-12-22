@@ -52,31 +52,7 @@
   transition-duration: 0s !important;
 }
 
-@media (max-width: 420px) {
-  .masikov-refined .topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content;
-    grid-template-rows: 34px 25px;
-    min-height: 84px;
-    align-content: center;
-    gap: 0 10px;
-  }
-
-  .masikov-refined .topbar .brand {
-    grid-area: 1 / 1;
-  }
-
-  .masikov-refined .topbar .header-account {
-    grid-area: 1 / 2;
-  }
-
-  .masikov-refined .topbar .nav-links {
-    grid-area: 2 / 1 / 3 / -1;
-    height: 25px;
-  }
-}
-
-:root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]) {
+:root[data-theme] input:is([type="checkbox"], [type="radio"]) {
   appearance: none;
   display: inline-grid;
   place-content: center;
@@ -88,16 +64,16 @@
   color: var(--ui-text-on-accent);
 }
 
-:root[data-theme="dark"] input[type="radio"] {
+:root[data-theme] input[type="radio"] {
   border-radius: 50%;
 }
 
-:root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]):checked {
+:root[data-theme] input:is([type="checkbox"], [type="radio"]):checked {
   border-color: var(--ui-accent-action);
   background: var(--ui-accent-action);
 }
 
-:root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]):checked::after {
+:root[data-theme] input:is([type="checkbox"], [type="radio"]):checked::after {
   content: "";
   width: 7px;
   height: 4px;
@@ -107,46 +83,46 @@
   transform: rotate(-45deg);
 }
 
-:root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]):focus-visible {
+:root[data-theme] input:is([type="checkbox"], [type="radio"]):focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
-  :root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]) {
+  :root[data-theme] input:is([type="checkbox"], [type="radio"]) {
     appearance: auto;
   }
 
-  :root[data-theme="dark"] input:is([type="checkbox"], [type="radio"])::after {
+  :root[data-theme] input:is([type="checkbox"], [type="radio"])::after {
     content: none;
   }
 }
 
-:root[data-theme="dark"] .ui-check-control {
+:root[data-theme] .ui-check-control {
   border-color: var(--ui-border-default);
   background: var(--ui-bg-surface);
   color: var(--ui-text-on-accent);
 }
 
-:root[data-theme="dark"] .ui-check-control[data-state="checked"] {
+:root[data-theme] .ui-check-control[data-state="checked"] {
   border-color: var(--ui-accent-action);
   background: var(--ui-accent-action);
 }
 
-:root[data-theme="dark"] .ui-check-control .ui-radio-indicator {
+:root[data-theme] .ui-check-control .ui-radio-indicator {
   width: 7px;
   height: 7px;
   fill: currentColor;
   stroke: currentColor;
 }
 
-:root[data-theme="dark"] .ui-check-control:focus-visible {
+:root[data-theme] .ui-check-control:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
 
-:root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]):disabled,
-:root[data-theme="dark"] .ui-check-control:disabled {
+:root[data-theme] input:is([type="checkbox"], [type="radio"]):disabled,
+:root[data-theme] .ui-check-control:disabled {
   border-color: var(--ui-border-default);
   background: var(--ui-border-subtle);
   color: var(--ui-text-secondary);
@@ -154,7 +130,7 @@
 }
 
 [role="option"]:is([data-state="checked"], [aria-selected="true"]):not(.adaptive-range-option),
-:root[data-theme="dark"] :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"] {
+:root[data-theme] :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"] {
   border-color: transparent;
   background: var(--ui-bg-selected);
   color: var(--ui-text-primary);
@@ -162,46 +138,46 @@
 }
 
 [role="option"][data-state="checked"] > span:first-child svg,
-:root[data-theme="dark"] :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"] > span:first-child svg {
+:root[data-theme] :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"] > span:first-child svg {
   color: var(--ui-accent-tab);
 }
 
 /* Radix moves focus into the list on open, including after a pointer click. */
-:root[data-theme="dark"]:not([data-keyboard-navigation]) :is([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):focus {
+:root[data-theme]:not([data-keyboard-navigation]) :is([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):focus {
   outline: none;
 }
 
-:root[data-theme="dark"][data-keyboard-navigation] :is([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):focus-visible {
+:root[data-theme][data-keyboard-navigation] :is([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: -2px;
 }
 
-:root[data-theme="dark"] :is(button.switch, button.ui-switch) {
+:root[data-theme] :is(button.switch, button.ui-switch) {
   border-color: transparent;
   background: var(--ui-switch-track-off);
   box-shadow: none;
 }
 
-:root[data-theme="dark"] :is(button.switch, button.ui-switch)[aria-checked="true"]:not(:disabled) {
+:root[data-theme] :is(button.switch, button.ui-switch)[aria-checked="true"]:not(:disabled) {
   background: var(--ui-format-check-fill);
 }
 
-:root[data-theme="dark"] button.switch::after,
-:root[data-theme="dark"] button.ui-switch .ui-switch-thumb {
+:root[data-theme] button.switch::after,
+:root[data-theme] button.ui-switch .ui-switch-thumb {
   background: var(--ui-text-on-accent);
 }
 
-:root[data-theme="dark"] :is(button.switch, button.ui-switch):disabled {
+:root[data-theme] :is(button.switch, button.ui-switch):disabled {
   background: var(--ui-border-subtle);
   opacity: 1;
 }
 
-:root[data-theme="dark"] button.switch:disabled::after,
-:root[data-theme="dark"] button.ui-switch:disabled .ui-switch-thumb {
+:root[data-theme] button.switch:disabled::after,
+:root[data-theme] button.ui-switch:disabled .ui-switch-thumb {
   background: var(--ui-text-secondary);
 }
 
-:root[data-theme="dark"] :is(button.switch, button.ui-switch):focus-visible {
+:root[data-theme] :is(button.switch, button.ui-switch):focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 3px;
   box-shadow: none;

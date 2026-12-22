@@ -18,7 +18,6 @@ export function SeriesSettings({
   isSeries,
   completedByOperation,
   seriesProgress,
-  isDarkTheme,
   hasResults,
   finish,
   setSeriesLength,
@@ -30,7 +29,6 @@ export function SeriesSettings({
   isSeries: boolean;
   completedByOperation: Record<Operation, number>;
   seriesProgress: ReturnType<typeof getSeriesProgress>;
-  isDarkTheme: boolean;
   hasResults: boolean;
   finish: () => void;
   setSeriesLength: (length: SeriesLength | null) => void;
@@ -149,20 +147,13 @@ export function SeriesSettings({
             {phone && draftPlan.length > 1 && <p>Всего примеров — {draftPlan.reduce((sum, item) => sum + item.length, 0)}</p>}
             {started && seriesProgress && (
               <div className="session-series-resume">
-                {isDarkTheme ? (
-                  <div className="session-series-stage-copy">
-                    <span>Текущий этап</span>
-                    <strong>
-                      {operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из{" "}
-                      {seriesProgress.stage.length} выполнено
-                    </strong>
-                  </div>
-                ) : (
-                  <p className="addition-panel-hint">
-                    Текущий этап: {operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из{" "}
-                    {seriesProgress.stage.length} пройдено
-                  </p>
-                )}
+                <div className="session-series-stage-copy">
+                  <span>Текущий этап</span>
+                  <strong>
+                    {operationNames[seriesProgress.stage.operation]} · {seriesProgress.completed} из{" "}
+                    {seriesProgress.stage.length} выполнено
+                  </strong>
+                </div>
                 <div className="addition-choice-row">
                   <button
                     type="button"

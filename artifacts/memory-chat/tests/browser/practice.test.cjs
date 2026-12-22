@@ -602,3 +602,28 @@ test("phone settings sheets, touch keypad and rotation", async t => {
   await p.getByRole("button", { name: "Продолжить тренировку" }).tap();
   await p.getByTestId("keypad-skip").waitFor();
 });
+
+test("changing theme preserves settings geometry, exercise and adaptive progress", async t => {
+  const p = await open(t, { theme: "light" });
+  const theme = p.locator(".site-header .theme-toggle");
+  await p.locator(".training-progress").waitFor();
+  const before = await snapshot(p);
+  await theme.click();
+  await p.locator('html[data-theme="dark"] .training-progress').waitFor();
+  assert.deepEqual((await snapshot(p)).problem, before.problem);
+  await p.getByTestId("button-settings").click();
+  await p.getByTestId("panel-settings").waitFor();
+  for (const width of [1366, 390, 320]) {
+    await p.setViewportSize({ width, height: 844 });
+    const measure = () => p.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return [...document.querySelectorAll(
+        ".site-header, .addition-panel, .addition-live-preview, .settings-actions button"
+      )].map(el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+    });
+    const original = await measure();
+    await theme.click();
+    assert.deepEqual(await measure(), original);
+  }
+});

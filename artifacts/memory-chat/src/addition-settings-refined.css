@@ -3,14 +3,9 @@
 }
 
 .masikov-addition-refined {
-  --refined-ink: light-dark(var(--ui-light-243f61), var(--ui-text-primary));
-  --refined-line: light-dark(var(--ui-light-e4ebf2), var(--ui-border-subtle));
-  --refined-blue: light-dark(var(--ui-light-438dcc), var(--ui-focus-ring));
-}
-
-.masikov-addition-refined .topbar {
-  background: light-dark(var(--ui-light-fffffff0), var(--ui-bg-surface));
-  border-bottom-color: light-dark(var(--ui-light-e8edf3), var(--ui-border-subtle));
+  --refined-ink: var(--ui-text-primary);
+  --refined-line: var(--ui-border-subtle);
+  --refined-blue: var(--ui-focus-ring);
 }
 
 .masikov-addition-refined .settings-stage {
@@ -19,10 +14,10 @@
   margin: var(--settings-top-gap) auto 56px;
   padding: 21px 25px 8px;
   overflow: visible;
-  border: 1px solid light-dark(var(--ui-light-e2e9f0), var(--ui-border-subtle));
+  border: 1px solid var(--ui-border-subtle);
   border-radius: 12px;
   background: var(--ui-bg-surface);
-  box-shadow: 0 10px 30px light-dark(var(--ui-light-233f5e0b), var(--ui-shadow));
+  box-shadow: 0 10px 30px var(--ui-shadow);
 }
 
 .masikov-addition-refined .tabs {
@@ -33,14 +28,14 @@
 
 .masikov-addition-refined .tab {
   padding-bottom: 12px;
-  color: light-dark(var(--ui-light-73859a), var(--ui-text-secondary));
+  color: var(--ui-text-secondary);
   font-size: 13px;
   font-weight: 500;
 }
 
 .masikov-addition-refined .tab.selected {
   font-weight: 600;
-  color: light-dark(var(--ui-light-2d5278), var(--ui-text-primary));
+  color: var(--ui-text-primary);
 }
 
 .masikov-addition-refined .tab-indicator {
@@ -53,7 +48,7 @@
   padding: 0 15px;
   border: 1px solid var(--refined-line);
   border-radius: 0 0 9px 9px;
-  color: light-dark(var(--ui-light-415b77), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 13px;
 }
 
@@ -68,7 +63,7 @@
 }
 
 .masikov-addition-refined .addition-practice-title {
-  color: light-dark(var(--ui-light-29496b), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 16px;
   font-weight: 650;
   line-height: 1.3;
@@ -80,9 +75,8 @@
   padding: 16px;
   border: 1px solid var(--refined-line);
   border-radius: 9px;
-  background: light-dark(var(--ui-light-fbfcfe), var(--ui-bg-surface));
+  background: var(--ui-bg-surface);
 }
-
 
 .masikov-addition-refined .settings-timer {
   flex-basis: 190px;
@@ -90,10 +84,10 @@
 
 .masikov-addition-refined .select-trigger {
   height: 42px;
-  border-color: light-dark(var(--ui-light-dce5ee), var(--ui-border-subtle));
+  border-color: var(--ui-border-subtle);
   border-radius: 7px;
-  background: light-dark(var(--ui-light-f7f9fc), var(--ui-bg-surface));
-  color: light-dark(var(--ui-light-315474), var(--ui-text-primary));
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-primary);
   box-shadow: none;
   font-size: 13px;
 }
@@ -101,9 +95,9 @@
 .masikov-addition-refined .addition-example-card {
   margin-top: 0;
   padding: 14px 16px;
-  border-color: light-dark(var(--ui-light-d8e6f2), var(--ui-border-subtle));
+  border-color: var(--ui-border-subtle);
   border-radius: 9px;
-  background: light-dark(var(--ui-light-f5f9fd), var(--ui-bg-surface));
+  background: var(--ui-bg-surface);
 }
 
 .masikov-addition-refined .timer-row {
@@ -117,7 +111,7 @@
 }
 
 .masikov-addition-refined .timer-copy {
-  color: light-dark(var(--ui-light-415b77), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 13px;
 }
 
@@ -129,16 +123,16 @@
   min-width: 130px;
   height: 40px;
   border-radius: 7px;
-  background: light-dark(var(--ui-light-438dcc), var(--ui-bg-surface));
+  background: var(--ui-bg-surface);
   box-shadow: none;
 }
 
 .masikov-addition-refined .close-button:hover {
-  background: light-dark(var(--ui-light-347cb8), var(--ui-bg-hover));
+  background: var(--ui-bg-hover);
 }
 
 .masikov-addition-refined :where(button, summary):focus-visible {
-  outline: 2px solid light-dark(var(--ui-light-438dcc8c), var(--ui-focus-ring));
+  outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
 
@@ -176,12 +170,10 @@
     padding: 12px;
   }
 
-
   .masikov-addition-refined .setting-row {
     padding-right: 11px;
     padding-left: 11px;
   }
-
 
   .masikov-addition-refined .settings-timer {
     flex-basis: 155px;
@@ -199,7 +191,6 @@
     padding-left: 11px;
   }
 
-
   .masikov-addition-refined .setting-row,
   .masikov-addition-refined .timer-row {
     padding-right: 9px;
@@ -210,7 +201,6 @@
     padding-right: 9px;
     padding-left: 9px;
   }
-
 
   .masikov-addition-refined .settings-timer {
     flex-basis: 142px;

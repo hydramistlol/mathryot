@@ -1,8 +1,7 @@
 import { Sheet, usePhone } from "../components/phone";
-import ThemeToggle from "../components/theme-toggle";
+import SiteHeader from "../components/site-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
-import { Link } from "wouter";
 import { difficultyLabels, mathProblems, type Difficulty } from "../lib/math-problems";
 import "./math-problems.css";
 
@@ -97,11 +96,8 @@ export default function MathProblemsPage() {
 
   return (
     <main className="memory-page masikov-refined problems-page">
+      <SiteHeader />
       <div className="problems-shell">
-        <div className="problems-toolbar">
-          <Link className="problems-back" href="/math"><ArrowLeft size={17} aria-hidden="true" /> Математика</Link>
-          <ThemeToggle />
-        </div>
         <h1>Задачи</h1>
         <section className="problems-controls" aria-label="Выбор задачи">
           <div className="problems-levels" role="group" aria-label="Уровень сложности">

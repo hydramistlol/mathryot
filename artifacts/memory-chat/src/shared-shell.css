@@ -3,23 +3,12 @@
   --brand-column: 96px;
   --header-gap: clamp(24px, 5.5vw, 64px);
   --settings-panel-width: 710px;
-  --refined-ink: light-dark(var(--ui-text-primary), var(--ui-text-primary));
+  --refined-ink: var(--ui-text-primary);
   --refined-blue: light-dark(var(--ui-progress-fill), var(--ui-focus-ring));
-  --refined-border: light-dark(var(--ui-light-e5ebf2), var(--ui-border-subtle));
+  --refined-border: var(--ui-border-subtle);
   min-height: 100dvh;
   color: var(--refined-ink);
-  background:
-    radial-gradient(ellipse at 50% 210px, light-dark(var(--ui-light-f5f9fd), var(--ui-bg-base)) 0, var(--ui-bg-base) 420px);
-}
-
-.masikov-refined .topbar {
-  display: grid;
-  grid-template-columns: var(--brand-column) minmax(0, 1fr) max-content;
-  height: 76px;
-  align-items: center;
-  padding: 0 var(--page-gutter);
-  column-gap: var(--header-gap);
-  border-bottom-color: light-dark(var(--ui-light-edf1f5), var(--ui-border-subtle));
+  background: var(--ui-bg-base);
 }
 
 .masikov-refined .brand {
@@ -57,11 +46,6 @@
     --page-gutter: 15px;
     --brand-column: 74px;
     --header-gap: 12px;
-  }
-
-  .masikov-refined .topbar {
-    height: 70px;
-    padding: 0 var(--page-gutter);
   }
 
   .masikov-refined .brand {

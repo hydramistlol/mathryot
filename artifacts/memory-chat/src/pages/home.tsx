@@ -1,5 +1,4 @@
-import ThemeToggle from "../components/theme-toggle";
-import { Link } from "wouter";
+import SiteHeader from "../components/site-header";
 import "./home.css";
 
 /**
@@ -9,18 +8,7 @@ import "./home.css";
 export default function HomePage() {
   return (
     <main className="home-entry">
-      <header className="home-entry-header">
-        <div className="home-entry-brand" aria-label="Masikov">
-          <span className="home-entry-logo" aria-hidden="true">M</span>
-          <span className="home-entry-name" data-testid="text-site-name">Masikov</span>
-        </div>
-        <div className="header-account">
-          <ThemeToggle />
-          <Link className="home-entry-login" href="/math" data-testid="link-login">
-            Войти
-          </Link>
-        </div>
-      </header>
+      <SiteHeader home />
       <p className="home-intro">Тренируйте устный счёт и решайте математические задачи в своём темпе.</p>
     </main>
   );

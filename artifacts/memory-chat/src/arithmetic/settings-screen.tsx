@@ -43,7 +43,6 @@ export function SettingsScreen({
   setProductPreviewTask,
   started,
   isSeries,
-  isDarkTheme,
   hasResults,
   completedByOperation,
   seriesProgress,
@@ -65,7 +64,6 @@ export function SettingsScreen({
   setProductPreviewTask: (task: ProductTask) => void;
   started: boolean;
   isSeries: boolean;
-  isDarkTheme: boolean;
   hasResults: boolean;
   completedByOperation: Record<Operation, number>;
   seriesProgress: ReturnType<typeof getSeriesProgress>;
@@ -306,7 +304,6 @@ export function SettingsScreen({
       isSeries={isSeries}
       completedByOperation={completedByOperation}
       seriesProgress={seriesProgress}
-      isDarkTheme={isDarkTheme}
       hasResults={hasResults}
       finish={() => {
         closeSettings(false);

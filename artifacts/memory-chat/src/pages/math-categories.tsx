@@ -1,5 +1,4 @@
-import { PhoneMenu } from "../components/phone";
-import ThemeToggle from "../components/theme-toggle";
+import SiteHeader from "../components/site-header";
 import { ArrowRight, Puzzle } from "lucide-react";
 import { Link } from "wouter";
 import "./math-categories.css";
@@ -20,23 +19,7 @@ const comingSoonItems = ["soon-two", "soon-three"];
 export default function MathCategoriesPage() {
   return (
     <main className="memory-page masikov-refined math-categories-page">
-      <header className="topbar">
-        <Link className="brand" href="/" aria-label="Masikov — на главную" data-testid="text-brand">
-          Masikov
-        </Link>
-        <nav className="nav-links" aria-label="Главное меню">
-          <Link className="nav-item active" href="/math" data-testid="text-nav-math">
-            Математика
-          </Link>
-          <span className="nav-item">Справка</span>
-          <span className="nav-item">Подписка</span>
-        </nav>
-        <div className="header-account">
-          <ThemeToggle />
-          <PhoneMenu />
-          <span className="login-label" data-testid="text-login">Войти</span>
-        </div>
-      </header>
+      <SiteHeader />
 
       <section className="math-categories-content" aria-labelledby="math-categories-title">
         <h1 id="math-categories-title">Математика</h1>

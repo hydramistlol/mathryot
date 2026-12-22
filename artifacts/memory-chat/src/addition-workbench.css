@@ -9,7 +9,7 @@
   gap: 16px;
   align-items: start;
   margin-block: 16px 22px;
-  color: light-dark(var(--ui-light-284766), var(--ui-text-primary));
+  color: var(--ui-text-primary);
 }
 
 .addition-workbench-controls {
@@ -24,7 +24,7 @@
 .addition-live-preview {
   min-width: 0;
   padding: 15px;
-  border: 1px solid light-dark(var(--ui-light-dfeaf3), var(--ui-border-subtle));
+  border: 1px solid var(--ui-border-subtle);
   border-radius: 12px;
   background: var(--ui-bg-surface);
 }
@@ -38,7 +38,7 @@
 
 .addition-panel h3 {
   margin: 10px 0 5px;
-  color: light-dark(var(--ui-light-496482), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 12px;
   font-weight: 650;
 }
@@ -79,7 +79,7 @@
 .addition-format-option input {
   flex: none;
   margin: 2px 0 0;
-  accent-color: light-dark(var(--ui-light-347db6), var(--ui-accent-action));
+  accent-color: var(--ui-accent-action);
 }
 
 .addition-format-option span,
@@ -109,7 +109,7 @@
   border: 1px solid var(--ui-border-default);
   border-radius: 8px;
   background: var(--ui-bg-surface);
-  color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -195,8 +195,8 @@
   grid-row: 1;
   display: grid;
   gap: 8px;
-  background: light-dark(var(--ui-light-f3f8fc), var(--ui-bg-surface));
-  box-shadow: 0 5px 18px light-dark(var(--ui-light-204a710d), var(--ui-shadow));
+  background: var(--ui-bg-surface);
+  box-shadow: 0 5px 18px var(--ui-shadow);
 }
 
 .addition-preview-heading {
@@ -212,7 +212,7 @@
 }
 
 .addition-preview-heading > span {
-  color: light-dark(var(--ui-light-4a6783), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 11px;
   font-weight: 600;
 }
@@ -225,7 +225,7 @@
 .addition-preview-example {
   min-width: 0;
   padding: 8px;
-  border: 1px solid light-dark(var(--ui-light-e0ebf4), var(--ui-border-subtle));
+  border: 1px solid var(--ui-border-subtle);
   border-radius: 9px;
   background: var(--ui-bg-surface);
   text-align: center;
@@ -236,7 +236,7 @@
   height: 2lh;
   place-items: center;
   line-height: 1.3;
-  color: light-dark(var(--ui-light-4a6783), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 12px;
   font-weight: 650;
 }
@@ -247,7 +247,7 @@
   align-items: center;
   justify-content: center;
   gap: .24em;
-  color: light-dark(var(--ui-light-1e3c60), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: clamp(24px, 3.2vw, 35px);
   font-weight: 700;
   letter-spacing: -.035em;
@@ -262,7 +262,7 @@
 }
 
 .addition-preview-equation .addition-equation-operator {
-  color: light-dark(var(--ui-light-6282a2), var(--ui-text-secondary));
+  color: var(--ui-text-secondary);
 }
 
 .addition-preview-equation .addition-answer-slot {
@@ -271,10 +271,10 @@
   place-items: center;
   padding-inline: .14em;
   border: 0;
-  border-bottom: 2px solid light-dark(var(--ui-light-438dcc), var(--ui-focus-ring));
+  border-bottom: 2px solid var(--ui-focus-ring);
   border-radius: 5px 5px 0 0;
-  background: light-dark(var(--ui-light-eaf4fd), var(--ui-bg-elevated));
-  color: light-dark(var(--ui-light-266ba4), var(--ui-text-primary));
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
   font-size: inherit;
   line-height: 1.2;
 }
@@ -332,7 +332,7 @@
   margin-top: 12px;
   padding-inline: 12px;
   border-radius: 9px;
-  background: light-dark(var(--ui-light-f6f9fc), var(--ui-bg-surface));
+  background: var(--ui-bg-surface);
 }
 
 .addition-choice-row.session-series-options {
@@ -372,8 +372,8 @@
   padding: 5px 8px;
   border: 1px solid light-dark(var(--ui-border-default), var(--ui-border-subtle));
   border-radius: 8px;
-  background: light-dark(var(--ui-light-f5f9fd), var(--ui-bg-surface));
-  color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-primary);
   font-size: 12px;
 }
 
@@ -384,7 +384,7 @@
   color: var(--ui-text-primary);
 }
 
-:root[data-theme="dark"] .addition-preview-meta {
+:root[data-theme] .addition-preview-meta {
   gap: 8px;
   border: 1px solid var(--ui-border-subtle);
   background-image: linear-gradient(180deg, var(--ui-preview-caption-bg-top), var(--ui-preview-caption-bg-bottom));
@@ -400,7 +400,7 @@
   gap: 8px;
   margin-top: 6px;
   padding-top: 12px;
-  border-top: 1px solid light-dark(var(--ui-light-dfeaf3), var(--ui-border-subtle));
+  border-top: 1px solid var(--ui-border-subtle);
 }
 
 .session-series-plan h3 {
@@ -419,8 +419,8 @@
 .session-launch-modes li::before {
   padding: 1px 5px;
   border-radius: 4px;
-  background: light-dark(var(--ui-light-e4effa), var(--ui-bg-elevated));
-  color: light-dark(var(--ui-light-355a7e), var(--ui-text-primary));
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
   font-variant-numeric: tabular-nums;
   content: counter(series-stage);
 }
@@ -434,7 +434,7 @@
   margin-top: 4px;
   padding: 9px;
   border-radius: 8px;
-  background: light-dark(var(--ui-light-f3f8fc), var(--ui-bg-surface));
+  background: var(--ui-bg-surface);
 }
 
 .session-series-resume .addition-panel-hint {
@@ -446,13 +446,13 @@
   flex: 1 0 100%;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid light-dark(var(--ui-light-dfeaf3), var(--ui-border-subtle));
+  border-top: 1px solid var(--ui-border-subtle);
 }
 
 .session-restart-confirmation [data-testid="button-confirm-series-restart"] {
   border-color: light-dark(var(--ui-selection-border-light), var(--ui-border-default));
   background: light-dark(var(--ui-bg-selected), var(--ui-bg-elevated));
-  color: light-dark(var(--ui-light-1d5b8d), var(--ui-text-primary));
+  color: var(--ui-text-primary);
 }
 
 .session-series-resume button {
@@ -466,7 +466,7 @@
 }
 
 .operation-workbench .fitted-equation {
-  border: 1px solid light-dark(var(--ui-light-e0ebf4), var(--ui-border-subtle));
+  border: 1px solid var(--ui-border-subtle);
   border-radius: 9px;
   background: var(--ui-bg-surface);
 }
@@ -499,7 +499,7 @@
   border: 1px solid var(--ui-border-default);
   border-radius: 8px;
   background: var(--ui-bg-surface);
-  color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -539,7 +539,7 @@
 }
 
 .adaptive-range-field label {
-  color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 12px;
 }
 
@@ -552,10 +552,10 @@
   padding-inline: 12px;
   text-align: start;
   font-variant-numeric: tabular-nums;
-  border: 1px solid light-dark(var(--ui-light-d5e5f2), var(--ui-border-default));
+  border: 1px solid var(--ui-border-default);
   border-radius: 9px;
   background: var(--ui-bg-surface);
-  color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   box-shadow: none;
   font-size: 13px;
   font-weight: 650;
@@ -586,7 +586,7 @@
   overflow: auto;
   min-width: var(--radix-select-trigger-width);
   max-height: var(--radix-select-content-available-height);
-  border: 1px solid light-dark(var(--ui-light-dce7f1), var(--ui-border-subtle));
+  border: 1px solid var(--ui-border-subtle);
   border-radius: 12px;
   background: light-dark(var(--ui-bg-surface), var(--ui-bg-elevated));
   box-shadow: 0 8px 26px var(--ui-shadow);
@@ -607,7 +607,7 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: light-dark(var(--ui-light-305171), var(--ui-text-primary));
+  color: var(--ui-text-primary);
   font-size: 13px;
   cursor: pointer;
   transition: background-color .14s ease, color .14s ease;
@@ -630,8 +630,8 @@
 }
 
 .adaptive-settings .adaptive-reset-button:disabled {
-  border-color: light-dark(var(--ui-light-dce7f1), var(--ui-border-subtle));
-  background: light-dark(var(--ui-light-f7fafc), var(--ui-bg-elevated));
+  border-color: var(--ui-border-subtle);
+  background: var(--ui-bg-elevated);
   color: var(--ui-text-secondary);
   box-shadow: none;
   cursor: not-allowed;
@@ -648,10 +648,6 @@
 .addition-choice-row.task-variant-tabs button[aria-pressed="true"] {
   border-bottom-color: var(--ui-accent-tab);
   color: var(--ui-text-primary);
-}
-
-:root:not([data-theme="dark"]) .addition-choice-row.task-variant-tabs button:hover {
-  background: var(--ui-bg-hover);
 }
 
 .masikov-addition-refined .settings-stage.arithmetic-settings-layout {
@@ -683,11 +679,6 @@
 
 .arithmetic-settings-layout .multiplication-panels {
   gap: calc(var(--spacing) * 6);
-}
-
-/* В светлой теме поверхность карточки и фон страницы совпадают. */
-:root:not([data-theme="dark"]) .arithmetic-settings-layout :is(.addition-workbench-controls > .addition-panel, .multiplication-panels > .addition-panel, .addition-live-preview) {
-  box-shadow: 0 1px 3px var(--ui-shadow);
 }
 
 .arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading) > h2 {
@@ -768,16 +759,6 @@
 
 .masikov-addition-refined .arithmetic-settings-layout :is(.settings-actions, .addition-enable-row) {
   background: var(--ui-bg-base);
-}
-
-:root:not([data-theme="dark"]) .masikov-refined .arithmetic-settings-layout .settings-actions .close-button:not(:disabled) {
-  border-color: transparent;
-  background: var(--ui-accent-action);
-  color: var(--ui-text-on-accent);
-}
-
-:root:not([data-theme="dark"]) .masikov-refined .arithmetic-settings-layout .settings-actions .close-button:hover:not(:disabled) {
-  background: var(--ui-accent-action-hover);
 }
 
 .masikov-refined .arithmetic-settings-layout .settings-actions .settings-cancel-button {
@@ -919,14 +900,10 @@
   accent-color: var(--ui-text-secondary);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option input:checked {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option input:checked {
   border-color: var(--ui-text-secondary);
   background: var(--ui-text-secondary);
   color: var(--ui-bg-base);
-}
-
-:root:not([data-theme="dark"]) .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled) {
-  background: var(--ui-text-secondary);
 }
 
 :root .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled)::after {
@@ -974,12 +951,12 @@
   }
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout {
+:root[data-theme] .masikov-refined .arithmetic-settings-layout {
   width: min(var(--container-5xl), calc(100% - 40px));
   padding: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout > .tabs {
+:root[data-theme] .arithmetic-settings-layout > .tabs {
   height: 44px;
   gap: 24px;
   justify-content: flex-start;
@@ -988,7 +965,7 @@
   border-bottom: 1px solid var(--ui-settings-control-border);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .tabs .tab {
+:root[data-theme] .arithmetic-settings-layout .tabs .tab {
   flex: none;
   height: 44px;
   padding: 0;
@@ -998,17 +975,17 @@
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .tabs .tab:is(.selected, :hover) {
+:root[data-theme] .arithmetic-settings-layout .tabs .tab:is(.selected, :hover) {
   color: var(--ui-format-text);
   background: transparent;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .tabs .tab-indicator {
+:root[data-theme] .arithmetic-settings-layout .tabs .tab-indicator {
   bottom: 0;
   background: var(--ui-format-check-fill);
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .addition-enable-row {
+:root[data-theme] .masikov-refined .arithmetic-settings-layout .addition-enable-row {
   min-height: 44px;
   margin: 12px 0 16px;
   padding: 0 12px;
@@ -1021,7 +998,7 @@
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch {
+:root[data-theme] .arithmetic-settings-layout button.switch {
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
@@ -1031,12 +1008,12 @@
   transition: none;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled),
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch:disabled {
+:root[data-theme] .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled),
+:root[data-theme] .arithmetic-settings-layout button.switch:disabled {
   background: transparent;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch::before {
+:root[data-theme] .arithmetic-settings-layout button.switch::before {
   position: absolute;
   inset: 11px 2px;
   border-radius: 9999px;
@@ -1044,11 +1021,11 @@
   content: "";
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch[aria-checked="true"]::before {
+:root[data-theme] .arithmetic-settings-layout button.switch[aria-checked="true"]::before {
   background: var(--ui-format-check-fill);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch::after {
+:root[data-theme] .arithmetic-settings-layout button.switch::after {
   inset: 14px auto auto 5px;
   width: 16px;
   height: 16px;
@@ -1056,23 +1033,23 @@
   box-shadow: none;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch.on::after {
+:root[data-theme] .arithmetic-settings-layout button.switch.on::after {
   transform: translateX(18px);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch:disabled {
+:root[data-theme] .arithmetic-settings-layout button.switch:disabled {
   cursor: not-allowed;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch:disabled::before {
+:root[data-theme] .arithmetic-settings-layout button.switch:disabled::before {
   background: var(--ui-border-subtle);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout button.switch:disabled::after {
+:root[data-theme] .arithmetic-settings-layout button.switch:disabled::after {
   background: var(--ui-text-secondary);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-panel, .addition-live-preview) {
+:root[data-theme] .arithmetic-settings-layout :is(.addition-panel, .addition-live-preview) {
   padding: 24px;
   border: 1px solid var(--ui-format-border);
   border-radius: 12px;
@@ -1080,7 +1057,7 @@
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading, .session-series-heading > div, .adaptive-settings-heading, .practice-section-heading > div, .multiplication-table-heading > div) > h2 {
+:root[data-theme] .arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading, .session-series-heading > div, .adaptive-settings-heading, .practice-section-heading > div, .multiplication-table-heading > div) > h2 {
   margin: 0 0 16px;
   color: var(--ui-format-text);
   font-size: 18px;
@@ -1088,7 +1065,7 @@
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-panel h3, .adaptive-range-field label) {
+:root[data-theme] .arithmetic-settings-layout :is(.addition-panel h3, .adaptive-range-field label) {
   margin: 0 0 6px;
   color: var(--ui-text-secondary);
   font-size: 14px;
@@ -1096,7 +1073,7 @@
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-panel-hint, .arithmetic-setting-description, .session-series-heading p) {
+:root[data-theme] .arithmetic-settings-layout :is(.addition-panel-hint, .arithmetic-setting-description, .session-series-heading p) {
   margin: 0;
   color: var(--ui-format-muted);
   font-size: 13px;
@@ -1105,13 +1082,13 @@
 }
 
 /* The active underline belongs to each button, so it remains aligned after wrapping. */
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) {
+:root[data-theme] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed] {
+:root[data-theme] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed] {
   flex: 0 0 auto;
   min-width: 44px;
   height: 44px;
@@ -1129,21 +1106,21 @@
   transition: color 180ms ease;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed]:is([aria-pressed="true"], :hover:not(:disabled)) {
+:root[data-theme] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed]:is([aria-pressed="true"], :hover:not(:disabled)) {
   background: transparent;
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed="true"] {
+:root[data-theme] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed="true"] {
   box-shadow: inset 0 -2px var(--ui-format-check-fill);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-options {
+:root[data-theme] .arithmetic-settings-layout .addition-format-options {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-options .addition-format-option {
+:root[data-theme] .arithmetic-settings-layout .addition-format-options .addition-format-option {
   align-items: flex-start;
   gap: 8px;
   padding: 0;
@@ -1152,83 +1129,83 @@
   color: var(--ui-text-secondary);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option input {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option:not(:has(.addition-format-icon)) input {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option:not(:has(.addition-format-icon)) input {
   position: static;
   width: 16px;
   height: 16px;
   opacity: 1;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-icon {
+:root[data-theme] .arithmetic-settings-layout .addition-format-icon {
   display: block;
   flex: none;
   margin-top: 3px;
   color: var(--ui-format-field-label);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option > span {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option > span {
   gap: 4px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option strong {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option strong {
   font-size: 15px;
   line-height: 22px;
   font-weight: 600;
   transition: color 180ms ease;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option:is(:has(input:checked), :hover) strong {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option:is(:has(input:checked), :hover) strong {
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option small {
+:root[data-theme] .arithmetic-settings-layout .addition-format-option small {
   color: var(--ui-format-muted);
   font-size: 13px;
   line-height: 19px;
   font-weight: 400;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-custom-fields {
+:root[data-theme] .arithmetic-settings-layout .addition-custom-fields {
   grid-template-columns: minmax(0, 2fr) minmax(104px, 1fr);
   gap: 16px;
   margin-top: 24px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .arithmetic-operand-tabs button {
+:root[data-theme] .arithmetic-settings-layout .arithmetic-operand-tabs button {
   width: 44px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-digits-panel, .arithmetic-regrouping-panel) .addition-panel-hint {
+:root[data-theme] .arithmetic-settings-layout :is(.addition-digits-panel, .arithmetic-regrouping-panel) .addition-panel-hint {
   margin-top: 8px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .arithmetic-regrouping-panel > h3 {
+:root[data-theme] .arithmetic-settings-layout .arithmetic-regrouping-panel > h3 {
   margin-top: 16px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-live-preview {
+:root[data-theme] .arithmetic-settings-layout .addition-live-preview {
   gap: 0;
   background: var(--ui-settings-preview-bg);
   border-color: var(--ui-settings-preview-border);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants {
+:root[data-theme] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants:has(button:nth-child(3)) {
+:root[data-theme] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants:has(button:nth-child(3)) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants button[aria-pressed] {
+:root[data-theme] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants button[aria-pressed] {
   width: 100%;
   min-width: 0;
   font-size: 14px;
@@ -1236,18 +1213,18 @@
   white-space: normal;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-example {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-example {
   padding: 0;
   margin: 0;
   border: 0;
   background: transparent;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-variants + .addition-preview-example {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-variants + .addition-preview-example {
   margin-top: 20px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-task {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-task {
   height: auto;
   color: var(--ui-format-text);
   font-size: 14px;
@@ -1256,7 +1233,7 @@
   text-align: center;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-equation {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-equation {
   height: 46px;
   margin-top: 8px;
   color: var(--ui-format-text);
@@ -1265,19 +1242,19 @@
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-equation .addition-answer-slot {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-equation .addition-answer-slot {
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-meta {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-meta {
   justify-self: center;
   margin-top: 20px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-preview-meta > span {
+:root[data-theme] .arithmetic-settings-layout .addition-preview-meta > span {
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--ui-bg-elevated);
@@ -1287,7 +1264,7 @@
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .arithmetic-setting-row {
+:root[data-theme] .arithmetic-settings-layout .arithmetic-setting-row {
   grid-template-columns: minmax(0, 1fr) 200px;
   min-height: 0;
   gap: 16px;
@@ -1297,17 +1274,17 @@
   box-shadow: none;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .arithmetic-setting-row .timer-copy {
+:root[data-theme] .arithmetic-settings-layout .arithmetic-setting-row .timer-copy {
   display: block;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .arithmetic-setting-row .timer-title {
+:root[data-theme] .arithmetic-settings-layout .arithmetic-setting-row .timer-title {
   margin: 0 0 4px;
   font-size: 16px;
   line-height: 22px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger) {
+:root[data-theme] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger) {
   min-height: 44px;
   padding: 0 12px;
   gap: 8px;
@@ -1321,38 +1298,38 @@
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger):is([data-state="open"], [aria-expanded="true"]) {
+:root[data-theme] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger):is([data-state="open"], [aria-expanded="true"]) {
   background: var(--ui-bg-elevated);
   border-color: var(--ui-settings-control-border);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger) svg {
+:root[data-theme] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger) svg {
   width: 16px;
   height: 16px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-settings {
+:root[data-theme] .arithmetic-settings-layout .session-series-settings {
   gap: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-heading p + p {
+:root[data-theme] .arithmetic-settings-layout .session-series-heading p + p {
   margin-top: 4px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-options {
+:root[data-theme] .arithmetic-settings-layout .session-series-options {
   margin: 8px 0 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-plan {
+:root[data-theme] .arithmetic-settings-layout .session-series-plan {
   gap: 8px;
   margin-top: 24px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-plan h3 {
+:root[data-theme] .arithmetic-settings-layout .session-series-plan h3 {
   margin: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-launch-modes li {
+:root[data-theme] .arithmetic-settings-layout .session-launch-modes li {
   gap: 8px;
   padding: 6px 10px;
   border: 1px solid var(--ui-format-border);
@@ -1365,37 +1342,37 @@
   font-weight: 400;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-launch-modes li > span:first-child {
+:root[data-theme] .arithmetic-settings-layout .session-launch-modes li > span:first-child {
   color: var(--ui-format-text);
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-launch-modes strong {
+:root[data-theme] .arithmetic-settings-layout .session-launch-modes strong {
   color: var(--ui-text-secondary);
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings {
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings {
   gap: 12px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings-heading h2 {
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings-heading h2 {
   margin: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings-ranges {
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings-ranges {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 4px;
   gap: 12px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-range-field {
+:root[data-theme] .arithmetic-settings-layout .adaptive-range-field {
   gap: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-reset-button {
+:root[data-theme] .arithmetic-settings-layout .adaptive-reset-button {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ui-adaptive-reset-border);
@@ -1408,18 +1385,18 @@
   transition: background-color 180ms ease;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-reset-button:hover:not(:disabled) {
+:root[data-theme] .arithmetic-settings-layout .adaptive-reset-button:hover:not(:disabled) {
   border-color: var(--ui-adaptive-reset-border);
   background: var(--ui-adaptive-reset-hover);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-reset-button:disabled {
+:root[data-theme] .arithmetic-settings-layout .adaptive-reset-button:disabled {
   border-color: var(--ui-border-subtle);
   background: var(--ui-bg-elevated);
   color: var(--ui-format-muted);
 }
 
-:root[data-theme="dark"] .adaptive-range-menu {
+:root[data-theme] .adaptive-range-menu {
   width: var(--radix-select-trigger-width);
   min-width: 0;
   max-height: var(--radix-select-content-available-height);
@@ -1430,11 +1407,11 @@
   translate: none;
 }
 
-:root[data-theme="dark"] .adaptive-range-menu [data-radix-select-viewport] {
+:root[data-theme] .adaptive-range-menu [data-radix-select-viewport] {
   padding: 6px;
 }
 
-:root[data-theme="dark"] .adaptive-range-menu .adaptive-range-option {
+:root[data-theme] .adaptive-range-menu .adaptive-range-option {
   min-height: 44px;
   padding: 0 36px 0 10px;
   margin: 0;
@@ -1445,26 +1422,26 @@
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .adaptive-range-menu .adaptive-range-option[data-state="unchecked"]:is(:hover, [data-highlighted]) {
+:root[data-theme] .adaptive-range-menu .adaptive-range-option[data-state="unchecked"]:is(:hover, [data-highlighted]) {
   background: var(--ui-bg-elevated);
 }
 
-:root[data-theme="dark"] .adaptive-range-menu .adaptive-range-option[data-state="checked"] {
+:root[data-theme] .adaptive-range-menu .adaptive-range-option[data-state="checked"] {
   background: var(--ui-picker-option-selected-bg);
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .adaptive-range-menu .adaptive-range-option svg {
+:root[data-theme] .adaptive-range-menu .adaptive-range-option svg {
   color: var(--ui-format-check-fill);
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-actions {
+:root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-actions {
   gap: 8px;
   margin-top: 24px;
   padding: 16px 0 max(16px, env(safe-area-inset-bottom, 0px));
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-actions button {
+:root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-actions button {
   min-width: 0;
   height: 44px;
   padding: 0 16px;
@@ -1475,72 +1452,72 @@
   white-space: nowrap;
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-cancel-button {
+:root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-cancel-button {
   border-color: var(--ui-settings-control-border);
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-cancel-button:hover {
+:root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-cancel-button:hover {
   background: var(--ui-digits-selected-bg);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(button, [role="combobox"]):focus-visible,
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-format-option:has(input:focus-visible) {
+:root[data-theme] .arithmetic-settings-layout :is(button, [role="combobox"]):focus-visible,
+:root[data-theme] .arithmetic-settings-layout .addition-format-option:has(input:focus-visible) {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .tabs .tab:focus-visible,
-:root[data-theme="dark"] .arithmetic-settings-layout .timer-picker-menu button:focus-visible,
-:root[data-theme="dark"][data-keyboard-navigation] .adaptive-range-menu .adaptive-range-option:focus {
+:root[data-theme] .arithmetic-settings-layout .tabs .tab:focus-visible,
+:root[data-theme] .arithmetic-settings-layout .timer-picker-menu button:focus-visible,
+:root[data-theme][data-keyboard-navigation] .adaptive-range-menu .adaptive-range-option:focus {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: -2px;
 }
 
 @media (max-width: 600px) {
-  :root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout {
+  :root[data-theme] .masikov-refined .arithmetic-settings-layout {
     width: calc(100% - 32px);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-panel, .addition-live-preview) {
+  :root[data-theme] .arithmetic-settings-layout :is(.addition-panel, .addition-live-preview) {
     padding: 16px;
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-format-options, .addition-custom-fields, .adaptive-settings-ranges, .arithmetic-setting-row) {
+  :root[data-theme] .arithmetic-settings-layout :is(.addition-format-options, .addition-custom-fields, .adaptive-settings-ranges, .arithmetic-setting-row) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-layout :is(.addition-format-options, .addition-custom-fields) {
+  :root[data-theme] .arithmetic-settings-layout :is(.addition-format-options, .addition-custom-fields) {
     gap: 16px;
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-layout .arithmetic-setting-row .settings-timer {
+  :root[data-theme] .arithmetic-settings-layout .arithmetic-setting-row .settings-timer {
     max-width: none;
     justify-self: stretch;
   }
 
-  :root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-actions {
+  :root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-actions {
     flex-wrap: wrap;
     row-gap: 12px;
   }
 
-  :root[data-theme="dark"] .masikov-refined .arithmetic-settings-layout .settings-actions .close-button {
+  :root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-actions .close-button {
     flex: 1 1 auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme="dark"] .arithmetic-settings-layout :is(button, .addition-format-option strong),
-  :root[data-theme="dark"] .adaptive-range-menu .adaptive-range-option {
+  :root[data-theme] .arithmetic-settings-layout :is(button, .addition-format-option strong),
+  :root[data-theme] .adaptive-range-menu .adaptive-range-option {
     transition: none;
   }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel {
+:root[data-theme] .arithmetic-settings-themed .addition-digits-panel {
   container: arithmetic-digit-options / inline-size;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles {
+:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   max-width: 440px;
@@ -1549,12 +1526,12 @@
 }
 
 @container arithmetic-digit-options (width < 360px) {
-  :root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles {
+  :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed] {
+:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-content: center;
@@ -1567,13 +1544,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-number-tiles button strong {
+:root[data-theme] .arithmetic-settings-themed .addition-number-tiles button strong {
   font-size: 16px;
   line-height: 22px;
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-number-tiles button small {
+:root[data-theme] .arithmetic-settings-themed .addition-number-tiles button small {
   color: var(--ui-format-muted);
   font-size: 13px;
   line-height: 18px;
@@ -1581,38 +1558,38 @@
   white-space: nowrap;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-number-tiles button[aria-pressed="true"] small {
+:root[data-theme] .arithmetic-settings-themed .addition-number-tiles button[aria-pressed="true"] small {
   color: var(--ui-text-secondary);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed="false"] {
+:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed="false"] {
   color: var(--ui-text-secondary);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles + .addition-panel-hint {
+:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles + .addition-panel-hint {
   margin-top: 12px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed :is(.timer-settings-panel, .adaptive-settings) {
+:root[data-theme] .arithmetic-settings-themed :is(.timer-settings-panel, .adaptive-settings) {
   cursor: default;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .adaptive-settings[data-enabled="false"] {
+:root[data-theme] .arithmetic-settings-themed .adaptive-settings[data-enabled="false"] {
   min-height: 0;
   padding-block: 16px;
   gap: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .adaptive-settings .adaptive-settings-heading {
+:root[data-theme] .arithmetic-settings-themed .adaptive-settings .adaptive-settings-heading {
   min-height: 44px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger) {
+:root[data-theme] .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger) {
   border-color: var(--ui-settings-picker-border);
   cursor: pointer;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .timer-picker-trigger svg {
+:root[data-theme] .arithmetic-settings-themed .timer-picker-trigger svg {
   color: var(--ui-text-secondary);
 }
 
@@ -1623,36 +1600,36 @@
 }
 
 @media (hover: hover) {
-  :root[data-theme="dark"] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed]:hover:not(:disabled) {
+  :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed]:hover:not(:disabled) {
     background: var(--ui-settings-menu-bg);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-themed .adaptive-settings button.switch[aria-checked="false"]:hover:not(:disabled)::before {
+  :root[data-theme] .arithmetic-settings-themed .adaptive-settings button.switch[aria-checked="false"]:hover:not(:disabled)::before {
     background: var(--ui-settings-switch-off-hover);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-themed .adaptive-settings button.switch[aria-checked="true"]:hover:not(:disabled)::before {
+  :root[data-theme] .arithmetic-settings-themed .adaptive-settings button.switch[aria-checked="true"]:hover:not(:disabled)::before {
     background: var(--ui-settings-switch-on-hover);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger):hover:not(:disabled, [aria-expanded="true"], [data-state="open"]) {
+  :root[data-theme] .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger):hover:not(:disabled, [aria-expanded="true"], [data-state="open"]) {
     border-color: var(--ui-settings-control-border);
     background-color: var(--ui-settings-picker-hover);
   }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger):is([aria-expanded="true"], [data-state="open"]) {
+:root[data-theme] .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger):is([aria-expanded="true"], [data-state="open"]) {
   border-color: var(--ui-settings-control-border);
   background: var(--ui-bg-elevated);
 }
 
-:root[data-theme="dark"] .adaptive-range-menu.arithmetic-settings-range-menu {
+:root[data-theme] .adaptive-range-menu.arithmetic-settings-range-menu {
   box-sizing: border-box;
   width: min(var(--radix-select-trigger-width), var(--radix-select-content-available-width));
   border-color: var(--ui-settings-picker-border);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu [data-radix-select-viewport] {
+:root[data-theme] .arithmetic-settings-range-menu [data-radix-select-viewport] {
   /* Radix's shared popper viewport otherwise has the trigger's full width inside the menu border. */
   box-sizing: border-box;
   width: 100%;
@@ -1660,7 +1637,7 @@
   max-width: 100%;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu .adaptive-range-option {
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16px;
@@ -1671,7 +1648,7 @@
   padding-inline: 10px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu .adaptive-range-option > span:first-child {
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option > span:first-child {
   position: static;
   grid-column: 2;
   grid-row: 1;
@@ -1679,186 +1656,91 @@
   height: 16px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu .adaptive-range-option > span:last-child {
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option > span:last-child {
   grid-column: 1;
   grid-row: 1;
   min-width: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu .adaptive-range-option[data-state="unchecked"]:is(:hover, [data-highlighted]) {
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option[data-state="unchecked"]:is(:hover, [data-highlighted]) {
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu .adaptive-range-option[data-state="checked"] {
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option[data-state="checked"] {
   background: var(--ui-settings-picker-selected);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-range-menu .adaptive-range-option svg {
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option svg {
   width: 16px;
   height: 16px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-page {
+:root[data-theme] .arithmetic-settings-page {
   --arithmetic-settings-content-width: min(var(--container-5xl), calc(100% - 40px));
 }
 
-:root[data-theme="dark"] .arithmetic-settings-page .arithmetic-settings-themed {
+:root[data-theme] .arithmetic-settings-page .arithmetic-settings-themed {
   width: var(--arithmetic-settings-content-width);
   margin-top: 20px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-page .topbar {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  grid-template-rows: auto;
-  align-items: center;
-  height: 64px;
-  min-height: 0;
-  padding: 0 calc((100% - var(--arithmetic-settings-content-width)) / 2);
-  gap: 0 32px;
-  border-bottom: 1px solid var(--ui-settings-picker-border);
-  background: var(--ui-bg-base);
-  box-shadow: none;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .brand {
-  grid-area: 1 / 1;
-  color: var(--ui-format-text);
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 700;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .nav-links {
-  grid-area: 1 / 2;
-  height: auto;
-  gap: 24px;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .nav-item {
-  flex: none;
-  color: var(--ui-text-secondary);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .nav-item:is(.active, :hover) {
-  color: var(--ui-format-text);
-  background: transparent;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .header-account {
-  grid-area: 1 / 3;
-  gap: 8px;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar :is(.theme-toggle, .login-label) {
-  display: inline-grid;
-  height: 36px;
-  place-items: center;
-  margin: 0;
-  border: 1px solid var(--ui-settings-picker-border);
-  border-radius: 8px;
-  background: var(--ui-digits-selected-bg);
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .theme-toggle {
-  flex: 0 0 36px;
-  width: 36px;
-  color: var(--ui-text-secondary);
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .topbar .login-label {
-  padding: 0 12px;
-  color: var(--ui-format-text);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-}
-
 @media (hover: hover) {
-  :root[data-theme="dark"] .arithmetic-settings-page .topbar :is(.theme-toggle, .login-label):hover {
-    border-color: var(--ui-settings-control-border);
-    background: var(--ui-settings-picker-hover);
-  }
 
-  :root[data-theme="dark"] .arithmetic-settings-themed .addition-enable-row .switch[aria-checked="false"]:hover:not(:disabled)::before {
+  :root[data-theme] .arithmetic-settings-themed .addition-enable-row .switch[aria-checked="false"]:hover:not(:disabled)::before {
     background: var(--ui-settings-switch-off-hover);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-themed .addition-enable-row .switch[aria-checked="true"]:hover:not(:disabled)::before {
+  :root[data-theme] .arithmetic-settings-themed .addition-enable-row .switch[aria-checked="true"]:hover:not(:disabled)::before {
     background: var(--ui-settings-switch-on-hover);
   }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-page .topbar :is(.theme-toggle, .login-label):focus-visible {
-  outline: 2px solid var(--ui-focus-ring);
-  outline-offset: 2px;
-}
-
-:root[data-theme="dark"] .arithmetic-settings-page .arithmetic-settings-themed > .tabs {
+:root[data-theme] .arithmetic-settings-page .arithmetic-settings-themed > .tabs {
   margin-top: 0;
   border-bottom: 0;
   box-shadow: inset 0 -1px var(--ui-settings-picker-border);
 }
 
-:root[data-theme="dark"] .masikov-refined .arithmetic-settings-themed .addition-enable-row {
+:root[data-theme] .masikov-refined .arithmetic-settings-themed .addition-enable-row {
   border-color: var(--ui-settings-picker-border);
   cursor: default;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-live-preview {
+:root[data-theme] .arithmetic-settings-themed .addition-live-preview {
   background: var(--ui-digits-selected-bg);
   border-color: var(--ui-settings-picker-border);
   box-shadow: none;
 }
 
 /* Operation previews normally have an inset equation panel. These settings use one surface. */
-:root[data-theme="dark"] .arithmetic-settings-themed .operation-workbench .fitted-equation {
+:root[data-theme] .arithmetic-settings-themed .operation-workbench .fitted-equation {
   border: 0;
   background: transparent;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-live-preview .addition-preview-meta {
+:root[data-theme] .arithmetic-settings-themed .addition-live-preview .addition-preview-meta {
   justify-self: start;
   gap: 8px;
   cursor: default;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .addition-preview-meta > span {
+:root[data-theme] .arithmetic-settings-themed .addition-preview-meta > span {
   border: 0;
   background: var(--ui-settings-preview-label-bg);
 }
 
 @media (max-width: 600px) {
-  :root[data-theme="dark"] .arithmetic-settings-page {
+  :root[data-theme] .arithmetic-settings-page {
     --arithmetic-settings-content-width: calc(100% - 32px);
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-page .arithmetic-settings-themed {
+  :root[data-theme] .arithmetic-settings-page .arithmetic-settings-themed {
     margin-top: 16px;
   }
 
-  :root[data-theme="dark"] .arithmetic-settings-page .topbar {
-    grid-template-columns: minmax(0, 1fr) max-content;
-    grid-template-rows: 36px auto;
-    height: auto;
-    padding-block: 8px;
-    gap: 8px 16px;
-  }
-
-  :root[data-theme="dark"] .arithmetic-settings-page .topbar .nav-links {
-    grid-area: 2 / 1 / 3 / -1;
-    gap: 16px;
-  }
-
-  :root[data-theme="dark"] .arithmetic-settings-page .topbar .header-account {
-    grid-area: 1 / 2;
-  }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .product-task-settings {
+:root[data-theme] .arithmetic-settings-themed .product-task-settings {
   margin-top: 24px;
 }
 
@@ -1867,12 +1749,8 @@
   transition: border-color 180ms ease;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout :is(#number-digit-settings, #adaptive-difficulty-settings).is-highlighted {
+:root[data-theme] .arithmetic-settings-layout :is(#number-digit-settings, #adaptive-difficulty-settings).is-highlighted {
   border-color: color-mix(in srgb, var(--ui-format-check-fill) 45%, transparent);
-}
-
-:root:not([data-theme="dark"]) .arithmetic-settings-layout :is(#number-digit-settings, #adaptive-difficulty-settings).is-highlighted {
-  border-color: var(--ui-border-selected-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1881,11 +1759,11 @@
   }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-panels .practice-section-heading {
+:root[data-theme] .arithmetic-settings-themed .multiplication-panels .practice-section-heading {
   margin-bottom: 20px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-panels .practice-group-label {
+:root[data-theme] .arithmetic-settings-themed .multiplication-panels .practice-group-label {
   margin: 0;
   color: var(--ui-text-secondary);
   font-size: 14px;
@@ -1893,20 +1771,20 @@
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-fixed-heading {
+:root[data-theme] .arithmetic-settings-themed .multiplication-fixed-heading {
   margin-top: 20px;
   padding-top: 20px;
   border-top: 1px solid var(--ui-settings-picker-border);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-panels .practice-group-note {
+:root[data-theme] .arithmetic-settings-themed .multiplication-panels .practice-group-note {
   margin: 8px 0 0;
   color: var(--ui-format-muted);
   font-size: 13px;
   line-height: 19px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .practice-settings-link {
+:root[data-theme] .arithmetic-settings-layout .practice-settings-link {
   color: var(--ui-format-check-fill);
   font-weight: inherit;
   text-decoration-color: currentColor;
@@ -1914,16 +1792,16 @@
   text-underline-offset: 2px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .practice-settings-link:hover {
+:root[data-theme] .arithmetic-settings-layout .practice-settings-link:hover {
   color: var(--ui-settings-switch-on-hover);
   background: transparent;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-panels .multiplication-methods {
+:root[data-theme] .arithmetic-settings-themed .multiplication-panels .multiplication-methods {
   margin-top: 12px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option {
+:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
   align-items: start;
@@ -1932,16 +1810,16 @@
   cursor: pointer;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option strong {
+:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option strong {
   color: var(--ui-text-secondary);
   transition: color 160ms ease;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option:is(:has(input:checked), :hover:not(:has(input:disabled))) strong {
+:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option:is(:has(input:checked), :hover:not(:has(input:disabled))) strong {
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"] {
+:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"] {
   margin: 3px 0 0;
   width: 16px;
   height: 16px;
@@ -1950,13 +1828,13 @@
   background: var(--ui-digits-selected-bg);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"]:checked {
+:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"]:checked {
   border-color: var(--ui-format-check-fill);
   background: var(--ui-format-check-fill);
   color: var(--ui-text-on-accent);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"]:checked::after {
+:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"]:checked::after {
   width: 10px;
   height: 8px;
   margin: 0;
@@ -1966,26 +1844,26 @@
   transform: none;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-table-heading {
+:root[data-theme] .arithmetic-settings-themed .multiplication-table-heading {
   min-height: 44px;
   align-items: center;
   gap: 8px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-table-heading > div > h2 {
+:root[data-theme] .arithmetic-settings-themed .multiplication-table-heading > div > h2 {
   margin: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-panels .multiplication-table-note {
+:root[data-theme] .arithmetic-settings-themed .multiplication-panels .multiplication-table-note {
   margin-top: 12px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-options {
+:root[data-theme] .arithmetic-settings-themed .multiplication-options {
   margin-top: 12px;
   gap: 8px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-options button[aria-pressed] {
+:root[data-theme] .arithmetic-settings-themed .multiplication-options button[aria-pressed] {
   flex: 0 0 auto;
   min-width: 44px;
   height: 44px;
@@ -2001,19 +1879,19 @@
   box-shadow: none;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-options button[aria-pressed="true"] {
+:root[data-theme] .arithmetic-settings-themed .multiplication-options button[aria-pressed="true"] {
   border-color: var(--ui-format-check-fill);
   background: var(--ui-settings-picker-selected);
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-options button[aria-pressed="false"]:hover:not(:disabled) {
+:root[data-theme] .arithmetic-settings-themed .multiplication-options button[aria-pressed="false"]:hover:not(:disabled) {
   border-color: var(--ui-settings-control-border);
   background: var(--ui-settings-picker-hover);
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-table-heading .multiplication-select-all {
+:root[data-theme] .arithmetic-settings-themed .multiplication-table-heading .multiplication-select-all {
   min-height: 44px;
   padding: 0 8px;
   border: 0;
@@ -2025,12 +1903,12 @@
   white-space: nowrap;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-themed .multiplication-table-heading .multiplication-select-all:hover {
+:root[data-theme] .arithmetic-settings-themed .multiplication-table-heading .multiplication-select-all:hover {
   background: transparent;
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume {
+:root[data-theme] .arithmetic-settings-layout .session-series-resume {
   gap: 12px;
   margin-top: 4px;
   padding: 12px;
@@ -2039,7 +1917,7 @@
   background: var(--ui-digits-selected-bg);
 }
 
-:root[data-theme="dark"] .session-series-stage-copy {
+:root[data-theme] .session-series-stage-copy {
   display: grid;
   gap: 4px;
   color: var(--ui-text-secondary);
@@ -2048,14 +1926,14 @@
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .session-series-stage-copy strong {
+:root[data-theme] .session-series-stage-copy strong {
   color: var(--ui-format-text);
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"] {
+:root[data-theme] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"] {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ui-adaptive-reset-border);
@@ -2067,41 +1945,41 @@
   font-weight: 500;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"]:hover {
+:root[data-theme] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"]:hover {
   background: var(--ui-adaptive-reset-hover);
 }
 
 @media (max-width: 600px) {
-  :root[data-theme="dark"] .arithmetic-settings-layout .session-series-resume {
+  :root[data-theme] .arithmetic-settings-layout .session-series-resume {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  :root[data-theme="dark"] .session-series-resume .session-restart-confirmation {
+  :root[data-theme] .session-series-resume .session-restart-confirmation {
     width: 100%;
   }
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled {
+:root[data-theme] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled {
   opacity: 1;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::before {
+:root[data-theme] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::before {
   background: var(--ui-settings-switch-locked);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::after {
-  background: var(--ui-format-text);
+:root[data-theme] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::after {
+  background: light-dark(var(--ui-text-on-accent), var(--ui-format-text));
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings-heading {
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings-heading {
   min-height: 44px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .adaptive-settings .adaptive-settings-heading > h2 {
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings .adaptive-settings-heading > h2 {
   margin: 0;
   color: var(--ui-format-text);
   font-size: 18px;
@@ -2124,11 +2002,11 @@
   min-width: 0;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation .addition-choice-row {
+:root[data-theme] .arithmetic-settings-layout .session-restart-confirmation .addition-choice-row {
   gap: 8px;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation button {
+:root[data-theme] .arithmetic-settings-layout .session-restart-confirmation button {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ui-settings-control-border);
@@ -2141,30 +2019,41 @@
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation button:hover {
+:root[data-theme] .arithmetic-settings-layout .session-restart-confirmation button:hover {
   background: var(--ui-settings-picker-hover);
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation [data-testid="button-confirm-series-restart"] {
+:root[data-theme] .arithmetic-settings-layout .session-restart-confirmation [data-testid="button-confirm-series-restart"] {
   border-color: var(--ui-adaptive-reset-border);
   background: var(--ui-adaptive-reset-bg);
   color: var(--ui-format-text);
 }
 
-:root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation [data-testid="button-confirm-series-restart"]:hover {
+:root[data-theme] .arithmetic-settings-layout .session-restart-confirmation [data-testid="button-confirm-series-restart"]:hover {
   background: var(--ui-adaptive-reset-hover);
 }
 
 @media (max-width: 600px) {
-  :root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation .addition-choice-row {
+  :root[data-theme] .arithmetic-settings-layout .session-restart-confirmation .addition-choice-row {
     flex-direction: column;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme="dark"] .arithmetic-settings-themed .multiplication-methods .addition-format-option strong,
-  :root[data-theme="dark"] .arithmetic-settings-layout .session-restart-confirmation button {
+  :root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option strong,
+  :root[data-theme] .arithmetic-settings-layout .session-restart-confirmation button {
     transition: none;
+  }
+}
+
+@media (min-width: 681px) {
+  #panel-settings.arithmetic-settings-layout {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  #panel-settings .settings-actions {
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
 }
