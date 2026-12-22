@@ -8,7 +8,7 @@ export type AdaptiveRange = typeof adaptiveRanges[number];
 export type AdaptiveOptions = { enabled: boolean; start: AdaptiveRange; ceiling: AdaptiveRange; reset: number };
 export const defaultAdaptiveOptions: AdaptiveOptions = { enabled: false, start: "1-9", ceiling: "100-999", reset: 0 };
 type Level = { range: AdaptiveRange; label: string; settings: GeneratorSettings };
-type Sample = { correct: boolean; ms: number; format: string };
+type Sample = { correct: boolean; ms: number; format: string; credited?: boolean };
 export type AdaptiveProgress = {
   index: number;
   shown?: number;
@@ -37,6 +37,12 @@ function selectionKey(name: string, value: unknown): unknown {
       return { mode: "mixed", digitLengthMode, digitLengths: digitLengthMode === "different" ? digitLengths : undefined };
     }
     return { mode: "mixed" };
+  }
+  if (value && typeof value === "object" && "carry" in value && value.carry !== "yes") {
+    value = { ...value, carryPlace: "any" };
+  }
+  if (value && typeof value === "object" && "borrow" in value && value.borrow !== "yes") {
+    value = { ...value, borrowPlace: "any" };
   }
   if (value && typeof value === "object" && "digitLengthMode" in value && value.digitLengthMode === "same") {
     return { ...value, digitLengths: undefined };
@@ -79,6 +85,10 @@ export function readAdaptiveProfiles(fallback: AdaptiveProfiles = {}): AdaptiveP
       // Keep the most advanced existing profile without combining unrelated samples.
       if (!old || profile.index > old.index || (profile.index === old.index &&
         profile.probes.length * 9 + profile.recent.length > old.probes.length * 9 + old.recent.length)) {
+        // Freeze legacy marks once, using the baseline stored with their profile.
+        for (const sample of [...profile.recent, ...profile.probes]) {
+          sample.credited ??= comfortable(sample, profile.pace);
+        }
         profiles[id] = profile;
       }
     }
@@ -90,7 +100,8 @@ export function readAdaptiveProfiles(fallback: AdaptiveProfiles = {}): AdaptiveP
 
 function validSample(sample: Sample) {
   return sample && typeof sample.correct === "boolean" && Number.isFinite(sample.ms) &&
-    sample.ms >= 0 && typeof sample.format === "string";
+    sample.ms >= 0 && typeof sample.format === "string" &&
+    (sample.credited === undefined || typeof sample.credited === "boolean");
 }
 
 export function storeAdaptiveProfiles(profiles: AdaptiveProfiles) {
@@ -102,16 +113,24 @@ export function storeAdaptiveProfiles(profiles: AdaptiveProfiles) {
   }
 }
 
+export function fixedFactorsUnavailable(settings: GeneratorSettings, options: AdaptiveOptions) {
+  const size = settings.operandLengths?.multiplication;
+  const { methods, tables, multipliers } = settings.multiplication;
+  return options.enabled && !!(methods.length || tables.length) && multipliers.length > 0 &&
+    size?.mode === "different" && !size.lengths.some(d =>
+      d >= adaptiveRanges.indexOf(options.start) + 1 && d <= adaptiveRanges.indexOf(options.ceiling) + 1);
+}
+
 export function adaptivePlan(settings: GeneratorSettings, operation: Operation, options: AdaptiveOptions) {
   if (!options.enabled) return null;
   // Tables and special methods use their own memory, independent of digit limits.
   if (operation === "multiplication") {
     const { methods, tables, multipliers } = settings.multiplication;
     if (methods.length || tables.length) {
-      if (!multipliers.length) {
+      if (!multipliers.length || fixedFactorsUnavailable(settings, options)) {
         const range = methods.length ? "10-99" : "1-9";
         return { key: "multiplication:memory", levels: [{ range, label: "",
-          settings: { ...settings, ranges: { ...settings.ranges, multiplication: range } } }] as Level[] };
+          settings: { ...settings, multiplication: { methods, tables, multipliers: [] }, ranges: { ...settings.ranges, multiplication: range } } }] as Level[] };
       }
       settings = { ...settings, multiplication: { methods: [], tables: [], multipliers } };
     }
@@ -133,8 +152,7 @@ export function adaptivePlan(settings: GeneratorSettings, operation: Operation, 
       const different = addition.digitLengthMode === "different";
       if (different && (lengths.length < 2 || !lengths.includes(digits))) continue;
       const adjusted = { ...addition, digitLengths: different ? lengths : addition.digitLengths };
-      if (different && adjusted.carryPlace !== "any" && !getAvailableAdditionCarryPlaces(range, adjusted).includes(adjusted.carryPlace)) continue;
-      if (!different && adjusted.carry === "yes" && !getAvailableAdditionCarryPlaces(range, adjusted).includes(adjusted.carryPlace)) continue;
+      if (adjusted.carry === "yes" && !getAvailableAdditionCarryPlaces(range, adjusted).includes(adjusted.carryPlace)) continue;
       addLevel("", { ...ranged, addition: { ...adjusted, carry: adjusted.carry === "any" ? "no" : adjusted.carry } });
       if (adjusted.carry === "any") addLevel("чаще с переносом", { ...ranged, addition: { ...adjusted, carry: "yes", carryPlace: "any" } });
       if (mixed) addLevel("пропущенное число", { ...ranged, addition: { ...adjusted, taskKind: "missing" } });
@@ -186,12 +204,22 @@ export function adaptivePlan(settings: GeneratorSettings, operation: Operation, 
   return { key, levels };
 }
 
+// The window is chronological. Its credit meter is a count, not a timeline.
+export function creditWindow(progress: AdaptiveProgress) {
+  const count = progress.recent.filter(item => comfortable(item, progress.pace)).length;
+  const ready = progress.recent.length === 8 && count >= 7;
+  const label = count === 7 && !ready
+    ? "Засчитано 7 из 8 · остался один пример до проверки"
+    : `Засчитано ${count} из 8 · нужно 7`;
+  return { count, ready, label };
+}
+
 export function chooseAdaptiveExercise(
   levels: Level[], key: string, progress: AdaptiveProgress | undefined, lockedIndex: number | undefined, first: boolean,
 ): AdaptiveExercise {
   const base = Math.min(lockedIndex ?? progress?.index ?? 0, levels.length - 1);
   const probe = !first && base < levels.length - 1 && progress !== undefined && base === progress.index &&
-    progress.recent.length >= 8 && progress.recent.filter((sample) => comfortable(sample, progress.pace)).length >= 7 &&
+    creditWindow(progress).ready &&
     (progress.probes.length === 0 || progress.sinceProbe >= 2);
   const review = !first && !probe && base > 0 && Boolean(progress?.sinceProbe && progress.sinceProbe % 4 === 3);
   return { key, base, index: probe ? base + 1 : review ? base - 1 : base, probe, review };
@@ -200,6 +228,7 @@ export function chooseAdaptiveExercise(
 export function comfortable(sample: Sample, pace: AdaptiveProgress["pace"]) {
   const times = pace[sample.format] ?? [];
   if (!sample.correct) return false;
+  if (sample.credited !== undefined) return sample.credited;
   if (times.length < 4) return true;
   const sorted = [...times].sort((a, b) => a - b);
   return sample.ms <= sorted[Math.floor(sorted.length / 2)] * 1.6;
@@ -217,6 +246,8 @@ export function recordAdaptiveAnswer(
   // A revealed probe must be replaced, even if the learner skips it.
   if (exercise.review) return { ...progress, sinceProbe: progress.sinceProbe + 1 };
   if (assisted && (sample.correct || exercise.probe)) return progress;
+  // Judge once against earlier answers, before updating the baseline.
+  sample = { ...sample, credited: comfortable(sample, progress.pace) };
   const times = progress.pace[sample.format] ?? [];
   const pace = sample.correct && sample.ms > 0
     ? { ...progress.pace, [sample.format]: [...times, sample.ms].slice(-12) } : progress.pace;
@@ -253,8 +284,8 @@ export function levelTitle(level: Level) {
 
 export function progressStatus(levels: Level[], progress: AdaptiveProgress) {
   if (progress.index === levels.length - 1) return "Максимальная ступень";
-  const count = progress.recent.filter(item => comfortable(item, progress.pace)).length;
-  return progress.probes.length || (progress.recent.length === 8 && count >= 7)
+  const window = creditWindow(progress);
+  return progress.probes.length || window.ready
     ? `Проверка ${progress.probes.length} из 3`
-    : `Засчитано ${count} из 8`;
+    : window.label;
 }

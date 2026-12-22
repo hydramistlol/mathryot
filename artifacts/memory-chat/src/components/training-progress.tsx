@@ -1,7 +1,7 @@
 import { additionHasCarry, operands, subtractionBorrowPlaces, type Problem } from "../lib/arithmetic-generator";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ArrowRight, Check, Flag, RotateCcw, Sparkles, X } from "lucide-react";
-import { comfortable, levelTitle, type AdaptiveExercise, type AdaptiveProgress, type adaptivePlan } from "../lib/adaptive-practice";
+import { creditWindow, levelTitle, type AdaptiveExercise, type AdaptiveProgress, type adaptivePlan } from "../lib/adaptive-practice";
 
 export type ChangeNotice = { key: string; kind: "up" | "down" | "stay"; checks: boolean[] };
 
@@ -9,21 +9,19 @@ type CardProps = {
   plan: NonNullable<ReturnType<typeof adaptivePlan>>;
   exercise?: AdaptiveExercise;
   progress: AdaptiveProgress;
+  slow: boolean;
   notice: ChangeNotice | null;
   operation: string;
 };
 
-export function TrainingProgress({ plan, exercise, progress, notice, operation }: CardProps) {
+export function TrainingProgress({ plan, exercise, progress, notice, slow, operation }: CardProps) {
   const base = exercise?.base ?? Math.min(progress.index, plan.levels.length - 1);
   const probe = exercise?.probe ?? progress.probes.length > 0;
   const review = exercise?.review;
   const level = plan.levels[base];
   const next = plan.levels[base + 1];
   const change = exercise && notice?.key === plan.key ? notice : null;
-  const marks = progress.recent.map(item => !item.correct ? "miss" : comfortable(item, progress.pace) ? "hit" : "slow");
-  const hits = marks.filter(mark => mark === "hit");
-  const slow = exercise && marks.at(-1) === "slow";
-  const segments = [...hits, ...marks.filter(mark => mark !== "hit")];
+  const credit = creditWindow(progress);
   const badge = change?.kind === "up" ? <><Sparkles size={15}/> Новая ступень</>
     : change?.kind === "down" ? "Сложность снижена"
     : change ? null : review ? <><RotateCcw size={14}/> Повторение</>
@@ -55,14 +53,14 @@ export function TrainingProgress({ plan, exercise, progress, notice, operation }
             <div className="training-progress-info">
               {probe ? <span className="training-probes">Отвечено {progress.probes.length} из 3
                 {[0,1,2].map(i => <i key={i} data-done={i < progress.probes.length}/>)}</span>
-                : <span>Засчитано {hits.length} из 8 · нужно 7</span>}
+                : <span>{credit.label}</span>}
               <span className="training-next"><ArrowRight size={15}/> Следующая: {levelTitle(next)}</span>
             </div>
             {!probe && <>
               <div className="training-segments" aria-hidden="true">
-                {Array.from({length: 8}, (_, i) => <i key={i} data-mark={segments[i]}/>)}
+                {Array.from({length: 8}, (_, i) => <i key={i} data-mark={i < credit.count ? "hit" : undefined}/>)}
               </div>
-              {slow && <span className="training-slow">Темп ниже обычного · без зачёта для повышения</span>}
+              {slow && <span className="training-slow">Предыдущий ответ верный, но медленнее обычного · без зачёта для повышения</span>}
             </>}
           </>}
       </div>
@@ -107,10 +105,17 @@ export function FixedDifficulty({ problem, operation }: { problem: Problem; oper
   );
 }
 
-export function PauseStats({ correct, assisted, incorrect, time, finish, resume }: {
+export function PauseStats({ openImmediately, onOpened, correct, assisted, incorrect, time, finish, resume }: {
+  openImmediately: boolean; onOpened: () => void;
   correct: number; assisted: number; incorrect: number; time: string; finish: () => void; resume: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (openImmediately) {
+      dialog.current?.showModal();
+      onOpened();
+    }
+  }, [openImmediately, onOpened]);
   const total = correct + incorrect;
   return <>
     <div className="training-stats">
@@ -128,7 +133,7 @@ export function PauseStats({ correct, assisted, incorrect, time, finish, resume 
         event.currentTarget.closest<HTMLElement>(".quiet-pause-panel")?.focus({ preventScroll: true });
       }}>
       <h2 id="finish-title">Завершить тренировку?</h2>
-      <p>Выполнено заданий: {total}. Время занятия: {time}. После завершения откроются результаты.</p>
+      <p>Выполнено заданий: {total}. Время занятия: {time}. {total ? "После завершения откроются результаты." : "После завершения откроются настройки."}</p>
       <div>
         <button type="button" className="training-finish" onClick={() => { dialog.current?.close(); resume(); }}>Продолжить</button>
         <button type="button" className="training-finish training-confirm-submit" onClick={finish}><Flag size={16} aria-hidden="true"/> Завершить</button>

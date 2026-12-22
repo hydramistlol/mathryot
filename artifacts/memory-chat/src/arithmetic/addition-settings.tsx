@@ -1,7 +1,7 @@
-import { type SettingsState, rangeOptions, formatRange, observeChoiceIndicator } from "./settings";
+import { type SettingsState, rangeOptions, additionPlaces, observeChoiceIndicator } from "./settings";
 import { AdditionSettingsPreview, PracticeFormatIcon } from "./preview";
 import { useLayoutEffect, useRef } from "react";
-import { additionCarryPlaceOptions, getAvailableAdditionCarryPlaces } from "../lib/arithmetic-generator";
+import { additionCarryPlaceOptions } from "../lib/arithmetic-generator";
 import type { AdditionSettings } from "../lib/arithmetic-generator";
 
 export function AdditionControls({
@@ -12,7 +12,7 @@ export function AdditionControls({
   updateAdditionSettings,
 }: {
   settings: SettingsState;
-  previewSettings: SettingsState | null;
+  previewSettings: (SettingsState & { adaptiveDigits?: number }) | null;
   rangeChoices: React.ReactNode;
   additionCarryPlaceNotice: string;
   updateAdditionSettings: (update: Partial<AdditionSettings>) => void;
@@ -116,7 +116,7 @@ export function AdditionControls({
       </section>
 
       {previewSettings && (
-        <AdditionSettingsPreview range={previewSettings.ranges.addition} addition={previewSettings.addition} />
+        <AdditionSettingsPreview adaptiveDigits={previewSettings.adaptiveDigits} range={previewSettings.ranges.addition} addition={previewSettings.addition} />
       )}
       <section className="addition-panel addition-digits-panel" aria-labelledby="addition-numbers-title">
         <h2 id="addition-numbers-title">Разрядность чисел</h2>
@@ -220,7 +220,7 @@ export function AdditionControls({
                 role="group"
                 aria-label="Разряд переноса"
               >
-                {getAvailableAdditionCarryPlaces(formatRange(settings, "addition"), settings.addition).map(
+                {additionPlaces(settings).map(
                   (carryPlace) => (
                     <button
                       key={carryPlace}

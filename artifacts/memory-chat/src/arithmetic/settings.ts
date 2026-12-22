@@ -1,10 +1,12 @@
 import {
+  adaptiveRanges,
   defaultAdaptiveOptions,
   generationKey,
   readAdaptiveOptions,
   type AdaptiveOptions,
 } from "../lib/adaptive-practice.ts";
 import {
+  getAvailableAdditionCarryPlaces,
   getAvailableSubtractionBorrowPlaces,
   isAdditionCarryPlace,
   type AdditionSettings,
@@ -176,6 +178,32 @@ export const defaultSubtraction: SubtractionSettings = {
   borrowPlace: "any",
 };
 
+// Limit only the choices used for validation. Keep all selected lengths in the draft.
+function permittedLengths(lengths: number[], adaptive: AdaptiveOptions) {
+  if (!adaptive.enabled) return lengths;
+  const max = adaptiveRanges.indexOf(adaptive.ceiling) + 1;
+  return lengths.filter((length) => length <= max);
+}
+
+export function needsSecondLength(settings: SettingsState, operation: Operation) {
+  if (operation === "multiplication" && settings.multiplication.multipliers.length) return false;
+  const choice = operation === "addition"
+    ? { mode: settings.addition.digitLengthMode, lengths: settings.addition.digitLengths }
+    : settings.operandLengths[operation];
+  return choice.mode === "different" && permittedLengths(choice.lengths, settings.adaptive[operation]).length < 2;
+}
+
+export function additionPlaces(settings: SettingsState, addition = settings.addition) {
+  return getAvailableAdditionCarryPlaces(formatRange(settings, "addition"), {
+    ...addition,
+    digitLengths: permittedLengths(addition.digitLengths, settings.adaptive.addition),
+  });
+}
+
+export function subtractionLengths(choice: OperandLengths, adaptive: AdaptiveOptions) {
+  return { ...choice, lengths: permittedLengths(choice.lengths, adaptive) };
+}
+
 export function normalizeSubtraction(
   settings: SubtractionSettings,
   range: RangeKey,
@@ -257,7 +285,7 @@ export function readSettings(snapshot?: SettingsState): SettingsState {
         ]
       : initialSettings.addition.digitLengths;
     const legacyAnswerTime = normalizeAnswerTime(parsed.answerTime, 30);
-    return {
+    const restored: SettingsState = {
       enabled: { ...initialSettings.enabled, ...parsed.enabled },
       adaptive: {
         addition: readAdaptiveOptions(parsed.adaptive?.addition),
@@ -307,7 +335,7 @@ export function readSettings(snapshot?: SettingsState): SettingsState {
         parsed.adaptive?.subtraction?.enabled
           ? readAdaptiveOptions(parsed.adaptive.subtraction).ceiling
           : (parsed.ranges?.subtraction ?? initialSettings.ranges.subtraction),
-        readOperandLengths(parsed.operandLengths?.subtraction),
+        subtractionLengths(readOperandLengths(parsed.operandLengths?.subtraction), readAdaptiveOptions(parsed.adaptive?.subtraction)),
       ),
       multiplication: {
         methods: Array.isArray(savedMultiplication.methods)
@@ -343,6 +371,11 @@ export function readSettings(snapshot?: SettingsState): SettingsState {
         digitLengths: savedDigitLengths.length >= 2 ? savedDigitLengths : initialSettings.addition.digitLengths,
       },
     };
+    const { addition } = restored;
+    if (addition.mode === "custom" && addition.carry === "yes" && !additionPlaces(restored).includes(addition.carryPlace)) {
+      addition.carryPlace = "any";
+    }
+    return restored;
   } catch {
     return initialSettings;
   }

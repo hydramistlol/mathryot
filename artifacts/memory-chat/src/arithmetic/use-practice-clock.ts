@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { StoredPracticeSession } from "./session";
 import type { Problem } from "../lib/arithmetic-generator";
-import type { SettingsState } from "./settings";
+
 
 function readProblemMilliseconds(clock: { ms: number; since: number | null }) {
   return clock.ms + (clock.since === null ? 0 : performance.now() - clock.since);
@@ -9,7 +9,7 @@ function readProblemMilliseconds(clock: { ms: number; since: number | null }) {
 
 export function usePracticeClock(
   restoredPracticeSession: StoredPracticeSession | null,
-  savedSettings: SettingsState,
+  limit: number | null,
   problem: Problem,
   running: boolean,
   onTimeout: () => void,
@@ -26,10 +26,9 @@ export function usePracticeClock(
   const [elapsed, setElapsed] = useState(() => Math.floor(restoredPracticeSession?.elapsed ?? 0));
   const [initialRemaining] = useState(() => {
     if (!restoredPracticeSession) return 30;
-    const { problem, remaining, answerLimit } = restoredPracticeSession;
-    const limit = savedSettings.answerTimes[problem.operation];
+    const { remaining } = restoredPracticeSession;
     if (limit === null) return 30;
-    return answerLimit !== undefined && limit !== answerLimit ? limit : Math.min(limit, remaining);
+    return Math.min(limit, remaining);
   });
   const [remaining, setRemaining] = useState(() => Math.ceil(initialRemaining));
   const sessionClock = useRef({
@@ -53,7 +52,7 @@ export function usePracticeClock(
     if (!running) return;
     const clock = sessionClock.current;
     clock.since = performance.now();
-    const timed = savedSettings.answerTimes[problem.operation] !== null;
+    const timed = limit !== null;
     let timer: number;
     function tick() {
       const ms = readProblemMilliseconds(clock);
@@ -74,7 +73,7 @@ export function usePracticeClock(
       clock.ms = readProblemMilliseconds(clock);
       clock.since = null;
     };
-  }, [running, savedSettings, problem]);
+  }, [running, limit, problem]);
 
   /** Обновляет остаток времени синхронно в состоянии и ссылке таймера. */
   function setAnswerTimeRemaining(seconds: number) {

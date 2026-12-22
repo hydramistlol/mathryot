@@ -11,12 +11,15 @@ import {
   tabs,
   rangeOptions,
   normalizeSubtraction,
+  subtractionLengths,
+  additionPlaces,
+  needsSecondLength,
   formatRange,
   observeChoiceIndicator,
 } from "./settings";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { additionCarryPlaceOptions, getAvailableAdditionCarryPlaces } from "../lib/arithmetic-generator";
+import { additionCarryPlaceOptions } from "../lib/arithmetic-generator";
 import type {
   AdditionSettings,
   OperandLengths,
@@ -25,7 +28,7 @@ import type {
   ProductTask,
   RangeKey,
 } from "../lib/arithmetic-generator";
-import { adaptivePlan, readAdaptiveOptions, type AdaptiveOptions } from "../lib/adaptive-practice";
+import { fixedFactorsUnavailable, adaptivePlan, readAdaptiveOptions, type AdaptiveOptions } from "../lib/adaptive-practice";
 import { AdditionControls } from "./addition-settings";
 import { SubtractionControls } from "./subtraction-settings";
 import { ProductControls } from "./product-settings";
@@ -176,12 +179,12 @@ export function SettingsScreen({
   }
 
   /** Keeps a targeted carry only while the selected number lengths can still produce it. */
-  function reconcileAdditionCarryPlace(addition: AdditionSettings, range: RangeKey) {
+  function reconcileAdditionCarryPlace(addition: AdditionSettings, draft: SettingsState) {
     if (addition.mode === "mixed" || addition.carry !== "yes" || addition.carryPlace === "any") {
       setAdditionCarryPlaceNotice("");
       return addition;
     }
-    if (getAvailableAdditionCarryPlaces(range, addition).includes(addition.carryPlace)) {
+    if (additionPlaces(draft, addition).includes(addition.carryPlace)) {
       setAdditionCarryPlaceNotice("");
       return addition;
     }
@@ -196,7 +199,7 @@ export function SettingsScreen({
   function updateAdditionSettings(addition: Partial<AdditionSettings>) {
     const nextAddition = reconcileAdditionCarryPlace(
       { ...settings.addition, ...addition },
-      formatRange(settings, "addition"),
+      settings,
     );
     setDraftSettings({ ...settings, addition: nextAddition });
   }
@@ -248,14 +251,14 @@ export function SettingsScreen({
       operandLengths: { ...settings.operandLengths, [operation]: choice },
       subtraction:
         operation === "subtraction"
-          ? normalizeSubtraction(settings.subtraction, formatRange(settings, "subtraction"), choice)
+          ? normalizeSubtraction(settings.subtraction, formatRange(settings, "subtraction"), subtractionLengths(choice, settings.adaptive.subtraction))
           : settings.subtraction,
     });
   }
 
   function selectRange(range: RangeKey) {
     const nextAddition =
-      selectedTab === "addition" ? reconcileAdditionCarryPlace(settings.addition, range) : settings.addition;
+      selectedTab === "addition" ? reconcileAdditionCarryPlace(settings.addition, { ...settings, ranges: { ...settings.ranges, addition: range } }) : settings.addition;
     setDraftSettings({
       ...settings,
       ranges: { ...settings.ranges, [selectedTab]: range },
@@ -273,12 +276,12 @@ export function SettingsScreen({
       adaptive: { ...settings.adaptive, [selectedTab]: readAdaptiveOptions({ ...selectedAdaptive, ...update }) },
     };
     if (selectedTab === "addition") {
-      next.addition = reconcileAdditionCarryPlace(next.addition, formatRange(next, "addition"));
+      next.addition = reconcileAdditionCarryPlace(next.addition, next);
     } else if (selectedTab === "subtraction") {
       next.subtraction = normalizeSubtraction(
         next.subtraction,
         formatRange(next, "subtraction"),
-        next.operandLengths.subtraction,
+        subtractionLengths(next.operandLengths.subtraction, next.adaptive.subtraction),
       );
     }
     setDraftSettings(next);
@@ -530,6 +533,13 @@ export function SettingsScreen({
                     navigateToSettingsCard={navigateToSettingsCard}
                   />
                 )}
+                {selectedTab === "multiplication" && fixedFactorsUnavailable(settings, selectedAdaptive) && (
+                  <p className="addition-panel-hint" role="status">
+                    Фиксированные множители недоступны в этих границах сложности. В тренировке останутся
+                    {" "}{settings.multiplication.tables.length && settings.multiplication.methods.length
+                      ? "таблица и особые случаи" : settings.multiplication.tables.length ? "только задания из таблицы" : "только особые случаи"}.
+                  </p>
+                )}
                 {!hideDigits && rangeSettings}
               </>
             )}
@@ -545,8 +555,10 @@ export function SettingsScreen({
       >
         {unavailableAdaptiveOperation && (
           <span className="settings-save-error" role="alert">
-            {operationNames[unavailableAdaptiveOperation]}. Для выбранных форматов нет примеров в границах
-            сложности.
+            {operationNames[unavailableAdaptiveOperation]}.{" "}
+            {needsSecondLength(settings, unavailableAdaptiveOperation)
+              ? "Для примеров разной длины выберите минимум две разрядности в пределах верхней границы сложности."
+              : "Для выбранных форматов нет примеров в границах сложности."}
           </span>
         )}
         {settingsSaveError && (
@@ -554,14 +566,14 @@ export function SettingsScreen({
             Не удалось сохранить настройки. Попробуйте ещё раз.
           </span>
         )}
-        <button
+        {(started || hasDraft) && <button
           type="button"
           className="settings-cancel-button"
           onClick={() => closeSettings(true, !started)}
           data-testid="button-cancel-settings"
         >
-          Отмена
-        </button>
+          {started ? "Отмена" : "Отменить изменения"}
+        </button>}
         {started ? (
           <button
             type="button"

@@ -13,8 +13,10 @@ export function DifficultyDisplay({
   profiles,
   factProgress,
   changeNotice,
+  slowAnswerKey,
   difficultyNotice,
 }: {
+  slowAnswerKey?: string;
   problem: Problem;
   savedSettings: SettingsState;
   isDarkTheme: boolean;
@@ -57,6 +59,7 @@ export function DifficultyDisplay({
             exercise={activeLevel ? activeAdaptive : undefined}
             progress={profiles[activeAdaptivePlan.key] ?? newAdaptiveProgress()}
             operation={operationNames[problem.operation]}
+            slow={slowAnswerKey === activeAdaptivePlan.key}
             notice={changeNotice}
           />
         ) : (

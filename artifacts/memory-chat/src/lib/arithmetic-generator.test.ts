@@ -884,3 +884,182 @@ test("tables and techniques stay available outside digit bounds and rotate with 
     for (const p of batch) assert.equal(String(p.left).length, p.right === 2 ? 1 : p.right === 11 ? 2 : 3);
   }
 });
+
+test("adaptive practice skips an unchecked middle length in all four operations", async () => {
+  const { adaptivePlan, defaultAdaptiveOptions } = await import("./adaptive-practice.ts");
+  for (const operation of ["addition", "subtraction", "multiplication", "division"] as const) {
+    const config = settings(operation);
+    const lengths = [1, 3, 4];
+    if (operation === "addition") {
+      Object.assign(config.addition, { digitLengthMode: "different", digitLengths: lengths, carryPlace: "tens" });
+    } else {
+      config.operandLengths = { [operation]: { mode: "different", lengths } };
+      if (operation === "subtraction") {
+        config.subtraction = { mode: "custom", operands: 2, taskKind: "difference", borrow: "any", borrowPlace: "any" };
+      }
+    }
+    const options = { ...defaultAdaptiveOptions, enabled: true, start: "1-9", ceiling: "100-999" } as const;
+    const plan = adaptivePlan(config, operation, options)!;
+    assert.ok(plan.levels.length > 0, operation);
+    for (const level of plan.levels) {
+      assert.equal(level.range, "100-999");
+      const history = createGeneratorHistory(seeded(23));
+      for (let i = 0; i < 10; i++) {
+        const problem = nextProblem(level.settings, history);
+        assert.deepEqual(operands(problem).map(n => String(n).length).sort(), [1, 3], operation);
+      }
+    }
+    assert.equal(adaptivePlan(config, operation, { ...options, ceiling: "10-99" })!.levels.length, 0);
+  }
+});
+
+test("inactive carry and borrowing columns share progress, including legacy keys", async () => {
+  const { adaptivePlan, defaultAdaptiveOptions, normalizeAdaptiveKey } = await import("./adaptive-practice.ts");
+  for (const op of ["addition", "subtraction"] as const) {
+    const config = settings(op);
+    config.subtraction = { mode: "custom", operands: 2, taskKind: "difference", borrow: "no", borrowPlace: "any" };
+    config.addition.carry = "no";
+    const key = () => adaptivePlan(config, op, { ...defaultAdaptiveOptions, enabled: true })!.key;
+    const before = key();
+    config.addition.carryPlace = "tens";
+    config.subtraction.borrowPlace = "tens";
+    assert.equal(key(), before);
+    assert.equal(normalizeAdaptiveKey(before.replace('Place":"any"', 'Place":"tens"')), before);
+    config.addition.carry = "yes";
+    config.subtraction.borrow = "yes";
+    const targeted = key();
+    config.addition.carryPlace = "any";
+    config.subtraction.borrowPlace = "any";
+    assert.notEqual(key(), targeted);
+  }
+});
+
+test("adaptive preview includes the current length and fixed factors can fall back to tables", async () => {
+  const { adaptivePlan, defaultAdaptiveOptions } = await import("./adaptive-practice.ts");
+  for (const digits of [3, 4]) {
+    const config = settings("addition");
+    config.addition.digitLengthMode = "different";
+    config.addition.carry = "no";
+    const p = createStaticAdditionPreview(digits === 3 ? "100-999" : "1000-9999", config.addition, digits);
+    assert.equal(Math.max(...operands(p).map(n => String(n).length)), digits);
+  }
+  const config = settings("multiplication");
+  config.operandLengths = { multiplication: { mode: "different", lengths: [1, 2] } };
+  config.multiplication = { methods: [], tables: [2], multipliers: [3] };
+  const options = { ...defaultAdaptiveOptions, enabled: true, start: "100-999" } as const;
+  const plan = adaptivePlan(config, "multiplication", options)!;
+  assert.deepEqual(plan.levels[0].settings.multiplication.multipliers, []);
+  assert.deepEqual(config.multiplication.multipliers, [3]);
+  config.multiplication.tables = [];
+  assert.equal(adaptivePlan(config, "multiplication", options)!.levels.length, 0);
+});
+
+test("pace is judged before inserting the answer and never retroactively changes", async () => {
+  const { newAdaptiveProgress, recordAdaptiveAnswer, comfortable } = await import("./adaptive-practice.ts");
+  let progress = newAdaptiveProgress();
+  const task = { base: 0, index: 0, key: "test", review: false, probe: false };
+  for (const ms of [1000, 1000, 1000, 1000, 3000, 3000, 3000, 3000]) {
+    progress = recordAdaptiveAnswer(progress, task, { correct: true, ms, format: "sum" });
+  }
+  assert.deepEqual(progress.recent.map(item => comfortable(item, progress.pace)),
+    [true, true, true, true, false, false, false, false]);
+});
+
+test("every eight-attempt window agrees with the promotion gate and displayed credit", async () => {
+  const { adaptivePlan, continuousExercise, creditWindow, newAdaptiveProgress, recordAdaptiveAnswer } =
+    await import("./adaptive-practice.ts");
+  const plan = adaptivePlan(settings("addition"), "addition",
+    { enabled: true, start: "1-9", ceiling: "100-999", reset: 0 })!;
+  for (let pattern = 0; pattern < 3 ** 8; pattern++) {
+    let progress = newAdaptiveProgress();
+    let hits = 0;
+    for (let n = 0; n < 8; n++) {
+      const exercise = continuousExercise(plan.levels, plan.key, progress);
+      assert.equal(exercise.probe, false);
+      const outcome = Math.floor(pattern / 3 ** n) % 3;
+      // Use independent baselines to exercise every hit/slow/miss ordering.
+      const format = String(n);
+      progress.pace[format] = [1000, 1000, 1000, 1000];
+      progress = recordAdaptiveAnswer(progress, exercise, {
+        correct: outcome !== 0, ms: outcome === 1 ? 1601 : 1600, format,
+      });
+      if (outcome === 2) hits++;
+      assert.equal(creditWindow(progress).count, hits);
+    }
+    assert.equal(continuousExercise(plan.levels, plan.key, progress).probe, hits >= 7);
+  }
+});
+
+test("each probe outcome, review and level boundary respects independent adaptive profiles", async () => {
+  const { adaptivePlan, continuousExercise, newAdaptiveProgress, recordAdaptiveAnswer } =
+    await import("./adaptive-practice.ts");
+  for (const op of ["addition", "subtraction", "multiplication", "division"] as const) {
+    const plan = adaptivePlan(settings(op), op,
+      { enabled: true, start: "1-9", ceiling: "1000-9999", reset: 0 })!;
+    for (let base = 0; base < plan.levels.length; base++) {
+      for (let mask = 0; mask < 8; mask++) {
+        let progress = newAdaptiveProgress(base);
+        let checked = 0, passed = 0;
+        for (let n = 0; n < 18 && checked < 3; n++) {
+          const exercise = continuousExercise(plan.levels, plan.key, progress);
+          assert.ok(plan.levels[exercise.index]);
+          assert.equal(exercise.base, base);
+          const correct = !exercise.probe || !!(mask & (1 << checked));
+          if (exercise.probe) {
+            checked++;
+            if (correct) passed++;
+          }
+          const before = progress.recent;
+          progress = recordAdaptiveAnswer(progress, exercise, { correct, ms: 1000, format: "fixed" });
+          if (exercise.review) assert.deepEqual(progress.recent, before);
+          progress = JSON.parse(JSON.stringify(progress));
+        }
+        assert.equal(checked, base === plan.levels.length - 1 ? 0 : 3);
+        assert.equal(progress.index, base + Number(passed >= 2));
+      }
+      for (let mask = 0; mask < 64; mask++) {
+        let progress = newAdaptiveProgress(base);
+        let seen = 0, wrong = 0;
+        while (seen < 6) {
+          const exercise = continuousExercise(plan.levels, plan.key, progress);
+          const correct = !!(mask & (1 << seen));
+          if (!exercise.review) {
+            seen++;
+            if (!correct) wrong++;
+          }
+          progress = recordAdaptiveAnswer(progress, exercise, { correct, ms: 1000, format: "fixed" });
+        }
+        assert.equal(progress.index, Math.max(0, base - Number(wrong >= 3)));
+      }
+    }
+  }
+});
+
+test("every combination of disabled, 10, 20 and 30 tasks completes exactly once", async () => {
+  const { getSeriesProgress, initialSettings, makeSeriesPlan, operations } = await import("../arithmetic/settings.ts");
+  // Four independent choices for each operation. Exclude the all-disabled form.
+  for (let mask = 1; mask < 4 ** operations.length; mask++) {
+    const config = structuredClone(initialSettings);
+    config.seriesEnabled = true;
+    const expected: Operation[] = [];
+    const counts = { addition: 0, subtraction: 0, multiplication: 0, division: 0 };
+    operations.forEach((op, index) => {
+      const tasks = (Math.floor(mask / 4 ** index) % 4) * 10;
+      config.enabled[op] = tasks > 0;
+      if (!tasks) return;
+      config.seriesLengths[op] = tasks as 10 | 20 | 30;
+      for (let n = 0; n < tasks; n++) expected.push(op);
+    });
+    const plan = makeSeriesPlan(config);
+    for (const op of expected) {
+      const current = getSeriesProgress(plan, counts)!;
+      assert.equal(current.stage.operation, op);
+      assert.equal(current.completed, counts[op]);
+      assert.equal(current.stage.length, config.seriesLengths[op]);
+      counts[op]++;
+    }
+    assert.equal(getSeriesProgress(plan, counts), null);
+    config.seriesEnabled = false;
+    assert.deepEqual(makeSeriesPlan(config), []);
+  }
+});

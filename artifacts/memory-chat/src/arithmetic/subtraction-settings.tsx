@@ -1,4 +1,4 @@
-import { type SettingsState, normalizeSubtraction, formatRange } from "./settings";
+import { type SettingsState, normalizeSubtraction, subtractionLengths, formatRange } from "./settings";
 import { PracticeFormatIcon, SubtractionPreview } from "./preview";
 import { additionCarryPlaceOptions, getAvailableSubtractionBorrowPlaces } from "../lib/arithmetic-generator";
 import type { SubtractionSettings } from "../lib/arithmetic-generator";
@@ -15,9 +15,10 @@ export function SubtractionControls({
   rangeSettings: React.ReactNode;
 }) {
   const subtraction = settings.subtraction;
+  const lengths = subtractionLengths(settings.operandLengths.subtraction, settings.adaptive.subtraction);
   const borrowPlaces = getAvailableSubtractionBorrowPlaces(
     formatRange(settings, "subtraction"),
-    settings.operandLengths.subtraction,
+    lengths,
     subtraction.operands,
   );
   function updateSubtraction(choice: Partial<SubtractionSettings>) {
@@ -26,7 +27,7 @@ export function SubtractionControls({
       subtraction: normalizeSubtraction(
         { ...subtraction, ...choice },
         formatRange(settings, "subtraction"),
-        settings.operandLengths.subtraction,
+        lengths,
       ),
     });
   }

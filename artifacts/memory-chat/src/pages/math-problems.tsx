@@ -1,5 +1,5 @@
 import ThemeToggle from "../components/theme-toggle";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { Link } from "wouter";
 import { difficultyLabels, mathProblems, type Difficulty } from "../lib/math-problems";
@@ -7,11 +7,37 @@ import "./math-problems.css";
 
 const difficulties = Object.keys(difficultyLabels) as Difficulty[];
 
+const progressKey = "masikov-math-problems-v1";
+
+function restoreProblems() {
+  const empty = { difficulty: "easy" as Difficulty, position: 0, solved: {} as Record<string, boolean>, answer: "" };
+  try {
+    const data = JSON.parse(localStorage.getItem(progressKey) ?? "null");
+    if (!data || !difficulties.includes(data.difficulty)) return empty;
+    const difficulty: Difficulty = data.difficulty;
+    const position = mathProblems[difficulty].findIndex(item => item.id === data.id);
+    const solved = Object.fromEntries(difficulties.flatMap(level => mathProblems[level]
+      .filter(item => data.solved?.[item.id] === true).map(item => [item.id, true])));
+    return { difficulty, position: Math.max(0, position), solved,
+      answer: position >= 0 && typeof data.answer === "string" ? data.answer : "" };
+  } catch {
+    return empty;
+  }
+}
+
 export default function MathProblemsPage() {
-  const [difficulty, setDifficulty] = useState<Difficulty>("easy");
-  const [position, setPosition] = useState(0);
-  const [solved, setSolved] = useState<Record<string, boolean>>({});
-  const [answer, setAnswer] = useState("");
+  const [initial] = useState(restoreProblems);
+  const [difficulty, setDifficulty] = useState(initial.difficulty);
+  const [position, setPosition] = useState(initial.position);
+  const [solved, setSolved] = useState<Record<string, boolean>>(initial.solved);
+  const [answer, setAnswer] = useState<string>(initial.answer);
+  useEffect(() => {
+    try {
+      localStorage.setItem(progressKey, JSON.stringify({ difficulty, id: mathProblems[difficulty][position].id, solved, answer }));
+    } catch {
+      // При недоступном хранилище можно продолжать в текущей вкладке.
+    }
+  }, [difficulty, position, solved, answer]);
   const [feedback, setFeedback] = useState("");
   const [solutionOpen, setSolutionOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -21,6 +47,7 @@ export default function MathProblemsPage() {
   const isSolved = Boolean(solved[problem.id]);
 
   function selectProblem(index: number, level = difficulty) {
+    if (level === difficulty && position === index) return;
     setDifficulty(level);
     setPosition(index);
     setAnswer("");

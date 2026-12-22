@@ -4,6 +4,7 @@ import type { ExerciseResult } from "../components/session-results";
 import {
   operations,
   readSettings,
+  normalizeAnswerTime,
   type SettingsState,
   validSeriesLengths,
   getSeriesProgress,
@@ -17,6 +18,7 @@ export type StoredPracticeSession = {
   version: 1;
   started: true;
   completed?: boolean;
+  planChanged?: boolean;
   paused: boolean;
   resumeAfterSettings?: boolean;
   problem: Problem;
@@ -104,6 +106,7 @@ export async function readStoredPracticeSession(store: ResultStore): Promise<Sto
   }
   const settings = readSettings(candidate.settings);
   candidate.settings = settings;
+  candidate.answerLimit = normalizeAnswerTime(candidate.answerLimit, settings.answerTimes[candidate.problem.operation]);
   const exercise = candidate.adaptiveExercise;
   if (exercise) {
     const operation = candidate.problem.operation;
@@ -158,11 +161,10 @@ function isStoredSeries(session: Partial<StoredPracticeSession>) {
       return false;
     seen.add(stage.operation);
   }
-  const progress = getSeriesProgress(
-    seriesPlan,
-    countResultsByOperation(results.slice(session.seriesStartIndex ?? 0)),
-  );
-  return session.completed ? progress === null : progress?.stage.operation === problem.operation;
+  const attempts = results.slice(session.seriesStartIndex ?? 0);
+  // A user can finish early from pause. Only an active session needs a next stage.
+  if (session.completed) return attempts.length > 0;
+  return getSeriesProgress(seriesPlan, countResultsByOperation(attempts))?.stage.operation === problem.operation;
 }
 
 /**

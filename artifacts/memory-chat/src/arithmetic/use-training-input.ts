@@ -18,6 +18,7 @@ export function useTrainingInput({
   problem: Problem;
   setPaused: (value: boolean) => void;
 }) {
+  const [wide, setWide] = useState(() => window.innerWidth > 600);
   const [hasTouchKeypad, setHasTouchKeypad] = useState(
     () => window.matchMedia(touchAnswerKeypadMediaQuery).matches,
   );
@@ -33,16 +34,20 @@ export function useTrainingInput({
 
   // Определяет сенсорный экран и компактную альбомную ориентацию для клавиатуры ответа.
   useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 601px)");
     const touchMedia = window.matchMedia(touchAnswerKeypadMediaQuery);
     const landscapeMedia = window.matchMedia(compactTouchLandscapeMediaQuery);
     const updateKeypadLayout = () => {
+      setWide(desktop.matches);
       setHasTouchKeypad(touchMedia.matches);
       setIsCompactTouchLandscape(landscapeMedia.matches);
     };
     updateKeypadLayout();
+    desktop.addEventListener("change", updateKeypadLayout);
     touchMedia.addEventListener("change", updateKeypadLayout);
     landscapeMedia.addEventListener("change", updateKeypadLayout);
     return () => {
+      desktop.removeEventListener("change", updateKeypadLayout);
       touchMedia.removeEventListener("change", updateKeypadLayout);
       landscapeMedia.removeEventListener("change", updateKeypadLayout);
     };
@@ -124,5 +129,5 @@ export function useTrainingInput({
     return () => window.removeEventListener("keydown", togglePauseWithSpace);
   }, [started, settingsOpen, practiceHelpOpen, paused]);
 
-  return { hasTouchKeypad, inputRef, hasUserFocusedAnswerRef };
+  return { showShortcuts: wide && !hasTouchKeypad, hasTouchKeypad, inputRef, hasUserFocusedAnswerRef };
 }

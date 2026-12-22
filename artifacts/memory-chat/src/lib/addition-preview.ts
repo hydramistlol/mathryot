@@ -217,7 +217,7 @@ function stableHiddenIndex(lengths: number[], seed: number) {
 }
 
 /** Returns a repeatable, constraint-valid example for the selected addition settings. */
-export function createStaticAdditionPreview(range: RangeKey, settings: AdditionSettings): Problem {
+export function createStaticAdditionPreview(range: RangeKey, settings: AdditionSettings, adaptiveDigits?: number): Problem {
   const mixedMode = settings.mode === "mixed";
   const chainMode = settings.mode === "chain";
   const count = mixedMode ? 2 : chainMode ? 3 : settings.addends;
@@ -239,10 +239,11 @@ export function createStaticAdditionPreview(range: RangeKey, settings: AdditionS
   if (settings.digitLengthMode === "different") {
     const selected = [...new Set(settings.digitLengths)].filter((length) => length >= 1 && length <= 4);
     if (selected.length < 2) throw new Error("Выберите хотя бы две разрядности");
-    if (mixedMode) {
+    if (mixedMode && adaptiveDigits === undefined) {
       lengths = mixedLengths(selected, count);
     } else {
-      let combinations = getAdditionLengthCombinations(selected, count);
+      let combinations = getAdditionLengthCombinations(selected, count)
+        .filter(group => adaptiveDigits === undefined || Math.max(...group) === adaptiveDigits);
       if (carryPlace !== "any") {
         const minimumDigits = Math.log10(getAdditionCarryPlaceValue(carryPlace)!) + 1;
         combinations = combinations.filter((candidate) =>

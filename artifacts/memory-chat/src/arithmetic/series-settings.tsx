@@ -70,6 +70,7 @@ export function SeriesSettings({
             </p>
           </div>
         </div>
+        {settings.seriesEnabled && <p className="addition-panel-hint">Подсказки доступны только в режиме без лимита.</p>}
         {started && !isSeries && settings.seriesEnabled && hasResults && (
           <div className="session-series-resume">
             <p className="addition-panel-hint" role="status">
