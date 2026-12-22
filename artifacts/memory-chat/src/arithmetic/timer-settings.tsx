@@ -1,3 +1,4 @@
+import { Sheet, usePhone } from "../components/phone";
 import { useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type RefObject } from "react";
 import { Clock3, ChevronDown, Check, X } from "lucide-react";
 import { operationNames, answerTimeOptions, type SettingsState } from "./settings";
@@ -14,6 +15,7 @@ export function TimerSettings({
   settingsActionsRef: RefObject<HTMLDivElement | null>;
   setDraftSettings: (next: SettingsState) => void;
 }) {
+  const phone = usePhone();
   const [openTimer, setOpenTimer] = useState(false);
   const [timerMenuDirection, setTimerMenuDirection] = useState<"up" | "down">("down");
   const [timerMenuMaxHeight, setTimerMenuMaxHeight] = useState(320);
@@ -82,6 +84,32 @@ export function TimerSettings({
     timerButtonRef.current?.focus({ preventScroll: true });
   }
 
+  const options = (
+    <div
+      id="timer-picker-list"
+      ref={timerMenuRef}
+      className="timer-picker-options"
+      style={{ "--timer-options-height": `${timerMenuMaxHeight}px` } as CSSProperties}
+      role="listbox"
+      aria-label="Время ответа"
+      data-testid="list-answer-times"
+    >
+      {answerTimeOptions.map(({ value, label }) => (
+        <button
+          className={value === null ? "timer-picker-option timer-picker-off" : "timer-picker-option"}
+          key={value ?? "off"}
+          type="button"
+          role="option"
+          aria-selected={settings.answerTimes[selectedTab] === value}
+          onClick={() => selectAnswerTime(value)}
+          data-testid={`option-answer-time-${selectedTab}-${value ?? "off"}`}
+        >
+          <span>{value === null ? "Без таймера" : label}</span>
+          {settings.answerTimes[selectedTab] === value && <Check size={14} aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <section className="addition-panel timer-settings-panel" aria-labelledby="timer-settings-title">
       <div className="timer-row arithmetic-setting-row">
@@ -116,7 +144,11 @@ export function TimerSettings({
             </span>
             <ChevronDown size={16} aria-hidden="true" />
           </button>
-          {openTimer && (
+          {openTimer && phone ? (
+            <Sheet title="Время на пример" close={() => setOpenTimer(false)} testId="button-close-timer-menu">
+              <div data-testid="menu-answer-times">{options}</div>
+            </Sheet>
+          ) : openTimer && (
             <div className={`timer-picker-menu ${timerMenuDirection}`} data-testid="menu-answer-times">
               <div className="timer-picker-heading">
                 <span>Время на пример</span>
@@ -132,30 +164,7 @@ export function TimerSettings({
                   <X size={16} aria-hidden="true" />
                 </button>
               </div>
-              <div
-                id="timer-picker-list"
-                ref={timerMenuRef}
-                className="timer-picker-options"
-                style={{ "--timer-options-height": `${timerMenuMaxHeight}px` } as CSSProperties}
-                role="listbox"
-                aria-label="Время ответа"
-                data-testid="list-answer-times"
-              >
-                {answerTimeOptions.map(({ value, label }) => (
-                  <button
-                    className={value === null ? "timer-picker-option timer-picker-off" : "timer-picker-option"}
-                    key={value ?? "off"}
-                    type="button"
-                    role="option"
-                    aria-selected={settings.answerTimes[selectedTab] === value}
-                    onClick={() => selectAnswerTime(value)}
-                    data-testid={`option-answer-time-${selectedTab}-${value ?? "off"}`}
-                  >
-                    <span>{value === null ? "Без таймера" : label}</span>
-                    {settings.answerTimes[selectedTab] === value && <Check size={14} aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
+              {options}
             </div>
           )}
         </div>

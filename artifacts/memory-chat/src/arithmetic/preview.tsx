@@ -1,3 +1,4 @@
+import { PreviewHeading } from "../components/phone";
 import { useMemo, useState, type ReactNode } from "react";
 import { Circle } from "lucide-react";
 import FittedEquation from "../components/fitted-equation";
@@ -120,9 +121,7 @@ export function AdditionSettingsPreview({ range, addition, adaptiveDigits }: { r
       data-testid="addition-example-card"
       aria-labelledby="addition-preview-title"
     >
-      <div className="addition-preview-heading">
-        <h2 id="addition-preview-title">Как выглядит задание</h2>
-      </div>
+      <PreviewHeading id="addition-preview-title" />
       {(mixed || chooseCarry) && (
         <div
           className="addition-preview-variants addition-choice-row task-variant-tabs"
@@ -220,9 +219,7 @@ export function SubtractionPreview({ settings }: { settings: SettingsState }) {
 
   return (
     <aside className="addition-live-preview" aria-label="Образец задания">
-      <div className="addition-preview-heading">
-        <h2>Как выглядит задание</h2>
-      </div>
+      <PreviewHeading />
       {(mixed || canChooseBorrow) && (
         <div
           className="addition-preview-variants addition-choice-row task-variant-tabs"

@@ -21,6 +21,7 @@ export default function HomePage() {
           </Link>
         </div>
       </header>
+      <p className="home-intro">Тренируйте устный счёт и решайте математические задачи в своём темпе.</p>
     </main>
   );
 }

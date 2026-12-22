@@ -128,8 +128,9 @@ export const answerTimeOptions: { value: number | null; label: string }[] = [
   { value: null, label: "Отключить" },
   ...[10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map((value) => ({ value, label: `${value} сек` })),
 ];
-export const touchAnswerKeypadMediaQuery = "(pointer: coarse), (any-pointer: coarse)";
-export const compactTouchLandscapeMediaQuery = "(orientation: landscape) and (max-height: 500px)";
+// После смены способа ввода браузер может перестать сообщать coarse на сенсорном экране.
+export const touchAnswerKeypadMediaQuery = "(pointer: coarse), (any-pointer: coarse)" +
+  (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 ? ", (max-width: 1024px)" : "");
 export const mobileAnswerKeypadKeys = [
   { value: "1", label: "1" },
   { value: "2", label: "2" },

@@ -1,3 +1,4 @@
+import { Sheet, usePhone } from "../components/phone";
 import ThemeToggle from "../components/theme-toggle";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
@@ -46,7 +47,27 @@ export default function MathProblemsPage() {
   const completedCount = problems.filter(({ id }) => solved[id]).length;
   const isSolved = Boolean(solved[problem.id]);
 
+  const phone = usePhone();
+  const [picker, setPicker] = useState(false);
+  const numbers = (
+    <div className="problems-picker">
+      <div className="problems-picker-heading">
+        <span>Выбор задачи</span>
+        <span>Решено {completedCount} из {problems.length}</span>
+      </div>
+      <div className="problems-numbers" role="group" aria-label="Номер задачи">
+        {problems.map(({ id }, index) => (
+          <button key={id} type="button" onClick={() => selectProblem(index)}
+            aria-current={position === index ? "step" : undefined}
+            aria-label={`Задача ${index + 1}${solved[id] ? ", решена" : ""}`}>
+            {solved[id] ? <Check size={17} aria-hidden="true" /> : index + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   function selectProblem(index: number, level = difficulty) {
+    setPicker(false);
     if (level === difficulty && position === index) return;
     setDifficulty(level);
     setPosition(index);
@@ -91,21 +112,12 @@ export default function MathProblemsPage() {
               </button>
             ))}
           </div>
-          <div className="problems-picker">
-            <div className="problems-picker-heading">
-              <span>Выбор задачи</span>
-              <span>Решено {completedCount} из {problems.length}</span>
-            </div>
-            <div className="problems-numbers" role="group" aria-label="Номер задачи">
-              {problems.map(({ id }, index) => (
-                <button key={id} type="button" onClick={() => selectProblem(index)}
-                  aria-current={position === index ? "step" : undefined}
-                  aria-label={`Задача ${index + 1}${solved[id] ? ", решена" : ""}`}>
-                  {solved[id] ? <Check size={17} aria-hidden="true" /> : index + 1}
-                </button>
-              ))}
-            </div>
-          </div>
+          {phone ? <div className="phone-pager">
+            <button type="button" aria-label="Предыдущая задача" disabled={!position} onClick={() => moveToProblem(position - 1)}><ArrowLeft size={18}/></button>
+            <button type="button" aria-haspopup="dialog" onClick={() => setPicker(true)}>Задача {position + 1} из {problems.length} <ChevronDown size={16}/></button>
+            <button type="button" aria-label="Следующая задача" disabled={position === problems.length - 1} onClick={() => moveToProblem(position + 1)}><ArrowRight size={18}/></button>
+            {picker && <Sheet title="Задачи" close={() => setPicker(false)}>{numbers}</Sheet>}
+          </div> : numbers}
         </section>
 
         <article className="problems-card" aria-labelledby="problem-title">

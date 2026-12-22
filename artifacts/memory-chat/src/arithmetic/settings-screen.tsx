@@ -1,3 +1,5 @@
+import { operationSymbols } from "./settings";
+import { usePhone } from "../components/phone";
 import { TimerSettings } from "./timer-settings";
 import { SeriesSettings } from "./series-settings";
 import { AdaptiveSettings } from "./adaptive-settings";
@@ -438,6 +440,7 @@ export function SettingsScreen({
     </section>
   );
 
+  const phone = usePhone();
   return (
     <section
       className="settings-stage arithmetic-settings-layout arithmetic-settings-themed"
@@ -448,7 +451,7 @@ export function SettingsScreen({
         {tabs.map((tab) => (
           <button
             key={tab.id}
-            role="tab"
+            role="tab" aria-label={tab.label}
             aria-selected={selectedTab === tab.id}
             className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
             onClick={() => {
@@ -458,7 +461,8 @@ export function SettingsScreen({
             }}
             data-testid={`tab-${tab.id}`}
           >
-            {tab.label}
+            <span className="phone-symbol" aria-hidden="true">{operationSymbols[tab.id]}</span>
+            <span className="phone-tab-title">{tab.label}</span>
           </button>
         ))}
         <span
@@ -572,7 +576,7 @@ export function SettingsScreen({
           onClick={() => closeSettings(true, !started)}
           data-testid="button-cancel-settings"
         >
-          {started ? "Отмена" : "Отменить изменения"}
+          {started || phone ? "Отмена" : "Отменить изменения"}
         </button>}
         {started ? (
           <button

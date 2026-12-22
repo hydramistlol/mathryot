@@ -178,7 +178,7 @@ export function AnswerForm({
 
   return (
     <form className="quiet-answer-form" onSubmit={submitAnswer} inert={paused}>
-      {isDarkTheme ? practiceEquation : <FittedEquation>{practiceEquation}</FittedEquation>}
+      {isDarkTheme && !hasTouchKeypad ? practiceEquation : <FittedEquation>{practiceEquation}</FittedEquation>}
       {inputWarning && (
         <span className="text-sm text-warning" role="status">
           Символ не введён. Проверьте ответ.

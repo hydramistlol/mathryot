@@ -36,6 +36,7 @@ import { formatMathNumber, getProblemExpression } from "./arithmetic/preview";
 import { emptyMemory, mastery, memoryKey, memoryTask, recordFact } from "./lib/multiplication-memory";
 import { PauseStats, type ChangeNotice } from "./components/training-progress";
 import { comfortable, continuousExercise, levelTitle, progressStatus } from "./lib/adaptive-practice";
+import { PhoneMenu, usePhone } from "./components/phone";
 import ThemeToggle from "./components/theme-toggle";
 import { useTheme } from "./theme/useTheme";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -102,6 +103,7 @@ function ArithmeticSession({
 }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const { theme } = useTheme();
+  const phone = usePhone();
   const isDarkTheme = theme === "dark";
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
 
@@ -761,6 +763,7 @@ function ArithmeticSession({
         </nav>
         <div className="header-account">
           <ThemeToggle />
+          <PhoneMenu />
           <span className="login-label" data-testid="text-login">
             Войти
           </span>
@@ -877,15 +880,19 @@ function ArithmeticSession({
                 type="button"
                 disabled={!hasEnabledOperation}
                 onClick={() => setPaused((value) => !value)}
+                aria-label={paused ? "Продолжить" : "Пауза"}
                 aria-keyshortcuts="Space"
-                data-testid="button-session-toggle"
+                data-testid={phone && paused ? undefined : "button-session-toggle"}
               >
                 {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
                 <span>{paused ? "Продолжить" : "Пауза"}</span>
               </button>
+              {!seriesProgress && <span className="quiet-mobile-count">
+                {operationSymbols[problem.operation]} · Задание {correct + incorrect + 1}
+              </span>}
               {seriesProgress && (
                 <span className="quiet-mobile-count">
-                  <span className="sr-only">{operationNames[seriesProgress.stage.operation]}</span>
+                  <span className="phone-operation">{operationNames[seriesProgress.stage.operation]}</span>
                   <span aria-hidden="true">{operationSymbols[seriesProgress.stage.operation]}</span>
                   {seriesProgress.completed + 1} из {seriesProgress.stage.length}
                 </span>
@@ -1017,8 +1024,8 @@ function ArithmeticSession({
                   <strong data-testid="text-session-time">{formatClock(elapsed)}</strong>
                 </div>
               </div>
-              {isDarkTheme && !isSeries && (
-                <div className="quiet-dock-session">
+              {!isSeries && (
+                <div className={isDarkTheme ? "quiet-dock-session" : "quiet-dock-session phone-only"}>
                   <span className="quiet-dock-label">Выполнено</span>
                   <div className="quiet-elapsed">
                     <strong>{results.length}</strong>
