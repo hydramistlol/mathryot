@@ -143,7 +143,7 @@ export const mobileAnswerKeypadKeys = [
   { value: "9", label: "9" },
   { value: "decimal", label: "," },
   { value: "0", label: "0" },
-  { value: "backspace", label: "⌫", ariaLabel: "Удалить последнюю цифру" },
+  { value: "backspace", label: "Удалить последнюю цифру" },
 ];
 export const validAnswerTimes = new Set([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
 export const validSeriesLengths = new Set<unknown>([10, 20, 30]);

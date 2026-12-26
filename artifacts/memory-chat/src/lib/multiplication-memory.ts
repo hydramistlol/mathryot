@@ -40,12 +40,56 @@ export function mastery(memory: Memory, columns: number[], key: string) {
   }
   const counts = { new: 0, weak: 0, learning: 0, mastered: 0 };
   const selected = facts(columns);
-  for (const fact of selected) counts[status(memory.entries[fact.key])]++;
+  let credits = 0;
+  for (const fact of selected) {
+    const entry = memory.entries[fact.key];
+    counts[status(entry)]++;
+    if (entry) credits += entry.answers.length - entry.answers.lastIndexOf(false) - 1;
+  }
+  const target = selected.length * 5;
+  const percent = target ? Math.min(credits === target ? 100 : 99, Math.round(100 * credits / target)) : 0;
   return { title: "Таблица умножения", value: `Освоено ${counts.mastered} из ${selected.length}`,
-    detail: `На закреплении: ${counts.learning} · Повторить: ${counts.weak} · Новых: ${counts.new}` };
+    counts, percent, total: selected.length };
 }
 
-// One turn per group in a shuffled cycle. Age prevents starvation even for mastered facts.
+// Один перемешанный цикл при наличии всех трёх групп — 12 / 5 / 3.
+// Пустые группы не входят в цикл, поэтому их доли распределяются пропорционально.
+const practiceSlots = [
+  ...Array<string>(12).fill("new"),
+  ...Array<string>(5).fill("learning"),
+  ...Array<string>(3).fill("weak"),
+];
+const reviewSlots = ["review", ...Array<string>(19).fill("practice")];
+
+function pickFact(tables: number[], memory: Memory, history: GeneratorHistory) {
+  type Fact = ReturnType<typeof facts>[number];
+  const groups = new Map<string, Fact[]>();
+  const available = facts(tables);
+  const last = history.lastChoices.get("table-fact") ??
+    available.find(fact => memory.entries[fact.key]?.last === memory.turn)?.key;
+  for (const fact of available) {
+    const entry = memory.entries[fact.key];
+    // После автопаузы или подсказки история показа и история ответов могут различаться.
+    if (fact.key === last) continue;
+    const group = status(entry);
+    const pool = groups.get(group) ?? [];
+    pool.push(fact);
+    groups.set(group, pool);
+  }
+
+  const slots = practiceSlots.filter(group => groups.has(group));
+  const review = !slots.length || (groups.has("mastered") &&
+    choice(history, "table-review", reviewSlots, false) === "review");
+  const group = review ? "mastered" : choice(history, "table-practice", slots, false);
+  const pool = groups.get(group)!;
+  // Внутри группы раньше возвращаем давно не встречавшиеся пары.
+  const oldest = Math.min(...pool.map(fact => memory.entries[fact.key]?.last ?? 0));
+  const candidates = pool.filter(fact => (memory.entries[fact.key]?.last ?? 0) === oldest);
+  const picked = candidates[Math.floor(history.random() * candidates.length)];
+  history.lastChoices.set("table-fact", picked.key);
+  return picked;
+}
+
 export function memoryTask(config: GeneratorSettings, history: GeneratorHistory, memory: Memory): GeneratorSettings | undefined {
   const { tables, methods, multipliers } = config.multiplication;
   const groups = [];
@@ -57,20 +101,7 @@ export function memoryTask(config: GeneratorSettings, history: GeneratorHistory,
   if (group === "fixed") return;
   if (group === "methods") return { ...config, ranges: { ...config.ranges, multiplication: "10-99" },
     multiplication: { methods, tables: [], multipliers: [] } };
-  const weights = { new: 1, weak: 3, learning: 1, mastered: 0.35 };
-  let best = -Infinity;
-  const candidates = facts(tables);
-  let picked = candidates[0];
-  for (const fact of candidates) {
-    const entry = memory.entries[fact.key];
-    const age = entry ? memory.turn - entry.last : Math.min(8, memory.turn + 1);
-    if (!age) continue;
-    const score = (age + history.random()) * weights[status(entry)];
-    if (score > best) {
-      picked = fact;
-      best = score;
-    }
-  }
+  const picked = pickFact(tables, memory, history);
   return { ...config, tableLeft: picked.left, ranges: { ...config.ranges, multiplication: "1-9" },
     multiplication: { methods: [], tables: [picked.right], multipliers: [] } };
 }

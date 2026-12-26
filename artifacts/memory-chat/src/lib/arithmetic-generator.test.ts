@@ -1063,3 +1063,90 @@ test("every combination of disabled, 10, 20 and 30 tasks completes exactly once"
     assert.deepEqual(makeSeriesPlan(config), []);
   }
 });
+
+test("adaptive tables balance available groups and retain mastery across sessions", async () => {
+  const { memoryTask, recordFact, emptyMemory, mastery } = await import("./multiplication-memory.ts");
+  const config = settings("multiplication");
+  config.multiplication.tables = [2, 3];
+  let memory = emptyMemory();
+  for (let n = 2; n <= 7; n++) memory = recordFact(memory, n + "x2", n <= 4, false);
+  const history = createGeneratorHistory(seeded(123));
+  const totals = { fresh: 0, learning: 0, weak: 0 };
+  for (let i = 0; i < 20; i++) {
+    const task = memoryTask(config, history, memory)!;
+    const entry = memory.entries[task.tableLeft + "x" + task.multiplication.tables[0]];
+    totals[!entry ? "fresh" : entry.answers[0] ? "learning" : "weak"]++;
+  }
+  assert.deepEqual(totals, { fresh: 12, learning: 5, weak: 3 });
+  for (let i = 0; i < 4; i++) memory = recordFact(memory, "2x2", true, false);
+  const saved = JSON.parse(JSON.stringify(memory));
+  assert.deepEqual(mastery(saved, [2, 3], "2x2").counts,
+    { mastered: 1, learning: 2, weak: 3, new: 10 });
+  config.multiplication.tables = [2, 3, 4, 5, 6, 7, 8, 9];
+  let progress = emptyMemory();
+  for (let i = 0; i < 21; i++) {
+    const task = memoryTask(config, history, progress)!;
+    progress = recordFact(progress, task.tableLeft + "x" + task.multiplication.tables[0], true, false);
+  }
+  assert.ok(Object.keys(progress.entries).length >= 14);
+});
+
+test("table progress counts partial streaks only in selected columns", async () => {
+  const { emptyMemory, recordFact, mastery } = await import("./multiplication-memory.ts");
+  let memory = emptyMemory();
+  const percent = () => mastery(memory, [2], "2x2").percent;
+  for (let round = 1; round <= 5; round++) {
+    for (let n = 2; n <= 9; n++) memory = recordFact(memory, n + "x2", true, false);
+    assert.equal(percent(), round * 20);
+  }
+  memory = recordFact(memory, "2x3", false, false);
+  assert.equal(percent(), 100);
+  memory = recordFact(memory, "2x2", false, false);
+  assert.equal(percent(), 88);
+  memory = recordFact(memory, "2x2", true, true);
+  assert.equal(percent(), 88);
+});
+
+test("two multiplication modes vary order while retaining equal shares", async () => {
+  const { memoryTask, emptyMemory } = await import("./multiplication-memory.ts");
+  const config = settings("multiplication", "10-99");
+  const methods = ["two-digit-by-11", "two-digit-ending-in-1"] as const;
+  const tables = [2, 3, 4, 5, 6, 7, 8, 9];
+  const variants: GeneratorSettings["multiplication"][] = [
+    { methods: [], tables, multipliers: [0.2] },
+    { methods: [methods[0]], tables, multipliers: [] },
+    { methods: [methods[0]], tables: [], multipliers: [0.2] },
+    { methods: [...methods], tables: [], multipliers: [] },
+    { methods: [], tables: [], multipliers: [0.2, 5] },
+  ];
+  for (const modes of variants) {
+    config.multiplication = modes;
+    const history = createGeneratorHistory(seeded(128));
+    const memory = emptyMemory();
+    const sequence = Array.from({ length: 24 }, () => {
+      const p = nextProblem(config, history, () => memoryTask(config, history, memory) ??
+        { ...config, multiplication: { methods: [], tables: [], multipliers: modes.multipliers } });
+      return p.poolKey!.startsWith("multiplication:table:") ? "table" : p.poolKey!;
+    });
+    assert.equal(new Set(sequence).size, 2);
+    assert.equal(sequence.filter(x => x === sequence[0]).length, 12);
+    assert.ok(sequence.some((x, i) => x === sequence[i - 1]));
+    assert.ok(sequence.every((x, i) => i < 3 || sequence.slice(i - 3, i).some(y => y !== x)));
+  }
+});
+
+test("binary task formats do not force alternating answers or blank positions", () => {
+  for (const op of ["addition", "subtraction", "multiplication", "division"] as const) {
+    const config = settings(op, "10-99");
+    config.addition.mode = "mixed";
+    config.subtraction = { mode: "mixed", operands: 2, taskKind: "difference", borrow: "any", borrowPlace: "any" };
+    config.productTasks = { multiplication: "missing", division: "missing" };
+    const history = createGeneratorHistory(seeded(27));
+    const sequence = Array.from({ length: 16 }, () => {
+      const p = nextProblem(config, history);
+      return op === "addition" || op === "subtraction" ? p.missingAddendIndex !== undefined : p.missingAddendIndex === 0;
+    });
+    assert.equal(sequence.filter(Boolean).length, 8, op);
+    assert.ok(sequence.some((x, i) => x === sequence[i - 1]), op);
+  }
+});

@@ -1,7 +1,7 @@
 import { MobileKeypad } from "./mobile-keypad";
 import { maxAnswerDigits, completeAnswerPattern } from "./settings";
 import { getProblemExpression, OperandEquation } from "./preview";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import FittedEquation from "../components/fitted-equation";
@@ -53,19 +53,9 @@ export function AnswerForm({
 
   const hasLongEquation = activeProblemExpression.length > 10 || String(Math.abs(problem.answer)).length > 4;
 
-  const [inputWarning, setInputWarning] = useState(false);
-  useEffect(() => {
-    if (!inputWarning) return;
-    const timer = window.setTimeout(() => setInputWarning(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [inputWarning]);
-  useEffect(() => {
-    if (inputWarning) setInputWarning(false);
-  }, [problem]);
   function updateAnswer(rawAnswer: string) {
     const nextAnswer = rawAnswer.replace(/−/g, "-");
     if (!/^-?\d*(?:[.,]\d*)?$/.test(nextAnswer) || nextAnswer.replace(/[.,-]/g, "").length > maxAnswerDigits) {
-      setInputWarning(true);
       return;
     }
     setAnswer(nextAnswer);
@@ -177,11 +167,6 @@ export function AnswerForm({
   return (
     <form className="quiet-answer-form" onSubmit={submitAnswer} inert={paused}>
       {!hasTouchKeypad ? practiceEquation : <FittedEquation>{practiceEquation}</FittedEquation>}
-      {inputWarning && (
-        <span className="text-sm text-warning" role="status">
-          Символ не введён. Проверьте ответ.
-        </span>
-      )}
       {!hasTouchKeypad && answerActions}
       {hasTouchKeypad && (
         <MobileKeypad paused={paused} pressMobileAnswerKey={pressMobileAnswerKey}>

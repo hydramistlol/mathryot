@@ -1,184 +1,120 @@
-/* Карточный каталог математических разделов: доступная арифметика и будущие категории. */
+body:has(.math-categories-content) { min-width: 0; }
+
 .math-categories-content {
-  width: min(710px, calc(100% - 32px));
-  margin: clamp(56px, 10vh, 92px) auto 48px;
+  --catalog-spacing: 24px;
+  width: min(1024px, calc(100% - 40px));
+  margin: 48px auto;
 }
 
 .math-categories-content h1 {
-  margin: 0 0 22px;
-  color: var(--ui-text-primary);
-  font-size: 25px;
+  margin: 0 0 var(--catalog-spacing);
+  color: var(--ui-format-text);
+  font-size: 28px;
+  line-height: 36px;
   font-weight: 600;
-  letter-spacing: -.6px;
+  letter-spacing: -.02em;
 }
 
 .math-categories-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--catalog-spacing);
 }
 
 .math-category-card {
-  position: relative;
-  min-height: 142px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: 10px;
-  padding: 20px;
-  background: var(--ui-bg-surface);
-  color: var(--ui-text-primary);
-  text-align: left;
+  padding: var(--catalog-spacing);
+  border: 1px solid var(--ui-format-border);
+  border-radius: 12px;
+  background: var(--ui-settings-card-bg);
+  color: var(--ui-format-text);
   text-decoration: none;
 }
 
 .math-category-card-active {
-  overflow: hidden;
-  border-color: var(--ui-border-subtle);
-  border-radius: 13px;
-  background: linear-gradient(132deg, var(--ui-bg-surface) 0%, var(--ui-bg-surface) 58%, var(--ui-bg-surface) 100%);
-  box-shadow: inset 3px 0 0 var(--ui-shadow), 0 5px 16px var(--ui-shadow);
-  cursor: pointer;
-  transition:
-    border-color .18s ease,
-    box-shadow .18s ease,
-    transform .18s ease,
-    background .18s ease;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
-.math-category-card-active:hover {
-  transform: translateY(-2px);
-  border-color: var(--ui-focus-ring);
-  background: linear-gradient(132deg, var(--ui-bg-hover) 0%, var(--ui-bg-hover) 58%, light-dark(var(--ui-text-on-accent), var(--ui-bg-hover)) 100%);
-  box-shadow: inset 3px 0 0 light-dark(var(--ui-focus-ring), var(--ui-shadow)), 0 10px 22px var(--ui-shadow);
+.math-category-card-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--catalog-spacing);
+  background: color-mix(in srgb, var(--ui-format-check-fill) 12%, transparent);
+  color: var(--ui-format-check-fill);
+  border-radius: 10px;
+}
+
+.math-category-arrow {
+  position: absolute;
+  top: calc(var(--catalog-spacing) + 10px);
+  right: var(--catalog-spacing);
+  color: var(--ui-format-muted);
+}
+
+.math-category-card-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.math-category-card-description {
+  margin-top: 8px;
+  color: var(--ui-format-muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.math-category-card-soon {
+  min-height: 104px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--ui-format-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: not-allowed;
 }
 
 .math-category-card-active:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 3px;
-  box-shadow: inset 3px 0 0 light-dark(var(--ui-focus-ring), var(--ui-shadow)), 0 0 0 5px var(--ui-shadow);
 }
 
-.math-category-card-active .math-category-card-mark {
-  display: inline-flex;
-  align-items: center;
-  min-height: 25px;
-  margin-bottom: 12px;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: 7px;
-  padding: 3px 8px;
-  background: var(--ui-bg-surface);
-  color: var(--ui-focus-ring);
-  font-size: 14px;
-  letter-spacing: .1em;
+@media (hover: hover) {
+  .math-category-card-active:hover {
+    background: color-mix(in srgb, var(--ui-bg-hover) 30%, var(--ui-settings-card-bg));
+    border-color: var(--ui-border-default);
+  }
+
+  .math-category-card-active:hover .math-category-arrow {
+    color: var(--ui-format-text);
+  }
 }
 
-.math-category-card-active .math-category-card-title {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -.2px;
+@media (prefers-reduced-motion: no-preference) {
+  .math-category-card-active {
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
+  }
+
+  .math-category-arrow { transition: color 160ms ease-out; }
 }
 
-.math-category-card-active .math-category-card-description {
-  max-width: 270px;
-  margin-top: 6px;
-  color: var(--ui-text-secondary);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
-.math-category-card-mark {
-  margin-bottom: 14px;
-  color: var(--ui-focus-ring);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: .08em;
-}
-
-.math-category-card-title {
-  color: inherit;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.math-category-card-description {
-  max-width: 250px;
-  margin-top: 7px;
-  color: var(--ui-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.math-category-card-arrow-badge {
-  position: absolute;
-  right: 17px;
-  bottom: 17px;
-  display: grid;
-  width: 31px;
-  height: 31px;
-  place-items: center;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: 50%;
-  background: var(--ui-bg-surface);
-  color: light-dark(var(--ui-progress-fill), var(--ui-focus-ring));
-  transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease;
-}
-
-.math-category-card-active:hover .math-category-card-arrow-badge {
-  transform: translateX(2px);
-  border-color: var(--ui-border-default);
-  background: var(--ui-bg-hover);
-  color: light-dark(var(--ui-accent-action), var(--ui-focus-ring));
-}
-
-.math-category-card-soon {
-  align-items: center;
-  border-style: dashed;
-  background: var(--ui-bg-surface);
-  color: var(--ui-text-secondary);
-  cursor: not-allowed;
-  font: inherit;
-}
-
-.math-category-card-soon .math-category-card-title {
-  font-size: 15px;
-  font-weight: 500;
-}
-
-@media (max-width: 560px) {
-  /* Перестраивает каталог в компактную колонку на телефонах. */
+@media (max-width: 680px) {
   .math-categories-content {
-    margin-top: 42px;
+    --catalog-spacing: 16px;
+    margin-block: 24px;
   }
 
-  .math-categories-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
+  .math-categories-content h1 {
+    font-size: 24px;
+    line-height: 32px;
   }
 
-  .math-category-card {
-    min-height: 118px;
-  }
-
-  .math-category-card-active {
-    border-radius: 12px;
-    padding-right: 52px;
-  }
-
-  .math-category-card-active .math-category-card-mark {
-    margin-bottom: 9px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  /* Отключает переходы карточек для пользователей с уменьшенным движением. */
-  .math-category-card-active {
-    transition: none;
-  }
-
-  .math-category-card-arrow-badge {
-    transition: none;
-  }
+  .math-categories-grid { grid-template-columns: minmax(0, 1fr); }
 }

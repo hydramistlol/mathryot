@@ -1,3 +1,4 @@
+import { SettingsInfo } from "../components/settings-info";
 import { type SettingsState, normalizeSubtraction, subtractionLengths, formatRange } from "./settings";
 import { PracticeFormatIcon, SubtractionPreview } from "./preview";
 import { additionCarryPlaceOptions, getAvailableSubtractionBorrowPlaces } from "../lib/arithmetic-generator";
@@ -34,14 +35,16 @@ export function SubtractionControls({
 
   const subtractionFormat = (
     <section className="addition-panel addition-format-panel" aria-labelledby="subtraction-format-title">
-      <h2 id="subtraction-format-title">Формат примеров</h2>
+      <h2 id="subtraction-format-title">
+        Формат примеров
+      </h2>
       <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
         {(
           [
-            ["mixed", "Смешанные", "Найдите разность или пропущенное число."],
-            ["custom", "Свои настройки", "Выберите задание, число операндов и заимствование."],
+            ["mixed", "Смешанные"],
+            ["custom", "Свои настройки"],
           ] as const
-        ).map(([mode, label, description]) => (
+        ).map(([mode, label]) => (
           <label key={mode} className="addition-format-option">
             <input
               type="radio"
@@ -53,7 +56,6 @@ export function SubtractionControls({
             <PracticeFormatIcon selected={subtraction.mode === mode} />
             <span>
               <strong>{label}</strong>
-              <small>{description}</small>
             </span>
           </label>
         ))}
@@ -108,7 +110,16 @@ export function SubtractionControls({
 
   const subtractionBorrow = subtraction.mode === "custom" && (
     <section className="addition-panel arithmetic-regrouping-panel" aria-labelledby="subtraction-borrow-title">
-      <h2 id="subtraction-borrow-title">Заимствование между разрядами</h2>
+      <h2 id="subtraction-borrow-title">
+        Заимствование между разрядами
+        <SettingsInfo title="Заимствование между разрядами">
+          <p>Без заимствования — 46 − 12 = 34.</p>
+          <p>
+            С заимствованием — 42 − 15 = 27. Чтобы вычесть 5 из 2 единиц, разменяйте десяток на
+            10 единиц.
+          </p>
+        </SettingsInfo>
+      </h2>
       <div
         className="addition-choice-row addition-choice-cards"
         role="group"

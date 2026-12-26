@@ -239,7 +239,6 @@
 
 .session-complete-actions button {
   display: inline-flex;
-  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -587,7 +586,6 @@
 
 :root[data-theme] .session-complete-actions .secondary-button {
   width: 184px;
-  height: 44px;
   padding: 0 16px;
   border-color: var(--ui-settings-control-border);
   background: transparent;

@@ -66,6 +66,11 @@ test("pause, settings, assisted answer and adaptive progress", async (t) => {
   await p.getByTestId("button-save-settings").click();
   await input.waitFor();
   await p.getByTestId("button-practice-help").click();
+  await p.locator(".hint-next").waitFor();
+  assert.equal(await p.locator(".practice-help-answer").count(), 0);
+  for (let i = 0; i < 20 && await p.locator(".hint-next").count(); i++) {
+    await p.locator(".hint-next").click();
+  }
   await p.locator(".practice-help-answer").waitFor();
   await p.keyboard.press("Escape");
   await p.waitForFunction(
@@ -76,7 +81,7 @@ test("pause, settings, assisted answer and adaptive progress", async (t) => {
     await input.press("Enter");
     await count(p, i);
   }
-  await p.reload();
+  await reloadTraining(p);
   await input.waitFor();
   await count(p, 2);
   assert.equal(
@@ -124,7 +129,7 @@ for (const blocked of [false, true])
               (k) => k.startsWith("masikov-practice-page:") && k.length > 30,
             ),
         );
-      await p.reload();
+      await reloadTraining(p);
       await p.locator(".quiet-answer").waitFor();
       await count(p, 51);
       assert.equal((await snapshot(p)).incorrect, 51);
@@ -148,13 +153,13 @@ test("timer change applies to the next problem even after reload", async (t) => 
   await p.locator(".quiet-answer").waitFor();
   const prior = await snapshot(p);
   assert.equal(prior.answerLimit, null);
-  await p.reload();
+  await reloadTraining(p);
   await p.locator(".quiet-answer").waitFor();
   assert.equal((await snapshot(p)).answerLimit, null);
   assert.deepEqual((await snapshot(p)).problem, prior.problem);
   await solve(p, 1);
   await p.getByTestId("text-answer-time-left").waitFor();
-  await p.reload();
+  await reloadTraining(p);
   await p.getByTestId("text-answer-time-left").waitFor();
   assert.equal((await snapshot(p)).answerLimit, 10);
 });
@@ -245,7 +250,7 @@ test("reload isolates settings and ignores invalid adaptive level", async (t) =>
       answerTimes: { addition: 10 },
     });
   });
-  await p.reload();
+  await reloadTraining(p);
   await p.locator(".quiet-answer").waitFor();
   const restored = await snapshot(p);
   assert.equal(restored.answerLimit, null);
@@ -422,9 +427,26 @@ for (const theme of ["dark", "light"]) {
       });
     }, theme);
     await p.goto(base + "/math/arithmetic?panel=settings");
+    const checkActions = async selector => {
+      const sizes = await p.locator(selector).evaluateAll(buttons => buttons.map(button => {
+        const css = getComputedStyle(button);
+        return [button.offsetHeight, css.fontSize, css.borderRadius];
+      }));
+      assert.deepEqual(sizes, [[44, "14px", "8px"], [44, "14px", "8px"]], selector + JSON.stringify(sizes));
+    };
+    await p.getByTestId("session-length-20").tap();
+    await checkActions(".settings-actions button");
+    for (const selector of [".theme-toggle", ".phone-menu summary"]) {
+      assert.deepEqual(await p.locator(selector).evaluate(el => {
+        const css = getComputedStyle(el);
+        return [el.offsetHeight, el.offsetHeight - parseFloat(css.borderTopWidth) - parseFloat(css.borderBottomWidth)];
+      }), [44, 36]);
+    }
+    await p.getByTestId("button-cancel-settings").tap();
     for (const answered of [false, true]) {
       await p.getByTestId("button-start").click();
       await p.getByTestId("keypad-skip").waitFor();
+      await checkActions(".quiet-series-actions button");
       if (answered) {
         await p.getByTestId("keypad-skip").click();
         await count(p, 1);
@@ -434,9 +456,11 @@ for (const theme of ["dark", "light"]) {
       assert.ok(rect.y >= -1 && rect.y + rect.height <= 700, JSON.stringify(rect));
       assert.equal(await p.locator(".quiet-dock-note").count(), 0);
       await p.getByTestId("button-session-toggle").click();
+      await checkActions(".quiet-pause-panel > button");
       await p.locator("button.training-finish:visible").first().click();
       await p.locator(".training-confirm-submit").click();
       await p.getByTestId(answered ? "panel-session-complete" : "panel-settings").waitFor();
+      if (answered) await checkActions(".session-complete-actions button");
       if (answered) {
         await p.reload();
         await p.getByTestId("panel-session-complete").waitFor();
@@ -626,4 +650,332 @@ test("changing theme preserves settings geometry, exercise and adaptive progress
     await theme.click();
     assert.deepEqual(await measure(), original);
   }
+});
+
+for (const mobile of [false, true]) {
+  test(`first hint opens without another network request (${mobile ? "touch" : "mouse"})`, async (t) => {
+    const p = await open(t, { mobile });
+    const trigger = p.getByTestId("button-practice-help");
+    await trigger.waitFor();
+    await p.context().setOffline(true);
+    if (mobile) await trigger.tap();
+    else await trigger.click();
+    await p.locator(".practice-help-dialog .hint-next").waitFor();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+    await p.locator(".practice-help-close").click();
+    await p.locator(".quiet-answer").waitFor();
+  });
+}
+
+for (const mobile of [false, true]) {
+  test(`automatic table progress and series breakdown on ${mobile ? "phone" : "desktop"}`, async (t) => {
+    const p = await browser.newPage({
+      viewport: { width: mobile ? 320 : 1366, height: mobile ? 640 : 800 },
+      hasTouch: mobile,
+    });
+    t.after(() => p.close());
+    p.setDefaultTimeout(6000);
+    await p.addInitScript(() => {
+      localStorage["masikov-settings"] = JSON.stringify({
+        multiplication: { methods: [], tables: [], multipliers: [5] },
+      });
+    });
+    await p.goto(base + "/math/arithmetic?panel=settings");
+    const breakdown = p.locator(".series-breakdown");
+    await p.getByTestId("session-length-10").click();
+    assert.equal(await breakdown.count(), 0);
+    await p.getByTestId("tab-subtraction").click();
+    await p.getByTestId("switch-subtraction").click();
+    await p.getByTestId("session-length-20").click();
+    assert.match(await breakdown.locator("summary").innerText(), /30 примеров/);
+    await breakdown.locator("summary").click();
+    await p.getByTestId("series-category-addition").waitFor();
+    await p.getByTestId("session-length-unlimited").click();
+    assert.equal(await breakdown.count(), 0);
+
+    await p.getByTestId("tab-multiplication").click();
+    const controls = p.locator(".addition-workbench-controls");
+    assert.equal(await controls.evaluate(el => el.inert), true);
+    const table = p.getByTestId("practice-table-2");
+    await table.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = await table.boundingBox();
+    const point = [box.x + box.width / 2, box.y + box.height / 2];
+    if (mobile) await p.touchscreen.tap(...point);
+    else await p.mouse.click(...point);
+    assert.equal(await table.getAttribute("aria-pressed"), "false");
+    await p.getByTestId("switch-multiplication").click();
+    assert.equal(await controls.evaluate(el => el.inert), false);
+    const toggle = p.locator(".adaptive-settings [role=switch]");
+    assert.equal(await toggle.count(), 1);
+    assert.equal(await p.locator(".multiplication-fixed-heading button").count(), 0);
+    await p.getByTestId("practice-table-2").click();
+    assert.match(await p.locator(".learning-summary").innerText(), /Освоено 0 из 8/);
+    assert.equal(await toggle.count(), 1);
+    await p.getByTestId("practice-multiplier-5").click();
+    assert.equal(await toggle.count(), 0);
+    await p.getByTestId("switch-multiplication").click();
+    await p.keyboard.press("Tab");
+    assert.equal(await controls.evaluate(el => el.contains(document.activeElement)), false);
+    await p.getByTestId("switch-multiplication").click();
+    assert.equal(await table.getAttribute("aria-pressed"), "true");
+    assert.equal(await p.locator(".learning-summary progress").count(), 0);
+    assert.equal(await p.locator("#adaptive-settings-title").innerText(), "Прогресс обучения");
+  });
+}
+
+async function reloadTraining(p) {
+  await p.reload();
+  await p.getByTestId("button-auto-resume").waitFor();
+  assert.equal((await snapshot(p)).autoPauseReason, "hidden");
+  await p.getByTestId("button-auto-resume").click();
+}
+
+async function timedPractice(t, limit, mobile = false) {
+  const p = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    hasTouch: mobile,
+  });
+  t.after(() => p.close());
+  p.setDefaultTimeout(10000);
+  await p.route("https://fonts.**", r => r.abort());
+  await p.addInitScript(seconds => {
+    window.practiceTime = 100;
+    performance.now = () => window.practiceTime;
+    localStorage["masikov-settings"] = JSON.stringify({
+      adaptive: { addition: { enabled: true } },
+      answerTimes: { addition: seconds },
+      seriesEnabled: seconds !== null,
+      seriesLengths: { addition: 10 },
+    });
+  }, limit);
+  await p.goto(base + "/math/arithmetic?panel=settings");
+  await p.getByTestId("button-start").click();
+  await p.getByTestId("panel-exercise").waitFor();
+  return p;
+}
+
+test("auto pause excludes idle time and preserves input and adaptive profile across reload", async t => {
+  const p = await timedPractice(t, null);
+  const input = p.locator(".quiet-answer");
+  await input.waitFor();
+  await input.fill("a");
+  assert.equal(await input.inputValue(), "");
+  assert.equal(await p.locator(".quiet-answer-form [role=status]").count(), 0);
+  const first = await snapshot(p);
+  await p.evaluate(() => window.practiceTime += 50000);
+  await input.fill("1");
+  await p.evaluate(() => window.practiceTime += 15000);
+  await p.waitForFunction(() => JSON.parse(sessionStorage["masikov-active-practice"]).elapsed >= 65);
+  await p.mouse.move(10, 10);
+  await p.evaluate(() => window.practiceTime += 45000);
+  await p.locator(".auto-pause-message").waitFor();
+  for (const button of [p.getByTestId("button-auto-resume"), p.locator(".quiet-pause-panel > .training-finish")]) {
+    await button.hover();
+    assert.equal(await button.evaluate(el => getComputedStyle(el).cursor), "pointer");
+  }
+  const paused = await snapshot(p);
+  assert.equal(paused.elapsed, 50);
+  assert.equal(paused.problemMilliseconds, 50000);
+  assert.equal(paused.autoPauseReason, "idle");
+  assert.equal(paused.history.count, 0);
+  await p.reload();
+  await p.getByTestId("button-auto-resume").waitFor();
+  assert.equal((await snapshot(p)).autoPauseReason, "idle");
+  await p.getByTestId("button-auto-resume").click();
+  assert.equal(await input.inputValue(), "1");
+  assert.deepEqual((await snapshot(p)).problem, first.problem);
+  const profile = () => p.evaluate(() => localStorage["masikov-adaptive-progress"]);
+  const before = await profile();
+  await solve(p, 1);
+  assert.equal((await snapshot(p)).correct, 1);
+  assert.equal(await profile(), before);
+  await solve(p, 2);
+  assert.notEqual(await profile(), before);
+});
+
+test("auto pause keeps second timeout pending and manual skips break the streak", async t => {
+  const p = await timedPractice(t, 10);
+  const expire = () => p.evaluate(() => window.practiceTime += 10000);
+  await expire();
+  await count(p, 1);
+  await p.getByTestId("series-skip").click();
+  await count(p, 2);
+  await expire();
+  await count(p, 3);
+  const prior = await snapshot(p);
+  await expire();
+  await p.locator(".auto-pause-message").waitFor();
+  const paused = await snapshot(p);
+  assert.equal(paused.autoPauseReason, "timeouts");
+  assert.equal(paused.history.count, 3);
+  assert.equal(paused.remaining, 10);
+  assert.equal(paused.elapsed, prior.elapsed);
+  assert.deepEqual(paused.problem, prior.problem);
+  await p.keyboard.press("Space");
+  await solve(p, 4);
+  assert.equal((await snapshot(p)).correct, 1);
+});
+
+test("auto pause on mobile visibility change freezes remaining time until explicit resume", async t => {
+  const p = await timedPractice(t, 10, true);
+  await p.getByTestId("keypad-key-1").tap();
+  await p.evaluate(() => {
+    window.practiceTime += 3000;
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.practiceTime += 70000;
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await p.locator(".auto-pause-message").waitFor();
+  const saved = await snapshot(p);
+  assert.equal(saved.autoPauseReason, "hidden");
+  assert.equal(saved.remaining, 7);
+  assert.equal(saved.answer, "1");
+  await p.getByRole("button", { name: "Продолжить тренировку" }).tap();
+  await p.getByTestId("keypad-skip").waitFor();
+  assert.equal((await snapshot(p)).remaining, 7);
+  await p.getByTestId("button-session-toggle").tap();
+  await p.locator(".quiet-pause-panel").waitFor();
+  assert.equal(await p.locator(".auto-pause-message").count(), 0);
+});
+
+for (const mobile of [false, true]) {
+  test("adaptive reset confirmation and independent undo " + (mobile ? "phone" : "desktop"), async t => {
+    const p = await open(t, { mobile, theme: mobile ? "light" : "dark" });
+    if (mobile) {
+      const answer = String((await snapshot(p)).problem.answer);
+      for (const digit of answer) await p.getByTestId("keypad-key-" + digit).tap();
+      await p.locator(".quiet-series-submit:visible").tap();
+      await count(p, 1);
+    } else await solve(p, 1);
+    const profile = () => p.evaluate(() => localStorage["masikov-adaptive-progress"]);
+    const before = await profile();
+    await p.getByTestId("button-settings").click();
+    const reset = p.getByRole("button", { name: "Сбросить прогресс сложности", exact: true });
+    const dialog = p.locator("dialog.adaptive-reset-dialog[open]");
+    await reset.click();
+    assert.ok(await dialog.getByText("Отмена", { exact: true }).evaluate(el => el === document.activeElement));
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await reset.click();
+    await p.mouse.click(2, 2);
+    await dialog.waitFor({ state: "hidden" });
+    await p.getByTestId("button-answer-timer").click();
+    await p.getByTestId("option-answer-time-addition-20").click();
+    await reset.click();
+    await dialog.locator(".reset-confirm").click();
+    assert.equal(await profile(), before);
+    await p.locator(".reset-pending button").click();
+    assert.equal(await profile(), before);
+    assert.match(await p.getByTestId("button-answer-timer").innerText(), /20/);
+    await reset.click();
+    await dialog.locator(".reset-confirm").click();
+    await p.getByTestId("button-save-settings").click();
+    await p.getByTestId("panel-exercise").waitFor();
+    assert.equal((await snapshot(p)).history.count, 1);
+    assert.equal(await p.evaluate(
+      () => JSON.parse(localStorage["masikov-settings"]).adaptive.addition.reset), 1);
+    assert.ok(Object.values(JSON.parse(await profile())).every(item => !item.recent.length));
+  });
+}
+
+test("mobile preview pins, updates and preserves visibility across operations", async t => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  t.after(() => p.close());
+  p.setDefaultTimeout(5000);
+  await p.goto(base + "/math/arithmetic?panel=settings");
+  const card = p.locator(".addition-live-preview");
+  const id = key => p.getByTestId(key);
+  const pin = async () => {
+    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await p.locator(".addition-live-preview[data-pinned]").waitFor();
+    assert.equal((await card.boundingBox()).y, (await p.locator(".tabs").boundingBox()).height + 8);
+  };
+  await card.waitFor();
+  assert.equal(await card.getAttribute("data-mode"), "compact");
+  const background = () => card.evaluate(el => getComputedStyle(el).backgroundColor);
+  const initial = await background();
+  await pin();
+  assert.equal(await background(), initial);
+  assert.equal(await card.locator("button").count(), 1);
+  assert.equal((await card.boundingBox()).height, 56);
+  const before = await card.innerText();
+  await id("option-range-100-999").click();
+  assert.notEqual(await card.innerText(), before);
+  await pin();
+  const y = await p.evaluate(() => scrollY);
+  await card.locator(".preview-open").tap();
+  assert.equal(await card.getAttribute("data-mode"), "full");
+  assert.equal(await p.evaluate(() => scrollY), y);
+  await card.locator(".preview-action").first().tap();
+  await id("button-answer-timer").tap();
+  await p.locator("dialog[open]").waitFor();
+  assert.equal(await card.isVisible(), false);
+  await p.keyboard.press("Escape");
+  await pin();
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await card.locator(".preview-open").tap();
+  await p.getByLabel("Свернуть предпросмотр").tap();
+  for (const op of ["subtraction", "multiplication", "division"]) {
+    await id("tab-" + op).tap();
+    assert.equal(await card.getAttribute("data-mode"), "compact");
+    assert.equal(await card.getAttribute("data-pinned"), null);
+    await id("switch-" + op).tap();
+    await pin();
+    assert.equal(await card.getAttribute("data-mode"), "compact");
+  }
+});
+
+test("adaptive settings highlight waits for delayed scroll and works at page end", async t => {
+  const p = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true });
+  t.after(() => p.close());
+  p.setDefaultTimeout(4500);
+  await p.addInitScript(() => {
+    localStorage["masikov-settings"] = JSON.stringify({ adaptive: { addition: { enabled: true } } });
+  });
+  await p.goto(base + "/math/arithmetic?panel=settings");
+  const link = p.locator(".adaptive-settings-link");
+  const card = p.locator("#adaptive-difficulty-settings");
+  await link.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await card.evaluate(el => {
+    el.scrollIntoView = options => setTimeout(() => {
+      delete el.scrollIntoView;
+      el.scrollIntoView(options);
+    }, 180);
+  });
+  await link.tap();
+  const active = p.locator("#adaptive-difficulty-settings.is-highlighted");
+  await active.waitFor();
+  assert.equal(await p.evaluate(() => document.activeElement.id), "adaptive-settings-title");
+  const top = (await card.boundingBox()).y;
+  await active.waitFor({ state: "hidden" });
+  await link.evaluate(el => el.click());
+  await active.waitFor();
+  assert.equal((await card.boundingBox()).y, top);
+});
+
+test("settings keep a draft across tabs and confirm before replacing newer changes", async t => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const p = await context.newPage();
+  const other = await context.newPage();
+  p.setDefaultTimeout(5000);
+  await other.goto(base + "/math");
+  await p.goto(base + "/math/arithmetic?panel=settings");
+  await p.getByTestId("button-start").click();
+  await p.getByTestId("button-settings").click();
+  const save = p.getByTestId("button-save-settings");
+  assert.equal((await save.boundingBox()).height, 44);
+  await p.getByTestId("tab-subtraction").click();
+  await p.getByTestId("switch-subtraction").click();
+  await other.evaluate(() => localStorage.setItem("masikov-settings", JSON.stringify({
+    enabled: { addition: true, division: true },
+  })));
+  await p.bringToFront();
+  assert.equal(await p.getByText(/В другой вкладке сохранены/).count(), 0);
+  await save.click();
+  await p.getByRole("button", { name: "Заменить настройки" }).waitFor();
+  await p.locator(".settings-decision").getByRole("button", { name: "Отмена" }).click();
+  assert.equal(await other.evaluate(() => JSON.parse(localStorage["masikov-settings"]).enabled.division), true);
 });

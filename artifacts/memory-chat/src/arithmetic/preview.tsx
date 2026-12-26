@@ -1,4 +1,4 @@
-import { PreviewHeading } from "../components/phone";
+import { PreviewCard } from "./preview-card";
 import { useMemo, useState, type ReactNode } from "react";
 import { Circle } from "lucide-react";
 import FittedEquation from "../components/fitted-equation";
@@ -116,12 +116,7 @@ export function AdditionSettingsPreview({ range, addition, adaptiveDigits }: { r
       : `${lengths[0]} ${lengths[0] === 1 ? "цифра" : "цифры"} в каждом слагаемом`;
 
   return (
-    <aside
-      className="addition-live-preview"
-      data-testid="addition-example-card"
-      aria-labelledby="addition-preview-title"
-    >
-      <PreviewHeading id="addition-preview-title" />
+    <PreviewCard addition equation={previewPrompt(problem)}>
       {(mixed || chooseCarry) && (
         <div
           className="addition-preview-variants addition-choice-row task-variant-tabs"
@@ -147,13 +142,17 @@ export function AdditionSettingsPreview({ range, addition, adaptiveDigits }: { r
               : "Без переноса"}
         </span>
       </div>
-    </aside>
+    </PreviewCard>
   );
 }
 
-export function AdditionPreviewEquation({ problem, task }: { problem: Problem; task: string }) {
+export function previewPrompt(problem: Problem) {
   const expression = getProblemExpression(problem);
-  const prompt = problem.missingAddendIndex === undefined ? `${expression} = ?` : expression;
+  return problem.missingAddendIndex === undefined ? expression + " = ?" : expression;
+}
+
+export function AdditionPreviewEquation({ problem, task }: { problem: Problem; task: string }) {
+  const prompt = previewPrompt(problem);
   return (
     <div className="addition-preview-example">
       <span className="addition-preview-task" data-testid="addition-example-note">
@@ -218,8 +217,7 @@ export function SubtractionPreview({ settings }: { settings: SettingsState }) {
   );
 
   return (
-    <aside className="addition-live-preview" aria-label="Образец задания">
-      <PreviewHeading />
+    <PreviewCard equation={previewPrompt(problem)}>
       {(mixed || canChooseBorrow) && (
         <div
           className="addition-preview-variants addition-choice-row task-variant-tabs"
@@ -245,7 +243,7 @@ export function SubtractionPreview({ settings }: { settings: SettingsState }) {
           {subtractionBorrowPlaces(getProblemOperands(problem)).length ? "С заимствованием" : "Без заимствования"}
         </span>
       </div>
-    </aside>
+    </PreviewCard>
   );
 }
 

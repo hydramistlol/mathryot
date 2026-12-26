@@ -53,7 +53,9 @@ export function TimerSettings({
     const menu = timerMenuRef.current;
     const selected = menu?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
     if (!openTimer || !menu || !selected) return;
-    menu.scrollTop = Math.max(0, selected.offsetTop - (menu.clientHeight - selected.offsetHeight) / 2);
+    const scroller = menu.closest<HTMLElement>(".phone-sheet-body") ?? menu;
+    scroller.scrollTop += selected.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+      - (scroller.clientHeight - selected.offsetHeight) / 2;
     selected.focus({ preventScroll: true });
   }, [openTimer]);
 
@@ -117,12 +119,6 @@ export function TimerSettings({
           <h2 className="timer-title" id="timer-settings-title">
             Лимит на пример
           </h2>
-          <p className="arithmetic-setting-description">
-            {selectedTab === "multiplication"
-              ? "Сколько времени даётся на ответ в каждом примере"
-              : "Время на один ответ для выбранной категории."}
-            {" "}Изменение лимита действует со следующего примера.
-          </p>
         </div>
         <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>
           <button
@@ -131,7 +127,7 @@ export function TimerSettings({
             type="button"
             aria-label={`Время ответа: ${operationNames[selectedTab]}, ${settings.answerTimes[selectedTab] === null ? "без таймера" : `${settings.answerTimes[selectedTab]} сек`}`}
             aria-expanded={openTimer}
-            aria-haspopup="listbox"
+            aria-haspopup={phone ? "dialog" : "listbox"}
             aria-controls={openTimer ? "timer-picker-list" : undefined}
             onClick={openTimerMenu}
             data-testid="button-answer-timer"

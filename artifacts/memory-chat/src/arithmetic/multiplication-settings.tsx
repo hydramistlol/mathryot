@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from "react";
+import { SettingsInfo } from "../components/settings-info";
 import type { MultiplicationMethodId } from "../lib/arithmetic-generator";
 import {
   multiplicationTableOptions,
@@ -10,13 +10,9 @@ import {
 export function MultiplicationSettingsPanel({
   settings,
   setDraftSettings,
-  hideDigits,
-  navigateToSettingsCard,
 }: {
   settings: SettingsState;
   setDraftSettings: (next: SettingsState) => void;
-  hideDigits: boolean;
-  navigateToSettingsCard: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const allMultiplicationTablesSelected = multiplicationTableOptions.every((value) =>
     settings.multiplication.tables.includes(value),
@@ -59,8 +55,15 @@ export function MultiplicationSettingsPanel({
       <section className="addition-panel" aria-labelledby="practice-methods-title">
         <div className="practice-section-heading">
           <div>
-            <h2 id="practice-methods-title">Приёмы умножения</h2>
-            <p className="addition-panel-hint">Выбранные приёмы и множители будут чередоваться</p>
+            <h2 id="practice-methods-title">
+              Приёмы умножения
+              <SettingsInfo title="Приёмы умножения">
+                <p>
+                  Выбранные приёмы и множители будут чередоваться. Можно сочетать их с таблицей
+                  умножения.
+                </p>
+              </SettingsInfo>
+            </h2>
           </div>
         </div>
         <h3 className="practice-group-label">Особые случаи</h3>
@@ -81,25 +84,9 @@ export function MultiplicationSettingsPanel({
           ))}
         </div>
         <div className="multiplication-fixed-heading">
-          <h3 className="practice-group-label">Фиксированные множители</h3>
-          <p className="practice-group-note">
-            Выберите, на какие числа умножать.
-            {!hideDigits && (
-              <>
-                {" "}
-                Длину первого множителя задайте в{" "}
-                <a
-                  className="practice-settings-link"
-                  href="#number-digit-settings"
-                  onClick={navigateToSettingsCard}
-                  data-testid="link-multiplication-number-settings"
-                >
-                  настройках разрядности
-                </a>
-                .
-              </>
-            )}
-          </p>
+          <h3 className="practice-group-label">
+            Фиксированные множители
+          </h3>
         </div>
         <div className="addition-choice-row multiplication-options">
           {fixedMultiplierOptions.map((option) => {
@@ -121,7 +108,9 @@ export function MultiplicationSettingsPanel({
       <section className="addition-panel" aria-labelledby="multiplication-table-title">
         <div className="multiplication-table-heading">
           <div>
-            <h2 id="multiplication-table-title">Таблица умножения</h2>
+            <h2 id="multiplication-table-title">
+              Таблица умножения
+            </h2>
           </div>
           <button
             className="multiplication-select-all"
@@ -134,9 +123,6 @@ export function MultiplicationSettingsPanel({
             {allMultiplicationTablesSelected ? "Снять все" : "Выбрать все"}
           </button>
         </div>
-        <p className="addition-panel-hint multiplication-table-note">
-          Выберите, какие столбцы таблицы тренировать. Например, ×2 — это примеры от 2 × 2 до 9 × 2
-        </p>
         <div className="addition-choice-row multiplication-options">
           {multiplicationTableOptions.map((multiplier) => {
             const selected = settings.multiplication.tables.includes(multiplier);

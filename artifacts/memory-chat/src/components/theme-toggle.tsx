@@ -8,7 +8,10 @@ export default function ThemeToggle() {
   return (
     <button className="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed={dark}
       title={dark ? "Включить светлую тему" : "Включить тёмную тему"} onClick={toggleTheme}>
-      {dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+      <span className="theme-icons" aria-hidden="true">
+        <Sun size={16} />
+        <Moon size={16} />
+      </span>
     </button>
   );
 }
