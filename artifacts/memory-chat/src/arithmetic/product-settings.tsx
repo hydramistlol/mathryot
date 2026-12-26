@@ -1,6 +1,6 @@
-import { PreviewHeading } from "../components/phone";
+import { PreviewCard } from "./preview-card";
 import { type SettingsState } from "./settings";
-import { AdditionPreviewEquation, PracticeFormatIcon, createStaticPreviewProblem } from "./preview";
+import { previewPrompt, AdditionPreviewEquation, PracticeFormatIcon, createStaticPreviewProblem } from "./preview";
 import { useMemo } from "react";
 import type { ProductOperation, ProductTask } from "../lib/arithmetic-generator";
 
@@ -51,7 +51,9 @@ export function ProductControls({
 
   const productFormat = (
     <section className="addition-panel addition-format-panel" aria-labelledby="product-format-title">
-      <h2 id="product-format-title">Формат примеров</h2>
+      <h2 id="product-format-title">
+        Формат примеров
+      </h2>
       <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
         <label className="addition-format-option">
           <input
@@ -63,11 +65,6 @@ export function ProductControls({
           <PracticeFormatIcon selected={productTask === "mixed"} />
           <span>
             <strong>Смешанные</strong>
-            <small>
-              {productOperation === "multiplication"
-                ? "В одних примерах нужно найти произведение, в других — пропущенный множитель"
-                : "Найдите частное или пропущенное число."}
-            </small>
           </span>
         </label>
         <label className="addition-format-option">
@@ -80,11 +77,6 @@ export function ProductControls({
           <PracticeFormatIcon selected={productTask !== "mixed"} />
           <span>
             <strong>Свои настройки</strong>
-            <small>
-              {productOperation === "multiplication"
-                ? "Выберите, что искать в каждом примере"
-                : "Выберите, что нужно найти."}
-            </small>
           </span>
         </label>
       </div>
@@ -109,8 +101,7 @@ export function ProductControls({
     </section>
   );
   const operationPreview = previewProblem && (
-    <aside className="addition-live-preview" aria-label="Образец задания">
-      <PreviewHeading />
+    <PreviewCard equation={previewPrompt(previewProblem)}>
       {productTask === "mixed" && (
         <div
           className="addition-preview-variants addition-choice-row task-variant-tabs"
@@ -144,7 +135,7 @@ export function ProductControls({
               : "Найдите пропущенный множитель"
         }
       />
-    </aside>
+    </PreviewCard>
   );
 
   return (

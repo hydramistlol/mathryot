@@ -1,3 +1,4 @@
+import { SettingsInfo } from "../components/settings-info";
 import { Sheet, usePhone } from "../components/phone";
 import { useState, useRef, useLayoutEffect } from "react";
 import type { Operation } from "../lib/arithmetic-generator";
@@ -76,20 +77,22 @@ export function SeriesSettings({
       >
         <div className="session-series-heading">
           <div>
-            <h2 id="session-series-title">Серия</h2>
-            <p>
-              {selectedTab === "multiplication"
-                ? "Сколько примеров на умножение будет в серии"
-                : `${operationNames[selectedTab]} · длина серии для этой категории`}
-            </p>
-            <p className="session-series-hint arithmetic-setting-description">
-              {started && isSeries && !settings.seriesEnabled
-                ? "После сохранения тренировка без лимита начнётся с первого задания."
-                : "Режим без лимита применяется ко всем категориям. В серии включённые категории идут по очереди."}
-            </p>
+            <h2 id="session-series-title">
+              Серия
+              <SettingsInfo title="Серия">
+                <p>
+                  Выберите число примеров для текущей категории. Для других категорий длину серии
+                  можно задать отдельно.
+                </p>
+                <p>
+                  Без лимита действует на все категории. Тренировка продолжается до завершения
+                  вручную. Только в этом режиме доступны подсказки.
+                </p>
+              </SettingsInfo>
+            </h2>
           </div>
         </div>
-        {settings.seriesEnabled && <p className="addition-panel-hint">Подсказки доступны только в режиме без лимита.</p>}
+        {started && isSeries && !settings.seriesEnabled && <p role="status" className="addition-panel-hint">После сохранения тренировка без лимита начнётся с первого задания.</p>}
         {started && !isSeries && settings.seriesEnabled && hasResults && (
           <div className="session-series-resume">
             <p className="addition-panel-hint" role="status">
@@ -132,19 +135,24 @@ export function SeriesSettings({
             </button>
           ))}
         </div>
-        {settings.seriesEnabled && (
+        {settings.seriesEnabled && (draftPlan.length > 1 || (started && seriesProgress)) && (
           <div className="session-series-plan">
-            <h3>Порядок категорий</h3>
-            <ol className="session-launch-modes" aria-label="Включённые категории серии">
-              {draftPlan.map(({ operation, length }) => (
-                <li key={operation} data-testid={`series-category-${operation}`}>
-                  <span>{operationNames[operation]}</span>
-                  <span aria-hidden="true">·</span>
-                  <strong>{length} примеров</strong>
-                </li>
-              ))}
-            </ol>
-            {phone && draftPlan.length > 1 && <p>Всего примеров — {draftPlan.reduce((sum, item) => sum + item.length, 0)}</p>}
+            {draftPlan.length > 1 && (
+              <details className="series-breakdown">
+                <summary>
+                  {draftPlan.length} категории · {draftPlan.reduce((sum, item) => sum + item.length, 0)} примеров
+                </summary>
+                <ol className="session-launch-modes" aria-label="Включённые категории серии">
+                  {draftPlan.map(({ operation, length }) => (
+                    <li key={operation} data-testid={`series-category-${operation}`}>
+                      <span>{operationNames[operation]}</span>
+                      <span aria-hidden="true">·</span>
+                      <strong>{length} примеров</strong>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
             {started && seriesProgress && (
               <div className="session-series-resume">
                 <div className="session-series-stage-copy">

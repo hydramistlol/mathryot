@@ -203,15 +203,23 @@ function shuffle<T>(history: GeneratorHistory, values: T[]) {
 export function choice(history: GeneratorHistory, key: string, values: string[], avoidConsecutive = true) {
   if (!values.length) throw new Error(`No choices for ${key}`);
   const deckKey = `${key}:${[...values].sort().join(",")}`;
+  const last = history.lastChoices.get(key);
+  const pair = avoidConsecutive && values.length === 2 && values[0] !== values[1];
   let deck = history.decks.get(deckKey);
   if (!deck?.length) {
-    deck = shuffle(history, values);
+    if (pair) {
+      // A strict no-repeat rule forces ABAB. Balance four draws and
+      // prevent a run of four where two batches meet (drawn with pop).
+      const [a, b] = shuffle(history, values);
+      deck = a === last || history.random() < 0.5 ? [a, b, b, a] : [b, b, a, a];
+    } else {
+      deck = shuffle(history, values);
+    }
     history.decks.set(deckKey, deck);
   }
-  const last = history.lastChoices.get(key);
-  if (avoidConsecutive && deck.length > 1 && deck.at(-1) === last) {
+  if (avoidConsecutive && !pair && deck.length > 1 && deck.at(-1) === last) {
     const alternative = deck.findIndex((value) => value !== last);
-    [deck[alternative], deck[deck.length - 1]] = [deck[deck.length - 1], deck[alternative]];
+    if (alternative >= 0) [deck[alternative], deck[deck.length - 1]] = [deck[deck.length - 1], deck[alternative]];
   }
   const selected = deck.pop()!;
   history.lastChoices.set(key, selected);

@@ -1,8 +1,10 @@
+import { PreviewContext, previewGap } from "./preview-card";
+import { ArrowDown } from "lucide-react";
 import { operationSymbols } from "./settings";
 import { usePhone } from "../components/phone";
 import { TimerSettings } from "./timer-settings";
 import { SeriesSettings } from "./series-settings";
-import { AdaptiveSettings } from "./adaptive-settings";
+import { AdaptiveSettings, type ResetProgress } from "./adaptive-settings";
 import { MultiplicationSettingsPanel } from "./multiplication-settings";
 import {
   type SeriesLength,
@@ -30,7 +32,7 @@ import type {
   ProductTask,
   RangeKey,
 } from "../lib/arithmetic-generator";
-import { fixedFactorsUnavailable, adaptivePlan, readAdaptiveOptions, type AdaptiveOptions } from "../lib/adaptive-practice";
+import { fixedFactorsUnavailable, adaptivePlan, levelTitle, readAdaptiveOptions, type AdaptiveOptions } from "../lib/adaptive-practice";
 import { AdditionControls } from "./addition-settings";
 import { SubtractionControls } from "./subtraction-settings";
 import { ProductControls } from "./product-settings";
@@ -46,7 +48,7 @@ export function SettingsScreen({
   hasResults,
   completedByOperation,
   seriesProgress,
-  canResetAdaptiveProgress,
+  resetProgress,
   settingsSaveError,
   hasDraft,
   unavailableAdaptiveOperation,
@@ -67,7 +69,7 @@ export function SettingsScreen({
   hasResults: boolean;
   completedByOperation: Record<Operation, number>;
   seriesProgress: ReturnType<typeof getSeriesProgress>;
-  canResetAdaptiveProgress: boolean;
+  resetProgress: ResetProgress;
   settingsSaveError: boolean;
   hasDraft: boolean;
   unavailableAdaptiveOperation: Operation | undefined;
@@ -79,7 +81,8 @@ export function SettingsScreen({
 }) {
   const [additionCarryPlaceNotice, setAdditionCarryPlaceNotice] = useState("");
 
-  const usesOperationWorkbench = selectedTab !== "addition";
+  const [previewCollapsed, setPreviewCollapsed] = useState(true);
+  const locked = !settings.enabled[selectedTab];
 
   const selectedAdaptive = settings.adaptive[selectedTab];
   const previewPlan = useMemo(
@@ -108,7 +111,7 @@ export function SettingsScreen({
   const settingsActionsRef = useRef<HTMLDivElement>(null);
 
   const settingsHighlightTimerRef = useRef<number | undefined>(undefined);
-  const settingsScrollObserverRef = useRef<IntersectionObserver | null>(null);
+  const settingsScrollFrame = useRef(0);
 
   // Выравнивает индикатор активной вкладки после изменения ширины вкладок или окна.
   useLayoutEffect(() => {
@@ -138,7 +141,7 @@ export function SettingsScreen({
   useEffect(
     () => () => {
       if (settingsHighlightTimerRef.current !== undefined) window.clearTimeout(settingsHighlightTimerRef.current);
-      settingsScrollObserverRef.current?.disconnect();
+      cancelAnimationFrame(settingsScrollFrame.current);
     },
     [],
   );
@@ -146,20 +149,14 @@ export function SettingsScreen({
   const currentRange = settings.ranges[selectedTab];
   const currentOperandLengths = selectedTab === "addition" ? null : settings.operandLengths[selectedTab];
 
-  const enabledOperationCount = operations.filter((operation) => settings.enabled[operation]).length;
-  const hasEnabledOperation = enabledOperationCount > 0;
+  const enabledOperations = operations.filter((operation) => settings.enabled[operation]);
+  const hasEnabledOperation = enabledOperations.length > 0;
   const isLastEnabledOperation = (operation: Operation) =>
-    settings.enabled[operation] && enabledOperationCount === 1;
+    settings.enabled[operation] && enabledOperations.length === 1;
   const hasMemoryModes =
     selectedTab === "multiplication" &&
     Boolean(settings.multiplication.tables.length || settings.multiplication.methods.length);
   const hideDigits = hasMemoryModes && !settings.multiplication.multipliers.length;
-  const multiplicationRangeHint =
-    settings.multiplication.multipliers.length > 0 ||
-    settings.multiplication.methods.length > 0 ||
-    settings.multiplication.tables.length > 0
-      ? "Эта настройка задаёт длину первого множителя только в примерах с фиксированным множителем"
-      : "Диапазон обоих чисел";
 
   function setSeriesLength(length: SeriesLength | null) {
     setDraftSettings({
@@ -172,8 +169,7 @@ export function SettingsScreen({
 
   /** Переключает арифметическое действие, не позволяя выключить последнее активное. */
   function toggleOperation(operation: Operation) {
-    const enabledCount = operations.filter((item) => settings.enabled[item]).length;
-    if (settings.enabled[operation] && enabledCount === 1) return;
+    if (isLastEnabledOperation(operation)) return;
     const enabled = { ...settings.enabled, [operation]: !settings.enabled[operation] };
     setDraftSettings({ ...settings, enabled });
   }
@@ -204,11 +200,8 @@ export function SettingsScreen({
     setDraftSettings({ ...settings, addition: nextAddition });
   }
 
-  /** Добавляет или убирает допустимую разрядность, сохраняя минимум две для смешанного примера. */
-
   function clearSettingsHighlight() {
-    settingsScrollObserverRef.current?.disconnect();
-    settingsScrollObserverRef.current = null;
+    cancelAnimationFrame(settingsScrollFrame.current);
     window.clearTimeout(settingsHighlightTimerRef.current);
     settingsHighlightTimerRef.current = undefined;
     setHighlightedSettingsId(null);
@@ -224,25 +217,43 @@ export function SettingsScreen({
     event.preventDefault();
     clearSettingsHighlight();
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting || entry.intersectionRatio < 1) return;
-        observer.disconnect();
-        settingsScrollObserverRef.current = null;
-        heading.focus({ preventScroll: true });
-        setHighlightedSettingsId(card.id);
-        settingsHighlightTimerRef.current = window.setTimeout(() => {
-          setHighlightedSettingsId(null);
-          settingsHighlightTimerRef.current = undefined;
-        }, 1200);
-      },
-      { threshold: 1 },
-    );
-
-    settingsScrollObserverRef.current = observer;
-    observer.observe(heading);
+    const tabs = tabsRef.current;
+    const inset = tabs && getComputedStyle(tabs).position === "sticky"
+      ? tabs.offsetHeight + (document.querySelector(".phone-preview-anchor") ? 56 + previewGap : 0)
+      : 0;
+    card.style.scrollMarginTop = `${inset + 24}px`;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // До первого движения кадры с неизменной позицией не означают конец прокрутки.
+    let lastY = window.scrollY;
+    let lastMove = performance.now();
+    const startedAt = lastMove;
+    const waitForScroll = (now: number) => {
+      if (!card.isConnected) return;
+      const y = window.scrollY;
+      if (y !== lastY) {
+        lastY = y;
+        lastMove = now;
+      }
+      const top = card.getBoundingClientRect().top;
+      const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      const reached = Math.abs(top - inset - 24) <= 1 || (atEnd && top >= inset);
+      if (!reached || now - lastMove < 80) {
+        if (now - startedAt < 2500) settingsScrollFrame.current = requestAnimationFrame(waitForScroll);
+        return;
+      }
+      const rect = heading.getBoundingClientRect();
+      const bottom = settingsActionsRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+      if (rect.top < inset || rect.bottom > bottom) return;
+      heading.focus({ preventScroll: true });
+      setHighlightedSettingsId(card.id);
+      settingsHighlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedSettingsId(null);
+        settingsHighlightTimerRef.current = undefined;
+      }, 1000);
+    };
     card.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+    settingsScrollFrame.current = requestAnimationFrame(waitForScroll);
   }
 
   function updateOperandLengths(operation: OperandOperation, choice: OperandLengths) {
@@ -321,19 +332,18 @@ export function SettingsScreen({
       hideDigits={hideDigits}
       hasMemoryModes={hasMemoryModes}
       firstAdaptiveRange={firstLevel?.range}
-      canResetAdaptiveProgress={canResetAdaptiveProgress}
+      operation={selectedTab}
+      startTitle={firstLevel && previewPlan?.key !== "multiplication:memory" ? levelTitle(firstLevel) : undefined}
+      resetProgress={resetProgress}
       changeAdaptive={changeAdaptive}
     />
   );
 
   const adaptiveRangeHint = (
-    <p className="addition-panel-hint">
-      Задайте диапазон в{" "}
-      <a className="practice-settings-link" href="#adaptive-difficulty-settings" onClick={navigateToSettingsCard}>
-        настройках адаптивной сложности
-      </a>
-      .
-    </p>
+    <a className="adaptive-settings-link" href="#adaptive-difficulty-settings" onClick={navigateToSettingsCard}>
+      Настроить адаптивную сложность
+      <ArrowDown size={14} aria-hidden="true" />
+    </a>
   );
   const rangeChoicesRef = useRef<HTMLDivElement>(null);
 
@@ -429,11 +439,8 @@ export function SettingsScreen({
               );
             })}
           </div>
-          <p className="addition-panel-hint">Выберите минимум две разрядности.</p>
         </>
       )}
-      {selectedTab === "multiplication" && <p className="addition-panel-hint">{multiplicationRangeHint}</p>}
-      {selectedTab === "division" && <p className="addition-panel-hint">Деление без остатка.</p>}
     </section>
   );
 
@@ -483,13 +490,15 @@ export function SettingsScreen({
           onClick={() => toggleOperation(selectedTab)}
         />
       </div>
-      {selectedTab === "addition" && (
-        <section
-          className="addition-workbench"
-          aria-label="Настройки сложения"
-          data-testid="addition-practice-settings"
-        >
-          <div className="addition-workbench-controls">
+      <section
+        className={selectedTab === "addition" ? "addition-workbench" : "addition-workbench operation-workbench"}
+        aria-label={`Настройки: ${operationNames[selectedTab]}`}
+        aria-disabled={locked}
+        data-testid={`${selectedTab}-practice-settings`}
+      >
+        <PreviewContext.Provider value={{ locked, collapsed: previewCollapsed, setCollapsed: setPreviewCollapsed }}>
+        <div className="addition-workbench-controls" inert={locked} key={selectedTab}>
+          {selectedTab === "addition" ? (
             <AdditionControls
               settings={settings}
               previewSettings={previewSettings}
@@ -497,59 +506,45 @@ export function SettingsScreen({
               additionCarryPlaceNotice={additionCarryPlaceNotice}
               updateAdditionSettings={updateAdditionSettings}
             />
-            {timerSettings}
-            {seriesSettings}
-            {adaptiveSettings}
-          </div>
-        </section>
-      )}
-      {usesOperationWorkbench ? (
-        <section
-          className="addition-workbench operation-workbench"
-          aria-label={`Настройки: ${operationNames[selectedTab]}`}
-        >
-          <div className="addition-workbench-controls">
-            {selectedTab === "subtraction" ? (
-              <SubtractionControls
+          ) : selectedTab === "subtraction" ? (
+            <SubtractionControls
+              settings={settings}
+              setDraftSettings={setDraftSettings}
+              previewSettings={previewSettings}
+              rangeSettings={rangeSettings}
+            />
+          ) : (
+            <>
+              <ProductControls
                 settings={settings}
                 setDraftSettings={setDraftSettings}
+                selectedTab={selectedTab}
                 previewSettings={previewSettings}
-                rangeSettings={rangeSettings}
+                productPreviewTask={productPreviewTask}
+                setProductPreviewTask={setProductPreviewTask}
               />
-            ) : (
-              <>
-                <ProductControls
+              {selectedTab === "multiplication" && (
+                <MultiplicationSettingsPanel
                   settings={settings}
                   setDraftSettings={setDraftSettings}
-                  selectedTab={selectedTab}
-                  previewSettings={previewSettings}
-                  productPreviewTask={productPreviewTask}
-                  setProductPreviewTask={setProductPreviewTask}
                 />
-                {selectedTab === "multiplication" && (
-                  <MultiplicationSettingsPanel
-                    settings={settings}
-                    setDraftSettings={setDraftSettings}
-                    hideDigits={hideDigits}
-                    navigateToSettingsCard={navigateToSettingsCard}
-                  />
-                )}
-                {selectedTab === "multiplication" && fixedFactorsUnavailable(settings, selectedAdaptive) && (
-                  <p className="addition-panel-hint" role="status">
-                    Фиксированные множители недоступны в этих границах сложности. В тренировке останутся
-                    {" "}{settings.multiplication.tables.length && settings.multiplication.methods.length
-                      ? "таблица и особые случаи" : settings.multiplication.tables.length ? "только задания из таблицы" : "только особые случаи"}.
-                  </p>
-                )}
-                {!hideDigits && rangeSettings}
-              </>
-            )}
-            {timerSettings}
-            {seriesSettings}
-            {adaptiveSettings}
-          </div>
-        </section>
-      ) : null}
+              )}
+              {selectedTab === "multiplication" && fixedFactorsUnavailable(settings, selectedAdaptive) && (
+                <p className="addition-panel-hint" role="status">
+                  Фиксированные множители недоступны в этих границах сложности. В тренировке останутся
+                  {" "}{settings.multiplication.tables.length && settings.multiplication.methods.length
+                    ? "таблица и особые случаи" : settings.multiplication.tables.length ? "только задания из таблицы" : "только особые случаи"}.
+                </p>
+              )}
+              {!hideDigits && rangeSettings}
+            </>
+          )}
+          {timerSettings}
+          {seriesSettings}
+          {adaptiveSettings}
+        </div>
+        </PreviewContext.Provider>
+      </section>
       <div
         className={`close-row settings-actions${started ? "" : " settings-actions-start"}`}
         ref={settingsActionsRef}

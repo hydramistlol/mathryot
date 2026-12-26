@@ -1,6 +1,8 @@
 import { type SettingsState, rangeOptions, additionPlaces, observeChoiceIndicator } from "./settings";
 import { AdditionSettingsPreview, PracticeFormatIcon } from "./preview";
-import { useLayoutEffect, useRef } from "react";
+import { ChevronDown } from "lucide-react";
+import { Sheet, usePhone } from "../components/phone";
+import { useLayoutEffect, useRef, useState } from "react";
 import { additionCarryPlaceOptions } from "../lib/arithmetic-generator";
 import type { AdditionSettings } from "../lib/arithmetic-generator";
 
@@ -17,7 +19,6 @@ export function AdditionControls({
   additionCarryPlaceNotice: string;
   updateAdditionSettings: (update: Partial<AdditionSettings>) => void;
 }) {
-  const selectedAdaptive = settings.adaptive.addition;
   const currentRange = settings.ranges.addition;
   function toggleAdditionDigitLength(digits: number) {
     const selected = settings.addition.digitLengths.includes(digits);
@@ -28,6 +29,8 @@ export function AdditionControls({
     updateAdditionSettings({ digitLengths });
   }
 
+  const phone = usePhone();
+  const [choosingPlace, setChoosingPlace] = useState(false);
   const carryChoicesRef = useRef<HTMLDivElement>(null);
   const carryPlacesRef = useRef<HTMLDivElement>(null);
 
@@ -35,19 +38,37 @@ export function AdditionControls({
     () => observeChoiceIndicator(carryChoicesRef.current),
     [settings.addition.mode, settings.addition.carry],
   );
-  useLayoutEffect(() => observeChoiceIndicator(carryPlacesRef.current), [currentRange, settings.addition]);
+  useLayoutEffect(() => observeChoiceIndicator(carryPlacesRef.current), [currentRange, settings.addition, phone]);
+
+  const placeLabel = (place: AdditionSettings["carryPlace"]) =>
+    additionCarryPlaceOptions.find(option => option.value === place)?.label ?? "Из любого";
+  const placeButtons = settings.addition.mode === "custom" && settings.addition.carry === "yes" &&
+    additionPlaces(settings).map(carryPlace => (
+      <button key={carryPlace} type="button"
+        aria-pressed={settings.addition.carryPlace === carryPlace}
+        onClick={() => {
+          updateAdditionSettings({ carryPlace });
+          setChoosingPlace(false);
+        }}
+        data-testid={`addition-carry-place-${carryPlace}`}
+      >
+        {placeLabel(carryPlace)}
+      </button>
+    ));
 
   return (
     <>
       <section className="addition-panel addition-format-panel" aria-labelledby="addition-practice-title">
-        <h2 id="addition-practice-title">Формат примеров</h2>
+        <h2 id="addition-practice-title">
+          Формат примеров
+        </h2>
         <div className="addition-format-options" role="radiogroup" aria-label="Тип примеров">
           {(
             [
-              ["mixed", "Смешанные", "Два слагаемых. Найдите сумму или пропущенное число."],
-              ["custom", "Свои настройки", "Выберите задание, число слагаемых и перенос."],
+              ["mixed", "Смешанные"],
+              ["custom", "Свои настройки"],
             ] as const
-          ).map(([mode, label, description]) => (
+          ).map(([mode, label]) => (
             <label key={mode} className="addition-format-option">
               <input
                 type="radio"
@@ -59,7 +80,6 @@ export function AdditionControls({
               <PracticeFormatIcon selected={settings.addition.mode === mode} />
               <span>
                 <strong>{label}</strong>
-                <small>{description}</small>
               </span>
             </label>
           ))}
@@ -164,29 +184,15 @@ export function AdditionControls({
                 );
               })}
             </div>
-            <p className="addition-panel-hint">
-              {settings.addition.mode === "custom" &&
-              settings.addition.addends === 3 &&
-              settings.addition.digitLengths.length === 2
-                ? "При трёх слагаемых и двух выбранных разрядностях одна длина повторится."
-                : "Выберите минимум две разрядности. Их сочетания будут меняться от задания к заданию."}
-            </p>
           </>
-        ) : (
-          <>
-            {rangeChoices}
-            {!selectedAdaptive.enabled && currentRange === "off" && (
-              <p className="addition-panel-hint">
-                Разрядность меняется между заданиями. Внутри одного примера длина слагаемых одинаковая.
-              </p>
-            )}
-          </>
-        )}
+        ) : rangeChoices}
       </section>
 
       {settings.addition.mode === "custom" && (
         <section className="addition-panel arithmetic-regrouping-panel" aria-labelledby="addition-carry-title">
-          <h2 id="addition-carry-title">Перенос между разрядами</h2>
+          <h2 id="addition-carry-title">
+            Перенос между разрядами
+          </h2>
           <div
             ref={carryChoicesRef}
             className="addition-choice-row addition-choice-cards sliding-choice-row"
@@ -213,28 +219,29 @@ export function AdditionControls({
           </div>
           {settings.addition.carry === "yes" && (
             <>
-              <h3>Из какого разряда</h3>
-              <div
-                ref={carryPlacesRef}
-                className="addition-choice-row sliding-choice-row"
-                role="group"
-                aria-label="Разряд переноса"
-              >
-                {additionPlaces(settings).map(
-                  (carryPlace) => (
-                    <button
-                      key={carryPlace}
-                      type="button"
-                      aria-pressed={settings.addition.carryPlace === carryPlace}
-                      onClick={() => updateAdditionSettings({ carryPlace })}
-                      data-testid={`addition-carry-place-${carryPlace}`}
-                    >
-                      {additionCarryPlaceOptions.find((option) => option.value === carryPlace)?.label ??
-                        "Из любого"}
-                    </button>
-                  ),
-                )}
-              </div>
+              {phone ? (
+                <div className="adaptive-range-field carry-place-field">
+                  <label htmlFor="carry-place">Из какого разряда</label>
+                  <button type="button" id="carry-place" className="adaptive-range-trigger"
+                    aria-haspopup="dialog" aria-expanded={choosingPlace} onClick={() => setChoosingPlace(true)}>
+                    {placeLabel(settings.addition.carryPlace)}
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </button>
+                  {choosingPlace && (
+                    <Sheet title="Из какого разряда" close={() => setChoosingPlace(false)}>
+                      {placeButtons}
+                    </Sheet>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <h3>Из какого разряда</h3>
+                  <div ref={carryPlacesRef} className="addition-choice-row sliding-choice-row"
+                    role="group" aria-label="Разряд переноса">
+                    {placeButtons}
+                  </div>
+                </>
+              )}
               {additionCarryPlaceNotice && (
                 <p className="addition-panel-hint" role="status">
                   {additionCarryPlaceNotice}

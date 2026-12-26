@@ -487,10 +487,6 @@
   background: var(--ui-bg-surface);
 }
 
-.settings-actions button {
-  min-height: 44px;
-}
-
 .settings-cancel-button {
   padding: 0 14px;
   border: 1px solid var(--ui-border-subtle);
@@ -667,10 +663,6 @@
   grid-column: 1 / -1;
 }
 
-.timer-picker-heading button:hover {
-  background: var(--ui-bg-surface);
-}
-
 .timer-picker-trigger:focus-visible,
 .timer-picker-menu button:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
@@ -706,7 +698,7 @@
     margin-top: 5px;
   }
 
-  .settings-timer.menu-open .timer-picker-options {
+  .settings-timer.menu-open .timer-picker-menu .timer-picker-options {
     max-height: 252px;
   }
 }
@@ -809,11 +801,26 @@
   font-weight: 600;
 }
 
-:root[data-theme] .arithmetic-settings-layout .timer-picker-heading button {
+:root[data-theme] .arithmetic-settings-layout .settings-timer :is(.timer-picker-heading, .phone-sheet-frame > header) button {
   width: 44px;
   height: 44px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  :root[data-theme] .arithmetic-settings-layout .settings-timer :is(.timer-picker-heading, .phone-sheet-frame > header) button:hover {
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme] .arithmetic-settings-layout .settings-timer :is(.timer-picker-heading, .phone-sheet-frame > header) button {
+    transition: color 160ms ease-out;
+  }
 }
 
 :root[data-theme] .arithmetic-settings-layout .timer-picker-options {
@@ -848,7 +855,7 @@
 
 @media (hover: hover) {
   :root[data-theme] .arithmetic-settings-layout .timer-picker-menu .timer-picker-option:hover:not([aria-selected="true"]) {
-    background: var(--ui-bg-elevated);
+    background: light-dark(var(--ui-settings-picker-hover), var(--ui-bg-elevated));
     color: var(--ui-format-text);
   }
 }
@@ -859,7 +866,7 @@
     margin: 4px 0 0 auto;
   }
 
-  :root[data-theme] .arithmetic-settings-layout .settings-timer.menu-open .timer-picker-options {
+  :root[data-theme] .arithmetic-settings-layout .settings-timer.menu-open .timer-picker-menu .timer-picker-options {
     max-height: min(284px, 50dvh);
   }
 }

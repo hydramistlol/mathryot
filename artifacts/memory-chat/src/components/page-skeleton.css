@@ -1,0 +1,39 @@
+.skeleton {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(105deg, var(--ui-bg-hover) 35%, var(--ui-bg-selected) 50%, var(--ui-bg-hover) 65%);
+  background-size: 300% 100%;
+}
+
+
+.loading-content {
+  max-width: 1024px;
+  margin: 32px auto;
+  padding-inline: var(--phone-insets, 16px);
+}
+
+.loading-arithmetic {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 960px) {
+  .loading-arithmetic { grid-template-columns: 2fr 1fr; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton { animation: skeleton-wave 1.5s linear infinite; }
+  .math-categories-content[aria-labelledby], .problems-shell, #panel-settings {
+    animation: content-in 160ms ease-out;
+  }
+}
+
+@keyframes skeleton-wave {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@keyframes content-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

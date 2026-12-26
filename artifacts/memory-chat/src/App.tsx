@@ -1,3 +1,4 @@
+import PageSkeleton from "./components/page-skeleton";
 import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import HomePage from "./pages/home";
@@ -11,7 +12,7 @@ const NotFound = lazy(() => import("./pages/not-found"));
 
 export default function App() {
   return (
-    <Suspense fallback={<span role="status">Загрузка…</span>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Switch>
         <Route path="/" component={HomePage} />
         <Route path="/math" component={MathCategoriesPage} />

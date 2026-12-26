@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, ChevronDown } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 const phone = window.matchMedia("(max-width: 680px), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse)");
 function subscribe(listener: () => void) {
@@ -11,25 +11,85 @@ export function usePhone() {
   return useSyncExternalStore(subscribe, () => phone.matches);
 }
 
-export function Sheet({ title, close, children, testId }: {
-  title: string; close: () => void; children: ReactNode; testId?: string;
+type SheetProps = {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  testId?: string;
+};
+
+export function SheetDialog({ title, close, children, testId, dialogRef, className = "", titleId, dismissible = false }: SheetProps & {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  className?: string;
+  titleId?: string;
+  dismissible?: boolean;
 }) {
+  const mobile = usePhone();
+  const start = useRef<number | null>(null);
+  return (
+    <dialog
+      ref={dialogRef}
+      className={mobile ? `phone-sheet ${className}` : className}
+      aria-label={titleId ? undefined : title}
+      aria-labelledby={titleId}
+      onCancel={event => {
+        event.preventDefault();
+        close();
+      }}
+      onClick={event => {
+        if ((!mobile && !dismissible) || event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) close();
+      }}
+      onKeyDown={event => event.stopPropagation()}
+    >
+      {mobile ? (
+        <div className="phone-sheet-frame">
+          <header
+            onPointerDown={event => {
+              if (!event.isPrimary || (event.target as Element).closest("button")) return;
+              start.current = event.clientY;
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerCancel={() => { start.current = null; }}
+            onPointerUp={event => {
+              if (!event.isPrimary || start.current === null) return;
+              const distance = event.clientY - start.current;
+              start.current = null;
+              if (distance >= 48) close();
+            }}
+          >
+            <strong id={titleId}>{title}</strong>
+            <button type="button" onClick={close} data-testid={testId} aria-label="Закрыть">
+              <X size={20} />
+            </button>
+          </header>
+          <div className="phone-sheet-body">{children}</div>
+        </div>
+      ) : (
+        <>
+          {dismissible && (
+            <button type="button" className="dialog-close" onClick={close} aria-label="Закрыть">
+              <X size={20} />
+            </button>
+          )}
+          <h2 id={titleId}>{title}</h2>
+          {children}
+        </>
+      )}
+    </dialog>
+  );
+}
+
+export function Sheet(props: SheetProps & { className?: string; dismissible?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     return () => el.close();
   }, []);
-  return <dialog ref={ref} className="phone-sheet" aria-label={title} onCancel={close}
-    onClick={event => { if (event.target === event.currentTarget) close(); }}
-    onKeyDown={e => e.stopPropagation()}>
-    <div>
-      <header><strong>{title}</strong>
-        <button type="button" onClick={close} data-testid={testId} aria-label="Закрыть"><X size={20}/></button>
-      </header>
-      {children}
-    </div>
-  </dialog>;
+  return <SheetDialog {...props} dialogRef={ref} />;
 }
 
 export function PhoneMenu() {
@@ -53,7 +113,7 @@ export function PhoneMenu() {
       event.currentTarget.querySelector("summary")?.focus();
     }
   }}>
-    <summary aria-label="Навигация"><Menu size={20}/><X size={20}/></summary>
+    <summary aria-label="Навигация"><Menu/><X/></summary>
     <nav aria-label="Главное меню" onClick={() => { if (menu.current) menu.current.open = false; }}>
       {[
         ["/", "Главная"], ["/math", "Математика"],
@@ -62,13 +122,4 @@ export function PhoneMenu() {
         aria-current={path === href.split("?")[0] ? "page" : undefined}>{label}</Link>)}
     </nav>
   </details>;
-}
-
-export function PreviewHeading({ id }: { id?: string }) {
-  const [expanded, setExpanded] = useState(false);
-  return <div className="addition-preview-heading">
-    <h2 id={id}>Как выглядит задание</h2>
-    <button className="phone-preview-toggle" aria-label="Подробности примера" aria-expanded={expanded} type="button"
-      onClick={() => setExpanded(value => !value)}><ChevronDown size={18}/></button>
-  </div>;
 }

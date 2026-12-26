@@ -1,3 +1,4 @@
+import { Delete } from "lucide-react";
 import type { ReactNode } from "react";
 import { mobileAnswerKeypadKeys } from "./settings";
 
@@ -23,13 +24,13 @@ export function MobileKeypad({
             key={key.value}
             className={`quiet-mobile-key ${key.value === "backspace" ? "is-edit" : ""}`}
             type="button"
-            aria-label={key.ariaLabel ?? key.label}
+            aria-label={key.label}
             disabled={paused}
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => pressMobileAnswerKey(key.value)}
             data-testid={`keypad-key-${key.value}`}
           >
-            {key.label}
+            {key.value === "backspace" ? <Delete size={22} strokeWidth={1.8} aria-hidden="true" /> : key.label}
           </button>
         ))}
       </div>

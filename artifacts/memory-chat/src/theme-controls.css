@@ -28,6 +28,32 @@
   cursor: pointer;
 }
 
+.theme-icons {
+  display: grid;
+  place-items: center;
+}
+
+.theme-icons svg {
+  grid-area: 1 / 1;
+  transform-origin: center;
+}
+
+.theme-toggle[aria-pressed="false"] .lucide-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(.4);
+}
+
+.theme-toggle[aria-pressed="true"] .lucide-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(.4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-icons svg {
+    transition: transform 280ms ease-out, opacity 160ms ease-out;
+  }
+}
+
 .theme-toggle:hover {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
@@ -48,7 +74,7 @@
   right: 16px;
 }
 
-:root.theme-changing :where(*, *::before, *::after) {
+:root.theme-changing :where(*:not(.theme-icons svg), *::before, *::after) {
   transition-duration: 0s !important;
 }
 

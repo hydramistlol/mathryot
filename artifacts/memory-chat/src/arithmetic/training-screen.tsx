@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import PracticeHelpDialog from "../components/practice-help-dialog";
+import type { ComponentProps, ReactNode } from "react";
 import { operationSymbols, operationNames, type getSeriesProgress } from "./settings";
 import "../practice-session.css";
 
@@ -6,11 +7,13 @@ export default function TrainingScreen({
   isSeries,
   seriesProgress,
   questionNumber,
+  help,
   children,
 }: {
   isSeries: boolean;
   seriesProgress: ReturnType<typeof getSeriesProgress>;
   questionNumber: number;
+  help: ComponentProps<typeof PracticeHelpDialog>;
   children: ReactNode;
 }) {
   return (
@@ -51,6 +54,7 @@ export default function TrainingScreen({
         </div>
 
         {children}
+        {!isSeries && <PracticeHelpDialog {...help} />}
       </div>
     </section>
   );

@@ -87,7 +87,7 @@
   --ui-result-incorrect-label-text: var(--ui-result-danger);
   --ui-settings-card-bg: var(--ui-bg-surface);
   --ui-settings-control-border: var(--ui-border-default);
-  --ui-settings-preview-label-bg: var(--ui-bg-elevated);
+  --ui-settings-preview-label-bg: var(--ui-bg-selected);
   --ui-settings-preview-bg: var(--ui-bg-surface);
   --ui-settings-preview-border: var(--ui-border-subtle);
   --ui-settings-menu-bg: var(--ui-bg-elevated);
@@ -275,4 +275,31 @@ button { color: inherit; }
  .tab { font-size: 12px; }
  .problem { font-size: clamp(24px, 7vw, 32px); }
    .settings-timer { flex-basis: 150px; }
+}
+
+/* Сплошной квадрат различим и при размере иконки 16 px. */
+.lucide-circle-stop rect { fill: currentColor; }
+
+
+:root {
+  --action-height: 44px;
+}
+
+/* Shared action size. Long labels may wrap; keep keypads and tab controls independent. */
+:root[data-theme] body :is(
+  #panel-settings .settings-actions button,
+  .adaptive-reset-button, .reset-actions button, .reset-pending button,
+  .session-restart-confirmation button, [data-testid="button-restart-active-series"],
+  .timer-picker-trigger, .adaptive-range-trigger,
+  .quiet-series-actions button, .quiet-pause-panel > button,
+  .training-confirm .training-finish, .settings-decision button:not(.dialog-close, header button),
+  .session-complete-actions button, .hint-actions button,
+  .problems-primary, .problems-solution-toggle, .problems-navigation button,
+  .phone-pager button, .phone-resume
+) {
+  box-sizing: border-box;
+  min-height: var(--action-height);
+  height: auto;
+  padding-block: 6px;
+  line-height: 20px;
 }

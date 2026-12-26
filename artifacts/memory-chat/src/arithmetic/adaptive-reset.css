@@ -1,0 +1,184 @@
+:root:has(:is(.adaptive-reset-dialog, .table-info)[open]) {
+  overflow: hidden;
+}
+
+:is(.adaptive-reset-dialog, .table-info):not(.phone-sheet) {
+  box-sizing: border-box;
+  width: min(420px, 100% - 32px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 16px;
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-primary);
+  overscroll-behavior: contain;
+}
+
+:is(.adaptive-reset-dialog, .table-info)::backdrop {
+  background: var(--ui-overlay);
+}
+
+:is(.adaptive-reset-dialog, .table-info) > h2 {
+  margin: 0 32px 16px 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+:is(.adaptive-reset-dialog, .table-info) .dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--ui-format-muted);
+  cursor: pointer;
+}
+
+:is(.adaptive-reset-dialog, .table-info) .dialog-close:hover {
+  color: var(--ui-format-text);
+}
+
+.reset-details, .reset-copy, .reset-pending {
+  display: grid;
+  gap: 12px;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+/* В нижнем окне прокручивается только пояснение. */
+.adaptive-reset-dialog.phone-sheet .phone-sheet-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.adaptive-reset-dialog.phone-sheet .reset-details {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.adaptive-reset-dialog.phone-sheet .reset-copy {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.reset-details p {
+  margin: 0;
+}
+
+.reset-details strong, .reset-actions, .reset-pending {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.reset-details strong, .reset-levels b {
+  display: flex;
+  color: var(--ui-text-primary);
+  font-weight: 600;
+}
+
+.reset-levels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  background: var(--ui-bg-elevated);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+}
+
+.reset-levels svg { align-self: center; }
+
+.reset-levels b {
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.reset-pending, .reset-actions {
+  flex-wrap: wrap;
+}
+
+.reset-pending span {
+  flex: 1 1 180px;
+}
+
+.reset-actions {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.adaptive-reset-dialog button, .reset-pending button {
+  min-height: 44px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  padding: 0;
+}
+
+.reset-actions button {
+  border-radius: 8px;
+  padding-inline: 14px;
+  border: 1px solid var(--ui-border-default);
+  color: var(--ui-text-primary);
+}
+
+.reset-actions .reset-confirm {
+  background: var(--ui-danger-bg);
+  border-color: var(--ui-danger-border);
+  color: var(--ui-danger);
+}
+
+@media (max-width: 380px) {
+  .reset-actions button { width: 100%; }
+}
+
+@media (hover: hover) {
+  .adaptive-reset-dialog .dialog-close:hover, .reset-pending button:hover {
+    color: var(--ui-text-primary);
+  }
+  .reset-actions button:hover { background: var(--ui-bg-hover); }
+  .reset-actions .reset-confirm:hover {
+    background: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-danger-bg));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .adaptive-reset-dialog button, .reset-pending button {
+    transition: color 160ms ease-out, background-color 160ms ease-out;
+  }
+}
+
+.learning-summary {
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--ui-format-muted);
+}
+
+.learning-summary h3,
+.learning-summary strong {
+  margin: 0;
+  color: var(--ui-format-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.learning-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}

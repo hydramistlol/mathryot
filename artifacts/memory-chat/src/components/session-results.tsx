@@ -1,7 +1,7 @@
 import { usePhone } from "../components/phone";
 import "../session-results.css";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Lightbulb, Flag, ChevronLeft, ChevronRight, ChevronDown, RotateCcw } from "lucide-react";
+import { Lightbulb, CircleStop, ChevronLeft, ChevronRight, ChevronDown, RotateCcw } from "lucide-react";
 
 import type { Operation, Problem } from "../lib/arithmetic-generator";
 
@@ -306,7 +306,7 @@ export function SessionResults({
             <RotateCcw size={16} aria-hidden="true" /> {unlimited ? "Новая тренировка" : planChanged ? "Начать новую серию" : "Повторить серию"}
           </button>
           <button className="secondary-button" type="button" onClick={onFinish} data-testid="button-session-finish">
-            {<Flag size={16} aria-hidden="true"/>} Завершить
+            <CircleStop size={16} aria-hidden="true" /> Завершить
           </button>
         </div>
       </div>

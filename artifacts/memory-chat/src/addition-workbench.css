@@ -882,7 +882,7 @@
 .masikov-refined .arithmetic-settings-layout .settings-actions {
   position: sticky;
   bottom: 0;
-  border-top: 0;
+  border-top: 1px solid var(--ui-header-divider);
 }
 
 .masikov-refined .arithmetic-settings-layout .settings-actions :is(.close-button, .settings-cancel-button) {
@@ -1285,7 +1285,6 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger) {
-  min-height: 44px;
   padding: 0 12px;
   gap: 8px;
   border: 1px solid var(--ui-settings-control-border);
@@ -1373,7 +1372,7 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout .adaptive-reset-button {
-  min-height: 44px;
+  cursor: pointer;
   padding: 0 12px;
   border: 1px solid var(--ui-adaptive-reset-border);
   border-radius: 8px;
@@ -1391,6 +1390,7 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout .adaptive-reset-button:disabled {
+  cursor: not-allowed;
   border-color: var(--ui-border-subtle);
   background: var(--ui-bg-elevated);
   color: var(--ui-format-muted);
@@ -1423,7 +1423,7 @@
 }
 
 :root[data-theme] .adaptive-range-menu .adaptive-range-option[data-state="unchecked"]:is(:hover, [data-highlighted]) {
-  background: var(--ui-bg-elevated);
+  background: light-dark(var(--ui-settings-picker-hover), var(--ui-bg-elevated));
 }
 
 :root[data-theme] .adaptive-range-menu .adaptive-range-option[data-state="checked"] {
@@ -1437,13 +1437,13 @@
 
 :root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-actions {
   gap: 8px;
-  margin-top: 24px;
-  padding: 16px 0 max(16px, env(safe-area-inset-bottom, 0px));
+  margin-top: auto;
+  justify-content: flex-end;
+  padding: 16px 0 calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
 :root[data-theme] .masikov-refined .arithmetic-settings-layout .settings-actions button {
   min-width: 0;
-  height: 44px;
   padding: 0 16px;
   border-radius: 8px;
   font-size: 14px;
@@ -1601,7 +1601,7 @@
 
 @media (hover: hover) {
   :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed]:hover:not(:disabled) {
-    background: var(--ui-settings-menu-bg);
+    background: light-dark(var(--ui-settings-picker-hover), var(--ui-settings-menu-bg));
   }
 
   :root[data-theme] .arithmetic-settings-themed .adaptive-settings button.switch[aria-checked="false"]:hover:not(:disabled)::before {
@@ -1745,11 +1745,11 @@
 }
 
 :is(#number-digit-settings, #adaptive-difficulty-settings) {
-  scroll-margin-top: 16px;
-  transition: border-color 180ms ease;
+  transition: border-color 400ms ease-out;
 }
 
 :root[data-theme] .arithmetic-settings-layout :is(#number-digit-settings, #adaptive-difficulty-settings).is-highlighted {
+  transition-duration: 200ms;
   border-color: color-mix(in srgb, var(--ui-format-check-fill) 45%, transparent);
 }
 
@@ -1934,7 +1934,6 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout .session-series-resume [data-testid="button-restart-active-series"] {
-  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ui-adaptive-reset-border);
   border-radius: 8px;
@@ -2007,7 +2006,6 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout .session-restart-confirmation button {
-  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ui-settings-control-border);
   border-radius: 8px;
@@ -2047,13 +2045,80 @@
   }
 }
 
-@media (min-width: 681px) {
-  #panel-settings.arithmetic-settings-layout {
-    margin-bottom: 0;
-    padding-bottom: 0;
-  }
+main.arithmetic-settings-page.masikov-addition-refined {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 100dvh;
+}
 
-  #panel-settings .settings-actions {
-    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+:root #panel-settings.settings-stage.arithmetic-settings-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  gap: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+#panel-settings > .addition-workbench {
+  margin-bottom: 24px;
+}
+
+/* Продлеваем фон и разделитель до краёв экрана без расширения контейнера кнопок. */
+#panel-settings .settings-actions::before,
+#panel-settings .settings-actions::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-bg-base);
+  box-shadow: 0 0 0 100vw var(--ui-bg-base);
+  clip-path: inset(0 -100vw);
+  pointer-events: none;
+}
+
+#panel-settings .settings-actions::after {
+  top: -1px;
+  height: 1px;
+  background: var(--ui-header-divider);
+  box-shadow: 0 0 0 100vw var(--ui-header-divider);
+}
+
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings-link {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--ui-format-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.adaptive-settings-link svg {
+  flex: none;
+}
+
+:root[data-theme] .arithmetic-settings-layout .adaptive-settings-link:is(:hover, :focus-visible) {
+  color: var(--ui-format-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .adaptive-settings-link {
+    transition: color 160ms ease-out;
+  }
+}
+
+#panel-settings .addition-workbench[aria-disabled="true"] {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #panel-settings .addition-workbench {
+    transition: opacity 200ms ease-out;
   }
 }

@@ -1,7 +1,7 @@
-import { usePhone } from "./phone";
+import { SheetDialog, usePhone } from "./phone";
 import { additionHasCarry, operands, subtractionBorrowPlaces, type Problem } from "../lib/arithmetic-generator";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Flag, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, CircleStop, RotateCcw, Sparkles, X } from "lucide-react";
 import { creditWindow, levelTitle, type AdaptiveExercise, type AdaptiveProgress, type adaptivePlan } from "../lib/adaptive-practice";
 
 export type ChangeNotice = { key: string; kind: "up" | "down" | "stay"; checks: boolean[] };
@@ -13,9 +13,10 @@ type CardProps = {
   slow: boolean;
   notice: ChangeNotice | null;
   operation: string;
+  compactTitle: string;
 };
 
-export function TrainingProgress({ plan, exercise, progress, notice, slow, operation }: CardProps) {
+export function TrainingProgress({ plan, exercise, progress, notice, slow, operation, compactTitle }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const base = exercise?.base ?? Math.min(progress.index, plan.levels.length - 1);
   const probe = exercise?.probe ?? progress.probes.length > 0;
@@ -34,7 +35,7 @@ export function TrainingProgress({ plan, exercise, progress, notice, slow, opera
     <section className="training-progress" data-expanded={expanded} data-state={state} aria-label="Адаптивная сложность">
       <div className="training-progress-head">
         <div>
-          <div>Текущая сложность · {operation}</div>
+          <div data-compact-title={compactTitle}>Текущая сложность · {operation}</div>
           <strong>{level.range.replace("-", " – ")}</strong>
           {level.label && <span>{level.label}</span>}
         </div>
@@ -109,9 +110,9 @@ export function FixedDifficulty({ problem, operation }: { problem: Problem; oper
   );
 }
 
-export function PauseStats({ openImmediately, onOpened, correct, assisted, incorrect, time, finish, resume }: {
-  openImmediately: boolean; onOpened: () => void;
-  correct: number; assisted: number; incorrect: number; time: string; finish: () => void; resume: () => void;
+export function PauseActions({ automatic, openImmediately, onOpened, total, time, finish, resume }: {
+  automatic: boolean; openImmediately: boolean; onOpened: () => void;
+  total: number; time: string; finish: () => void; resume: () => void;
 }) {
   const phone = usePhone();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -121,29 +122,21 @@ export function PauseStats({ openImmediately, onOpened, correct, assisted, incor
       onOpened();
     }
   }, [openImmediately, onOpened]);
-  const total = correct + incorrect;
   return <>
-    <div className="training-stats">
-      {[["Точность", total ? Math.round((correct - assisted) * 100 / total) + "%" : "—"], ["Выполнено", total],
-        ["Верно", correct - assisted], ...(assisted ? [["С подсказкой", assisted]] : []), ["Ошибки и пропуски", incorrect]].map(([label, value]) =>
-          <span key={label}>{label}<strong>{value}</strong></span>)}
-    </div>
-    {phone && <button className="phone-continue" data-testid="button-session-toggle" type="button" onClick={resume}>Продолжить тренировку</button>}
+    {(phone || automatic) && <button className={phone ? "phone-continue" : "auto-continue arithmetic-primary-action"} data-testid={phone ? "button-session-toggle" : "button-auto-resume"} type="button" onClick={resume}>Продолжить тренировку</button>}
     <button className="training-finish" type="button" onClick={() => dialog.current?.showModal()}>
-      <Flag size={16} aria-hidden="true"/> Завершить тренировку
+      <CircleStop size={16} aria-hidden="true"/> Завершить тренировку
     </button>
-    <dialog ref={dialog} className="training-confirm" aria-labelledby="finish-title" onKeyDown={e => e.stopPropagation()}
-      onCancel={event => {
-        event.preventDefault();
-        event.currentTarget.close();
-        event.currentTarget.closest<HTMLElement>(".quiet-pause-panel")?.focus({ preventScroll: true });
+    <SheetDialog dialogRef={dialog} className="training-confirm" titleId="finish-title"
+      title="Завершить тренировку?" close={() => {
+        dialog.current?.close();
+        dialog.current?.closest<HTMLElement>(".quiet-pause-panel")?.focus({ preventScroll: true });
       }}>
-      <h2 id="finish-title">Завершить тренировку?</h2>
       <p>Выполнено заданий: {total}. Время занятия: {time}. {total ? "После завершения откроются результаты." : "После завершения откроются настройки."}</p>
       <div>
         <button type="button" className="training-finish" onClick={() => { dialog.current?.close(); resume(); }}>Продолжить</button>
-        <button type="button" className="training-finish training-confirm-submit" onClick={finish}><Flag size={16} aria-hidden="true"/> Завершить</button>
+        <button type="button" className="training-finish training-confirm-submit" onClick={finish}><CircleStop size={16} aria-hidden="true"/> Завершить</button>
       </div>
-    </dialog>
+    </SheetDialog>
   </>;
 }

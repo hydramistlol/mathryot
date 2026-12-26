@@ -13,6 +13,8 @@ import {
 } from "./settings";
 import type { HistoryPointer, ResultStore } from "./result-store";
 
+export type AutoPauseReason = "idle" | "timeouts" | "hidden";
+
 /** Снимок сессии в sessionStorage, позволяющий продолжить тренировку после обновления вкладки. */
 export type StoredPracticeSession = {
   version: 1;
@@ -20,6 +22,8 @@ export type StoredPracticeSession = {
   completed?: boolean;
   planChanged?: boolean;
   paused: boolean;
+  autoPauseReason?: AutoPauseReason;
+  interrupted?: boolean;
   resumeAfterSettings?: boolean;
   problem: Problem;
   answer: string;
@@ -104,6 +108,9 @@ export async function readStoredPracticeSession(store: ResultStore): Promise<Sto
   ) {
     return null;
   }
+  if (!candidate.paused || !["idle", "timeouts", "hidden"].includes(candidate.autoPauseReason ?? "")) {
+    delete candidate.autoPauseReason;
+  }
   const settings = readSettings(candidate.settings);
   candidate.settings = settings;
   candidate.answerLimit = normalizeAnswerTime(candidate.answerLimit, settings.answerTimes[candidate.problem.operation]);
@@ -179,7 +186,7 @@ export function clearStoredPracticeSession() {
   }
 }
 
-// SPA navigation unmounts the page. A normal browser reload keeps its original pause state.
+// SPA navigation unmounts the page.
 export function pauseStoredSession() {
   try {
     const raw = sessionStorage.getItem(practiceSessionStorageKey);

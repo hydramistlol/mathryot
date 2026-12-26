@@ -1,3 +1,4 @@
+import PageSkeleton from "./components/page-skeleton";
 import { useTrainingInput } from "./arithmetic/use-training-input";
 import { usePracticeClock } from "./arithmetic/use-practice-clock";
 import { DifficultyDisplay } from "./arithmetic/difficulty-display";
@@ -13,6 +14,7 @@ import {
   clearStoredPracticeSession,
   pauseStoredSession,
   practiceSessionStorageKey,
+  type AutoPauseReason,
   type StoredPracticeSession,
 } from "./arithmetic/session";
 import {
@@ -34,13 +36,13 @@ import {
 } from "./arithmetic/settings";
 import { formatMathNumber, getProblemExpression } from "./arithmetic/preview";
 import { emptyMemory, mastery, memoryKey, memoryTask, recordFact } from "./lib/multiplication-memory";
-import { PauseStats, type ChangeNotice } from "./components/training-progress";
+import { PauseActions, type ChangeNotice } from "./components/training-progress";
 import { comfortable, continuousExercise, levelTitle, progressStatus } from "./lib/adaptive-practice";
-import { usePhone } from "./components/phone";
+import { SheetDialog, usePhone } from "./components/phone";
 import SiteHeader from "./components/site-header";
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleHelp, Flag, Pause, Play, Settings, TriangleAlert } from "lucide-react";
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, CircleHelp, CircleStop, Pause, Play, Settings, TimerOff, TriangleAlert } from "lucide-react";
 import { SessionResults, type ExerciseResult } from "./components/session-results";
 import {
   createGeneratorHistory,
@@ -53,7 +55,6 @@ import type { GeneratorHistory, Operation, Problem, ProductTask } from "./lib/ar
 import { fixedFactorsUnavailable, adaptivePlan, newAdaptiveProgress, recordAdaptiveAnswer } from "./lib/adaptive-practice";
 
 const TrainingScreen = lazy(() => import("./arithmetic/training-screen"));
-const PracticeHelpDialog = lazy(() => import("./components/practice-help-dialog"));
 
 const settingsPanelQueryKey = "panel";
 
@@ -89,7 +90,7 @@ export default function ArithmeticPage() {
         </button>
       </div>
     );
-  if (session === undefined) return <span role="status">Загрузка…</span>;
+  if (session === undefined) return <PageSkeleton />;
   return <ArithmeticSession store={store} restoredPracticeSession={session} />;
 }
 
@@ -135,7 +136,7 @@ function ArithmeticSession({
   }, [settingsNotice]);
 
   const [settingsOpen, setSettingsOpen] = useState(shouldRestoreSettingsOpen || !restoredPracticeSession);
-  const [helpRequested, setHelpRequested] = useState(false);
+  const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>(() =>
@@ -149,7 +150,13 @@ function ArithmeticSession({
   const [started, setStarted] = useState(() =>
     Boolean(restoredPracticeSession && !restoredPracticeSession.completed),
   );
-  const [paused, setPaused] = useState(() => restoredPracticeSession?.paused ?? false);
+  const [paused, setPauseState] = useState(() => restoredPracticeSession?.paused ?? false);
+  const [autoPauseReason, setAutoPauseReason] = useState(restoredPracticeSession?.autoPauseReason);
+  const interrupted = useRef(restoredPracticeSession?.interrupted === true || Boolean(autoPauseReason));
+  function setPaused(value: boolean) {
+    if (!value) setAutoPauseReason(undefined);
+    setPauseState(value);
+  }
   const [sessionComplete, setSessionComplete] = useState(restoredPracticeSession?.completed ?? false);
   useEffect(() => {
     if (sessionComplete) window.scrollTo({ top: 0, behavior: "instant" });
@@ -227,7 +234,7 @@ function ArithmeticSession({
     started,
     paused,
     settingsOpen,
-    practiceHelpOpen,
+    practiceHelpOpen: practiceHelpOpen || tableInfoOpen,
     settings,
     problem,
     setPaused,
@@ -241,8 +248,14 @@ function ArithmeticSession({
     sessionMs,
     problemMs,
     deadlineMs,
-  } = usePracticeClock(restoredPracticeSession, currentAnswerTime, problem, started && !paused && !settingsOpen, () =>
+    shouldPauseOnTimeout,
+  } = usePracticeClock(restoredPracticeSession, currentAnswerTime, problem, started && !paused && !settingsOpen && !tableInfoOpen, () =>
     completeCurrentProblem(false, null, "timeout"),
+    (reason) => {
+      interrupted.current = true;
+      setAutoPauseReason(reason);
+      setPaused(true);
+    },
   );
 
   // Сохраняет прогресс текущей тренировки, чтобы восстановить его после обновления страницы.
@@ -263,6 +276,8 @@ function ArithmeticSession({
       version: 1,
       started: true,
       completed: sessionComplete,
+      autoPauseReason,
+      interrupted: interrupted.current,
       paused: paused && !resumeAfterPracticeHelpRef.current,
       resumeAfterSettings: settingsOpen && resumeAfterSettingsRef.current,
       problem,
@@ -292,6 +307,7 @@ function ArithmeticSession({
   }, [
     started,
     sessionComplete,
+    autoPauseReason,
     paused,
     settingsOpen,
     practiceHelpOpen,
@@ -353,18 +369,13 @@ function ArithmeticSession({
 
   // Активное занятие сохраняет свои параметры, даже если в другой вкладке изменили общие.
   const baseline = useRef(JSON.stringify(savedSettings));
-  const [externalChange, setExternalChange] = useState(false);
   useEffect(() => {
+    if (started || sessionComplete || draftSettings) return;
     function sync() {
       const latest = readSettings();
-      if (!started && !sessionComplete && !draftSettings) {
-        baseline.current = JSON.stringify(latest);
-        setSavedSettings(latest);
-        setSelectedTab(tab => latest.enabled[tab] ? tab : operations.find(op => latest.enabled[op]) ?? tab);
-        setExternalChange(false);
-      } else {
-        setExternalChange(JSON.stringify(latest) !== baseline.current);
-      }
+      baseline.current = JSON.stringify(latest);
+      setSavedSettings(latest);
+      setSelectedTab(tab => latest.enabled[tab] ? tab : operations.find(op => latest.enabled[op]) ?? tab);
     }
     function onStorage(e: StorageEvent) {
       if (!e.key || e.key === "masikov-settings") sync();
@@ -411,7 +422,6 @@ function ArithmeticSession({
       saveProfiles();
     }
     baseline.current = JSON.stringify(readSettings());
-    setExternalChange(false);
     setSavedSettings(settings);
     setSettingsNotice(resetOperations.length ? "resetApplied" : "saved");
     return true;
@@ -469,7 +479,6 @@ function ArithmeticSession({
   function setPracticeHelpDialogOpen(open: boolean) {
     if (open === practiceHelpOpen) return;
     if (open) {
-      setHelpRequested(true);
       assisted.current = true;
       resumeAfterPracticeHelpRef.current = started && !paused;
       if (resumeAfterPracticeHelpRef.current) setPaused(true);
@@ -493,16 +502,20 @@ function ArithmeticSession({
   }
 
   function generatePracticeProblem(config: SettingsState) {
+    interrupted.current = false;
     assisted.current = false;
     refreshProfiles();
     adaptiveExercise.current = undefined;
     return makeNextExercise(config, problemHistoryRef.current!, (operation) => {
-      if (operation === "multiplication" && config.adaptive.multiplication.enabled) {
+      if (operation === "multiplication" && (config.multiplication.tables.length || config.multiplication.methods.length)) {
         const eligible = fixedFactorsUnavailable(config, config.adaptive.multiplication)
           ? { ...config, multiplication: { ...config.multiplication, multipliers: [] } }
           : config;
         const task = memoryTask(eligible, problemHistoryRef.current!, memory.current);
         if (task) return task;
+        if (!config.adaptive.multiplication.enabled) {
+          return { ...config, multiplication: { ...config.multiplication, tables: [], methods: [] } };
+        }
       }
       const plan = adaptivePlan(config, operation, config.adaptive[operation]);
       if (!plan?.levels.length) return undefined;
@@ -618,12 +631,13 @@ function ArithmeticSession({
       submittedAnswer = null;
       unanswered = "timeout";
     }
+    if (unanswered === "timeout" && shouldPauseOnTimeout()) return;
     const milliseconds = problemMs();
     let adaptive: ExerciseResult["adaptive"];
     const exercise = adaptiveExercise.current;
     setSlowAnswerKey(undefined);
     setChangeNotice(null);
-    if (factKey) {
+    if (!interrupted.current && factKey) {
       refreshProfiles();
       memory.current = recordFact(memory.current, factKey, isCorrect, assisted.current);
       saveFacts();
@@ -636,7 +650,7 @@ function ArithmeticSession({
         to: summary.title,
         status: summary.value,
       };
-    } else if (exercise?.key.startsWith(`${problem.operation}:`)) {
+    } else if (!interrupted.current && exercise?.key.startsWith(`${problem.operation}:`)) {
       refreshProfiles();
       const previous = adaptiveProfiles.current[exercise.key];
       const sample = {
@@ -720,11 +734,25 @@ function ArithmeticSession({
         progress.probes.length > 0 ||
         Object.values(progress.pace).some((times) => times.length > 0)),
   );
-  const canResetAdaptiveProgress =
-    !adaptiveResetPending &&
-    (hasAdaptiveProgress || (selectedTab === "multiplication" && memory.current.turn > 0));
+  const savedPlan = useMemo(
+    () => settingsOpen ? adaptivePlan(savedSettings, selectedTab, savedSettings.adaptive[selectedTab]) : null,
+    [settingsOpen, savedSettings, selectedTab],
+  );
+  const savedProfile = savedPlan && adaptiveProfiles.current[savedPlan.key];
+  const savedLevel = savedProfile && savedPlan.levels[savedProfile.index];
 
-  const factKey = savedSettings.adaptive.multiplication.enabled ? memoryKey(problem) : undefined;
+  function stageReset(pending: boolean) {
+    const next = {
+      ...settings,
+      adaptive: {
+        ...settings.adaptive,
+        [selectedTab]: { ...selectedAdaptive, reset: savedAdaptiveReset + Number(pending) },
+      },
+    };
+    setDraftSettings(!pending && JSON.stringify(next) === JSON.stringify(savedSettings) ? null : next);
+  }
+
+  const factKey = memoryKey(problem);
   const factProgress = factKey ? mastery(memory.current, savedSettings.multiplication.tables, factKey) : null;
   const activeAdaptivePlan = useMemo(
     () => adaptivePlan(savedSettings, problem.operation, savedSettings.adaptive[problem.operation]),
@@ -762,10 +790,10 @@ function ArithmeticSession({
         </p>
       )}
       {prompt && (
-        <dialog ref={promptRef} className="settings-decision" aria-labelledby="decision-title"
-          onCancel={() => { acknowledged.current = null; setPrompt(null); }}>
-          <h2 id="decision-title">{prompt === "mode" ? "Сменить режим?" :
-            prompt === "shorten" ? "Завершить серию?" : "Настройки изменились в другой вкладке"}</h2>
+        <SheetDialog dialogRef={promptRef} className="settings-decision" titleId="decision-title"
+          close={() => { acknowledged.current = null; setPrompt(null); }}
+          title={prompt === "mode" ? "Сменить режим?" :
+            prompt === "shorten" ? "Завершить серию?" : "Настройки изменились в другой вкладке"}>
           <p>{prompt === "mode" ? "При новом старте текущие результаты станут недоступны. Можно сначала посмотреть итоги без сохранения изменений." :
             prompt === "shorten" ? "Новый план уже выполнен. После сохранения откроются результаты всех выполненных заданий." :
             "Сохранение заменит более свежие настройки этой версией. Чтобы сохранить изменения другой вкладки, отмените действие."}</p>
@@ -781,9 +809,8 @@ function ArithmeticSession({
             }}>{prompt === "mode" ? "Начать новую тренировку" :
               prompt === "shorten" ? "Сохранить и завершить" : "Заменить настройки"}</button>
           </div>
-        </dialog>
+        </SheetDialog>
       )}
-      {settingsOpen && externalChange && <p role="status">В другой вкладке сохранены другие настройки. Текущая тренировка сохранит свои параметры.</p>}
       {settingsOpen ? (
         <SettingsScreen
           settings={settings}
@@ -797,7 +824,13 @@ function ArithmeticSession({
           hasResults={results.length > 0}
           completedByOperation={completedByOperation}
           seriesProgress={seriesProgress}
-          canResetAdaptiveProgress={canResetAdaptiveProgress}
+          resetProgress={{
+            available: hasAdaptiveProgress || (selectedTab === "multiplication" && memory.current.turn > 0),
+            memory: memory.current,
+            pending: adaptiveResetPending,
+            current: savedLevel ? levelTitle(savedLevel) : undefined,
+            stage: stageReset,
+          }}
           settingsSaveError={settingsSaveError}
           hasDraft={Boolean(draftSettings)}
           unavailableAdaptiveOperation={unavailableAdaptiveOperation}
@@ -826,6 +859,16 @@ function ArithmeticSession({
           isSeries={isSeries}
           seriesProgress={seriesProgress}
           questionNumber={correct + incorrect + 1}
+          help={{
+            ...problem,
+            open: practiceHelpOpen,
+            onOpenChange: setPracticeHelpDialogOpen,
+            onCloseAutoFocus: (event) => {
+              if (!inputRef.current || paused || hasTouchKeypad) return;
+              event.preventDefault();
+              inputRef.current.focus({ preventScroll: true });
+            },
+          }}
         >
           <DifficultyDisplay
             problem={problem}
@@ -834,6 +877,8 @@ function ArithmeticSession({
             activeAdaptive={adaptiveExercise.current}
             profiles={adaptiveProfiles.current}
             factProgress={factProgress}
+            tableInfoOpen={tableInfoOpen}
+            setTableInfoOpen={setTableInfoOpen}
             changeNotice={changeNotice}
             slowAnswerKey={slowAnswerKey}
 
@@ -844,7 +889,7 @@ function ArithmeticSession({
                 className="quiet-tool quiet-touch-pause"
                 type="button"
                 disabled={!hasEnabledOperation}
-                onClick={() => setPaused((value) => !value)}
+                onClick={() => setPaused(!paused)}
                 aria-label={paused ? "Продолжить" : "Пауза"}
                 aria-keyshortcuts="Space"
                 data-testid={phone && paused ? undefined : "button-session-toggle"}
@@ -866,7 +911,7 @@ function ArithmeticSession({
               <div className="quiet-tools">
                 {!paused && <button type="button" className="quiet-tool" aria-label="Завершить тренировку"
                   data-testid="finish-active" onClick={() => { setFinishRequested(true); setPaused(true); }}>
-                  <Flag size={17} aria-hidden="true" /> <span>Завершить</span>
+                  <CircleStop size={17} aria-hidden="true" /> <span>Завершить</span>
                 </button>}
                 <button
                   className="quiet-tool"
@@ -893,25 +938,6 @@ function ArithmeticSession({
                     >
                       <CircleHelp size={17} aria-hidden="true" /> <span data-testid="text-hint">Подсказка</span>
                     </button>
-                    {helpRequested && (
-                      <Suspense fallback=<span role="status">Загрузка подсказки…</span>>
-                        <PracticeHelpDialog
-                          open={practiceHelpOpen}
-                          onCloseAutoFocus={(event) => {
-                            if (!inputRef.current || paused || hasTouchKeypad) return;
-                            event.preventDefault();
-                            inputRef.current.focus({ preventScroll: true });
-                          }}
-                          onOpenChange={setPracticeHelpDialogOpen}
-                          operation={problem.operation}
-                          left={problem.left}
-                          right={problem.right}
-                          answer={problem.answer}
-                          terms={problem.terms}
-                          missingAddendIndex={problem.missingAddendIndex}
-                        />
-                      </Suspense>
-                    )}
                   </div>
                 )}
               </div>
@@ -960,13 +986,21 @@ function ArithmeticSession({
               />
               {paused && (
                 <div className="quiet-pause-panel" tabIndex={-1}>
-                  <h2>На паузе</h2>
-                  <PauseStats
+                  <h2>{autoPauseReason && <TimerOff size={20} aria-hidden="true" />}На паузе</h2>
+                  {autoPauseReason && (
+                    <p className="auto-pause-message" role="status">
+                      {autoPauseReason === "hidden"
+                        ? "Вы покинули вкладку. Тренировка автоматически приостановлена."
+                        : autoPauseReason === "timeouts"
+                          ? "Время вышло дважды без действий. Текущий пример сохранён, таймер начнётся заново."
+                          : "Минуту не было действий. Тренировка приостановлена, время бездействия исключено."}
+                    </p>
+                  )}
+                  <PauseActions
+                    automatic={Boolean(autoPauseReason)}
                     openImmediately={finishRequested}
                     onOpened={() => setFinishRequested(false)}
-                    correct={seriesResults.filter(row => row.correct).length}
-                    assisted={seriesResults.filter(row => row.correct && row.assisted).length}
-                    incorrect={seriesResults.filter(row => !row.correct).length}
+                    total={seriesResults.length}
                     time={formatClock(elapsed)}
                     resume={() => setPaused(false)}
                     finish={finishFromPause}

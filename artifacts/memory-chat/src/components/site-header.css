@@ -53,8 +53,8 @@
     border-radius:7px;
     transition:background-color 160ms ease,border-color 160ms ease;
   }
-  :is(.home-entry-login,.login-label) {padding:7px 13px}
-  .theme-toggle {flex:0 0 33px;width:33px;height:33px}
+  :is(.home-entry-login,.login-label) {height:var(--action-height);padding:0 13px}
+  .theme-toggle {flex:0 0 var(--action-height);width:var(--action-height);height:var(--action-height)}
   .theme-toggle svg {display:block;margin:0;place-self:center}
   :is(.theme-toggle,.home-entry-login,.login-label,.phone-menu summary):hover {
     background:var(--ui-settings-picker-hover);
@@ -66,25 +66,34 @@
 :root main .site-header.site-header-phone {
   position:relative;
   z-index:15;
-  height:60px;
+  height:56px;
   padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));
   gap:8px;
   :is(.brand,.home-entry-brand) {gap:8px;font-size:18px;min-height:44px}
-  .theme-toggle,.phone-menu summary {
+  .header-account {gap:0;margin-right:-4px}
+  :is(.theme-toggle,.phone-menu summary,.home-entry-login) {
     flex:none;
-    width:44px;
-    height:44px;
+    box-sizing:border-box;
+    height:var(--action-height);
+    /* The transparent border keeps the entire hit area inside the control. */
+    border:4px solid transparent;
+    border-radius:12px;
+    background:var(--ui-digits-selected-bg) padding-box;
+    box-shadow:inset 0 0 0 1px var(--ui-settings-picker-border);
+    transition:background-color 160ms ease,box-shadow 160ms ease;
+    &:focus-visible {outline-offset:-3px}
   }
-  .theme-toggle svg {width:20px;height:20px}
-  .home-entry-login {height:44px;padding-inline:16px}
+  .theme-toggle,.phone-menu summary {width:var(--action-height)}
+  :is(.theme-toggle,.phone-menu summary) svg {width:18px;height:18px}
+  .home-entry-login {padding-inline:17px}
   .phone-menu {display:block;position:relative}
   .phone-menu summary {list-style:none;cursor:pointer}
   .phone-menu summary::-webkit-details-marker,
   .phone-menu[open] summary svg:first-child,
   .phone-menu:not([open]) summary svg:last-child {display:none}
-  .phone-menu[open] summary,:is(.theme-toggle,.home-entry-login):active {
-    background:var(--ui-settings-picker-hover);
-    border-color:var(--ui-settings-control-border);
+  .phone-menu[open] summary,:is(.theme-toggle,.home-entry-login,.phone-menu summary):is(:hover,:active) {
+    background-color:var(--ui-settings-picker-hover);
+    box-shadow:inset 0 0 0 1px var(--ui-settings-control-border);
   }
   .phone-menu nav {
     position:absolute;
