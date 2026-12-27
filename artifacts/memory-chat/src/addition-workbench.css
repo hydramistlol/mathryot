@@ -939,14 +939,28 @@
 }
 
 @media (min-width: 900px) {
+  .arithmetic-settings-layout {
+    --preview-width: 340px;
+    --settings-gap: calc(var(--spacing) * 6);
+    --category-height: 46px;
+  }
+
   .arithmetic-settings-layout .addition-workbench {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) var(--preview-width);
+    gap: var(--settings-gap);
+  }
+
+  #panel-settings .addition-enable-row {
+    margin-right: calc(var(--preview-width) + var(--settings-gap));
+    margin-bottom: var(--settings-gap);
+    min-height: var(--category-height);
   }
 
   .arithmetic-settings-layout .addition-workbench > .addition-workbench-controls > .addition-live-preview {
     position: sticky;
     grid-column: 2;
     grid-row: 1 / span 5;
+    margin-top: calc(-1 * (var(--category-height) + var(--settings-gap)));
     align-self: start;
   }
 }
@@ -1562,10 +1576,6 @@
   color: var(--ui-text-secondary);
 }
 
-:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed="false"] {
-  color: var(--ui-text-secondary);
-}
-
 :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles + .addition-panel-hint {
   margin-top: 12px;
 }
@@ -1593,6 +1603,26 @@
   color: var(--ui-text-secondary);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme] .arithmetic-settings-layout button.switch::before {
+    transition: background-color 160ms ease;
+  }
+
+  :root[data-theme] .arithmetic-settings-layout.arithmetic-settings-themed :is(.addition-choice-row, .addition-number-tiles) button[aria-pressed] {
+    transition-property: color, background-color, box-shadow;
+  }
+
+  .arithmetic-settings-themed .addition-number-tiles button small,
+  .arithmetic-settings-themed .multiplication-select-all {
+    transition: color 180ms ease;
+  }
+
+  .arithmetic-settings-themed .multiplication-options button[aria-pressed],
+  .arithmetic-settings-themed .addition-format-option > input {
+    transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+  }
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .arithmetic-settings-layout.arithmetic-settings-themed :is(.timer-picker-trigger, .adaptive-range-trigger) {
     transition: background-color 180ms ease, border-color 180ms ease;
@@ -1601,7 +1631,7 @@
 
 @media (hover: hover) {
   :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed]:hover:not(:disabled) {
-    background: light-dark(var(--ui-settings-picker-hover), var(--ui-settings-menu-bg));
+    background: var(--ui-settings-picker-hover);
   }
 
   :root[data-theme] .arithmetic-settings-themed .adaptive-settings button.switch[aria-checked="false"]:hover:not(:disabled)::before {
