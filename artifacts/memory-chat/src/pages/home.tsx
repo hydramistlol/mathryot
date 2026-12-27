@@ -1,3 +1,4 @@
+import { HologramEquation } from "./hologram-equation";
 import { PortraitParticles } from "./portrait-particles";
 import { useTheme } from "../theme/useTheme";
 import { useRef, useState } from "react";
@@ -76,7 +77,7 @@ export default function HomePage() {
           <PortraitParticles />
           <div className="equations" aria-hidden="true">
             {samples.map(({ question }) => (
-              <span key={question} data-expression={question + " = ?"}>{question} = ?</span>
+              <HologramEquation key={question} text={question + " = ?"} />
             ))}
           </div>
           <figcaption>Карл Фридрих Гаусс <span>1777 — 1855</span></figcaption>

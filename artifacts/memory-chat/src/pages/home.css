@@ -106,7 +106,6 @@
   top:51cqw;
   font:600 3.5cqw/1.2 var(--ui-font-family);
   color:var(--accent);
-  text-shadow:0 0 16px light-dark(transparent,#2f81f780);
 }
 .equations span {
   position:absolute;
@@ -114,54 +113,28 @@
   white-space:nowrap;
   transform-origin:right center;
   opacity:0;
-  background:repeating-linear-gradient(0deg,currentColor 0 2px,color-mix(in srgb,currentColor 40%,transparent) 2.5px 3px),
-    linear-gradient(110deg,transparent 35%,light-dark(#123c86,#e0faff) 50%,transparent 65%);
-  background-size:100% 100%,350% 100%;
-  background-clip:text;
   -webkit-text-fill-color:transparent;
   animation:speak 12s linear infinite;
+}
+.equations canvas {
+  position:absolute;
+  right:-2em;
+  top:50%;
+  transform:translateY(-50%);
 }
 .equations span:nth-child(2) {animation-delay:3s}
 .equations span:nth-child(3) {animation-delay:6s}
 .equations span:nth-child(4) {animation-delay:9s}
 @keyframes speak {
-  0% {opacity:0;background-position:0 0,100% 0;transform:translate(0,-50%) scale(.15)}
-  26% {background-position:0 0,0 0;color:var(--accent)}
-  33%,100% {color:transparent;text-shadow:none;background-position:0 0,0 0}
+  0% {opacity:0;transform:translate(0,-50%) scale(.15)}
   6% {opacity:1;transform:translate(-3cqw,-3cqw) scale(.72)}
   20% {opacity:1;transform:translate(-10cqw,-10cqw)}
-  34% {opacity:1;transform:translate(-14cqw,-23cqw) scale(.93)}
-  45%,100% {opacity:0;transform:translate(-15cqw,-35cqw) scale(.8)}
-}
-@media(prefers-reduced-motion:no-preference) {
-  /* The two masks sample different points of the same glyphs. */
-  .equations span::before,.equations span::after {
-    content:attr(data-expression);
-    color:var(--accent);
-    position:absolute;
-    inset:0;
-    -webkit-text-fill-color:currentColor;
-    mask-image:radial-gradient(circle,#000 .7px,transparent 1.2px);
-    mask-size:3px 3px;
-    opacity:0;
-    animation:disperse 12s linear infinite;
-    animation-delay:inherit;
-    --scatter:-.55em;
-  }
-  .equations span::after {
-    --scatter:.65em;
-    mask-position:1.5px 1.5px;
-    mask-size:3.5px 3.5px;
-  }
-}
-@keyframes disperse {
-  0%,26% {opacity:0;transform:none}
-  30% {opacity:1;transform:none}
-  39% {opacity:.8}
-  45%,100% {opacity:0;transform:translate(var(--scatter),-1.1em) scale(1.25,2.3)}
+  44% {opacity:1;transform:translate(-15cqw,-34cqw)}
+  45%,100% {opacity:0;transform:translate(-15cqw,-35cqw)}
 }
 @media(prefers-reduced-motion:reduce) {
-  .equations span {animation:none;background:none;-webkit-text-fill-color:currentColor}
+  .equations canvas {display:none}
+  .equations span {animation:none;-webkit-text-fill-color:currentColor}
   .equations span:first-child {opacity:1;transform:translate(-8cqw,-7cqw)}
 }
 .home-copy {position:relative}
