@@ -57,6 +57,19 @@ const count = (p, n) =>
         ?.count === n,
     n,
   );
+test("reload pauses the last running checkpoint even without pagehide", async (t) => {
+  const p = await open(t);
+  const saved = await snapshot(p);
+  assert.equal(saved.paused, false);
+  // Simulate a browser restoring the checkpoint before the final pause write.
+  await p.addInitScript((session) => {
+    sessionStorage.setItem("masikov-active-practice", JSON.stringify(session));
+  }, saved);
+  await reloadTraining(p);
+  await p.locator(".quiet-answer").waitFor();
+  assert.deepEqual((await snapshot(p)).problem, saved.problem);
+});
+
 test("pause, settings, assisted answer and adaptive progress", async (t) => {
   const p = await open(t);
   const input = p.locator(".quiet-answer");

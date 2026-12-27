@@ -108,7 +108,12 @@ export async function readStoredPracticeSession(store: ResultStore): Promise<Sto
   ) {
     return null;
   }
-  if (!candidate.paused || !["idle", "timeouts", "hidden"].includes(candidate.autoPauseReason ?? "")) {
+  // При перезагрузке браузер может восстановить запись до обработки pagehide.
+  if (!candidate.completed && !candidate.paused) {
+    candidate.paused = true;
+    candidate.autoPauseReason = "hidden";
+    candidate.interrupted = true;
+  } else if (!candidate.paused || !["idle", "timeouts", "hidden"].includes(candidate.autoPauseReason ?? "")) {
     delete candidate.autoPauseReason;
   }
   const settings = readSettings(candidate.settings);
