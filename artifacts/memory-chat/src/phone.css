@@ -347,7 +347,6 @@
   }
 
   :root main .site-header.site-header-phone,
-  :root .home-intro,
   :root #panel-settings.settings-stage,
   :root main.memory-page.masikov-refined .session-complete-page {
     padding-inline: var(--phone-insets);
