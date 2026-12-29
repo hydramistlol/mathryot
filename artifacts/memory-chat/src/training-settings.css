@@ -714,22 +714,20 @@
   line-height: 18px;
   font-size: 14px;
   font-weight: 600;
-  gap: 0;
+  gap: 3px;
   white-space: nowrap;
   &[data-testid^="practice-table-"] {width: 54px;}
   justify-content: center;
   svg { flex: none; }
-  .lucide-x { margin-inline-end: 3px; transform: translateY(1px); }
-  .lucide-check { margin-inline-start: 5px; opacity: 0; }
+  .lucide-x { transform: translateY(1px); }
   &[aria-pressed="true"] {
     color: var(--ui-training-info);
-    .lucide-check { opacity: 1; }
   }
   @media (max-width: 680px) {
     width: 100%;
     min-width: 0;
     font-size: 12px;
-    .lucide-x { margin-inline-end: 2px; }
+    gap: 2px;
     padding-inline: 2px;
   }
 }

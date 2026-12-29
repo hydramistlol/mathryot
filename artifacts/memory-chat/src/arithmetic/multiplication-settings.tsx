@@ -1,5 +1,4 @@
 import { X } from "lucide-react";
-import { CheckMark } from "../components/check-mark";
 import type { MultiplicationMethodId } from "../lib/arithmetic-generator";
 import {
   multiplicationTableOptions,
@@ -96,7 +95,6 @@ export function MultiplicationSettingsPanel({
               >
                 <X size={13} strokeWidth={3} aria-hidden="true" />
                 <span><span className="sr-only">× </span>{option.label}</span>
-                <CheckMark compact />
               </button>
             );
           })}
@@ -134,7 +132,6 @@ export function MultiplicationSettingsPanel({
               >
                 <X size={13} strokeWidth={3} aria-hidden="true" />
                 <span><span className="sr-only">× </span>{multiplier}</span>
-                <CheckMark compact />
               </button>
             );
           })}
