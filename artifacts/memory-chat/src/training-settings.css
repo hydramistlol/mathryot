@@ -719,6 +719,7 @@
   &[data-testid^="practice-table-"] {width: 54px;}
   justify-content: center;
   svg { flex: none; }
+  .lucide-x { transform: translateY(1px); }
   .lucide-check { opacity: 0; }
   &[aria-pressed="true"] {
     color: var(--ui-training-info);
