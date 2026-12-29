@@ -186,12 +186,28 @@ function permittedLengths(lengths: number[], adaptive: AdaptiveOptions) {
   return lengths.filter((length) => length <= max);
 }
 
-export function needsSecondLength(settings: SettingsState, operation: Operation) {
-  if (operation === "multiplication" && settings.multiplication.multipliers.length) return false;
-  const choice = operation === "addition"
-    ? { mode: settings.addition.digitLengthMode, lengths: settings.addition.digitLengths }
-    : settings.operandLengths[operation];
-  return choice.mode === "different" && permittedLengths(choice.lengths, settings.adaptive[operation]).length < 2;
+export function singleDigitOnly(settings: SettingsState, operation: Operation) {
+  const { enabled, ceiling } = settings.adaptive[operation];
+  return enabled && ceiling === "1-9";
+}
+
+// Preserve the selected lengths for later, when the ceiling allows more digits.
+export function normalizeDigitModes(settings: SettingsState): SettingsState {
+  let next = settings;
+  for (const operation of operations) {
+    if (!singleDigitOnly(settings, operation)) continue;
+    if (operation === "addition") {
+      if (settings.addition.digitLengthMode === "different") {
+        next = { ...next, addition: { ...next.addition, digitLengthMode: "same" } };
+      }
+    } else {
+      const choice = next.operandLengths[operation];
+      if (choice.mode === "different") {
+        next = { ...next, operandLengths: { ...next.operandLengths, [operation]: { ...choice, mode: "same" } } };
+      }
+    }
+  }
+  return next;
 }
 
 export function additionPlaces(settings: SettingsState, addition = settings.addition) {
@@ -376,7 +392,7 @@ export function readSettings(snapshot?: SettingsState): SettingsState {
     if (addition.mode === "custom" && addition.carry === "yes" && !additionPlaces(restored).includes(addition.carryPlace)) {
       addition.carryPlace = "any";
     }
-    return restored;
+    return normalizeDigitModes(restored);
   } catch {
     return initialSettings;
   }
@@ -408,26 +424,4 @@ export function problemSettingsKey(settings: SettingsState) {
 /** Преобразует число секунд в формат М:СС; принимает длительность и возвращает строку таймера. */
 export function formatClock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-export function observeChoiceIndicator(row: HTMLDivElement | null) {
-  const selected = row?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-  if (!row || !selected) return;
-
-  const label = selected.querySelector<HTMLElement>("[data-indicator-label]");
-  const positionIndicator = () => {
-    const labelBounds = label?.getBoundingClientRect();
-    const left = labelBounds ? labelBounds.left - row.getBoundingClientRect().left : selected.offsetLeft;
-    row.style.setProperty("--range-indicator-x", `${left}px`);
-    row.style.setProperty("--range-indicator-y", `${selected.offsetTop}px`);
-    row.style.setProperty("--range-indicator-width", `${labelBounds?.width ?? selected.offsetWidth}px`);
-    row.style.setProperty("--range-indicator-height", `${selected.offsetHeight}px`);
-  };
-
-  positionIndicator();
-  const observer = new ResizeObserver(positionIndicator);
-  observer.observe(row);
-  if (label) observer.observe(label);
-  row.querySelectorAll("button").forEach((button) => observer.observe(button));
-  return () => observer.disconnect();
 }

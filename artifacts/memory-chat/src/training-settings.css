@@ -1,0 +1,740 @@
+/* Общая сетка настроек всех операций */
+:root #panel-settings.arithmetic-settings-layout {
+  --line: 1px solid var(--ui-format-border);
+  --ink: var(--ui-format-text);
+  --muted: var(--ui-format-muted);
+  width: min(var(--container-5xl), 100% - 40px);
+  margin: 0 auto;
+  padding: 0;
+  h1 {
+    font-size: 38px;
+    letter-spacing: -1.5px;
+    line-height: 1.2;
+    margin: 36px 0 26px;
+    font-weight: 600;
+  }
+  .tab-indicator {
+    height: 2px;
+  }
+  .tabs {
+    height: 46px;
+    gap: 6px;
+    justify-content: start;
+    border-bottom: var(--line);
+  }
+  .tabs .tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 16px;
+    color: var(--muted);
+    height: 100%;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 8px 8px 0 0;
+    &.selected {
+      background: var(--ui-bg-selected);
+      color: var(--ink);
+    }
+    &:hover:not(.selected) {
+      background: var(--ui-settings-picker-hover);
+    }
+  }
+  .phone-symbol {
+    display: inline;
+    font-size: 18px;
+  }
+  .selected .phone-symbol,
+  .addition-answer-slot {
+    color: var(--ui-training-info);
+  }
+  .addition-workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 2.06fr) minmax(300px, 1fr);
+    gap: 24px;
+    margin: 24px 0 36px;
+    align-items: start;
+  }
+  .settings-side {
+    grid-column: 2;
+    grid-auto-rows: max-content;
+    max-height: calc(100dvh - 108px);
+    overflow: auto;
+    scrollbar-width: thin;
+    grid-row: 1;
+    position: sticky;
+    top: 16px;
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .preview-host:empty {
+    display: none;
+  }
+  .addition-workbench-controls,
+  .operation-list,
+  .addition-live-preview {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--ui-settings-card-bg);
+    box-shadow: none;
+    border: var(--line);
+    border-radius: 12px;
+    gap: 14px;
+    padding: 18px;
+    margin: 0;
+    width: 100%;
+  }
+  .addition-workbench-controls {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 0;
+    padding: 0;
+    &[inert] {
+      opacity: 0.55;
+    }
+  }
+  .multiplication-panels {
+    display: contents;
+  }
+  .multiplication-panels > .addition-panel:first-child {
+    border-top: var(--line);
+  }
+  .addition-panel {
+    padding: 18px 20px;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    min-width: 0;
+    gap: 14px;
+    &:not(:first-child) {
+      border-top: var(--line);
+    }
+
+  }
+  h2,
+  .addition-preview-heading h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--ink);
+    margin: 0;
+  }
+  h2 svg {
+    color: var(--muted);
+  }
+  .operation-list button {
+    cursor: pointer;
+    &:disabled { cursor: not-allowed; }
+    & > * { cursor: inherit; }
+  }
+  .series-breakdown {
+    border: var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 13px;
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--ink);
+      background: var(--ui-digits-selected-bg);
+      &:hover { background: var(--ui-settings-picker-hover); }
+      &::-webkit-details-marker { display: none; }
+    }
+    summary svg { color: var(--muted); transform: rotate(-90deg); }
+    &[open] summary svg { transform: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      summary { transition: background-color .16s ease; }
+      summary svg { transition: transform .16s ease; }
+    }
+  }
+  .session-launch-modes {
+    list-style: none;
+    margin: 0;
+    padding: 0 12px;
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 0;
+      color: var(--ink);
+      & + li { border-top: var(--line); }
+    }
+    strong { font-weight: 500; color: var(--muted); }
+  }
+  .operation-list > div {
+    display: grid;
+    gap: 7px;
+  }
+  .operation-list button,
+  .multiplication-options button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 7px;
+    border: 1px solid var(--ui-settings-picker-border);
+    background: var(--ui-bg-base);
+    color: var(--muted);
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 13px;
+    &[aria-checked="true"],
+    &[aria-pressed="true"] {
+      background: var(--ui-bg-selected);
+      color: var(--ink);
+      border-color: var(--ui-border-selected-soft);
+    }
+    &:hover:enabled {
+      border-color: var(--ui-training-info);
+    }
+  }
+  .operation-list button:enabled:hover i {
+    background: var(--ui-settings-switch-off-hover);
+  }
+  .operation-list button[aria-checked="true"]:enabled:hover i {
+    background: var(--ui-settings-switch-on-hover);
+  }
+  .operation-list button span:first-child {
+    font-size: 18px;
+    line-height: 1;
+  }
+  .operation-list i {
+    margin-left: auto;
+  }
+  .operation-list i,
+  .multiplication-methods input {
+    margin-block: 0;
+    position: relative;
+    display: block;
+    flex: none;
+    appearance: none;
+    opacity: 1;
+    width: 30px;
+    height: 18px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--ui-switch-track-off);
+    &::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--ui-text-on-accent);
+    }
+  }
+  [aria-checked="true"] i,
+  .multiplication-methods input:checked {
+    background: var(--ui-format-check-fill);
+    &::before {
+      transform: translateX(12px);
+    }
+  }
+  .operation-list button:disabled i {
+    background: var(--ui-settings-switch-locked);
+  }
+  .operation-list small,
+  .multiplication-panels :is(h2, h3) small {
+    margin-left: auto;
+    padding: 3px 6px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 15px;
+    border-radius: 5px;
+    background: var(--ui-settings-preview-label-bg);
+    color: var(--muted);
+  }
+  .addition-live-preview {
+    background: var(--ui-digits-selected-bg);
+    border-color: var(--ui-settings-picker-border);
+  }
+  .addition-live-preview:not([data-pinned]) {
+    position: static;
+    min-height: 0;
+  }
+  .addition-preview-example {
+    background: radial-gradient(circle, var(--ui-format-border) 0.85px, transparent 1px)
+      0 0 / 14px 14px var(--ui-settings-card-bg);
+    border: 1px solid var(--ui-settings-picker-border);
+    border-radius: 10px;
+    min-height: 144px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    margin: 0;
+  }
+  .addition-preview-equation {
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .addition-preview-example .fitted-equation {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+  }
+  .addition-preview-meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+  .addition-preview-meta span {
+    font-size: 11px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    background: var(--ui-settings-preview-label-bg);
+    color: var(--muted);
+  }
+  .addition-choice-row[role="group"],
+  .addition-format-options[role="radiogroup"] {
+    position: relative;
+    display: flex;
+    flex-flow: row wrap;
+    width: fit-content;
+    max-width: 100%;
+    background: var(--ui-bg-base);
+    padding: 3px;
+    border: 1px solid var(--ui-settings-picker-border);
+    border-radius: 8px;
+    gap: 2px;
+    &.addition-preview-variants {
+      width: 100%;
+      margin: 0;
+    }
+    &.addition-preview-variants button {
+      flex: 1;
+      padding-inline: 4px;
+      font-size: 12px;
+    }
+    button,
+    .addition-format-option {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      width: auto;
+      padding: 6px 10px;
+      min-height: 30px;
+      height: auto;
+      line-height: 18px;
+      font-size: 14px;
+      border: 0;
+      border-radius: 5px;
+      color: var(--muted);
+      background: transparent;
+      margin: 0;
+      font-weight: 500;
+      &::after,
+      &::before {
+        display: none;
+      }
+      strong {
+        color: inherit;
+        font: inherit;
+      }
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+      &:has(:focus-visible) {
+        outline: 2px solid var(--ui-focus-ring);
+      }
+      &:hover:enabled,
+      &:has(input:hover) {
+        color: var(--ink);
+        background: var(--ui-settings-picker-hover);
+      }
+      &[aria-pressed="true"],
+      &:has(input:checked) {
+        color: var(--ink);
+        background: var(--ui-picker-option-selected-bg);
+      }
+    }
+  }
+  :is(.addition-format-panel, .arithmetic-regrouping-panel)
+    > h2
+    + :is(.addition-format-options, .addition-choice-row) {
+    margin-top: 14px;
+  }
+  .addition-panel.addition-format-panel,
+  .addition-panel.arithmetic-regrouping-panel {
+    display: block;
+  }
+  .addition-format-panel :is(.addition-custom-fields, .product-task-settings) {
+    margin-top: 14px;
+  }
+  .session-conditions .timer-settings-panel {
+    border-top: var(--line);
+    padding-top: 14px;
+  }
+  .timer-title {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .multiplication-table-heading {
+    justify-content: space-between;
+  }
+  .multiplication-select-all {
+    background: var(--ui-digits-selected-bg);
+    border: var(--line);
+  }
+  .multiplication-select-all:hover {
+    background: var(--ui-settings-picker-hover);
+  }
+  .adaptive-settings-heading h2 {
+    flex: 1;
+  }
+  .addition-custom-fields,
+  .adaptive-settings-ranges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .adaptive-range-trigger,
+  .timer-picker-trigger {
+    min-height: 40px;
+    height: 40px;
+    background: var(--ui-digits-selected-bg);
+    border-color: var(--ui-settings-picker-border);
+    &:hover:enabled {
+      background: var(--ui-settings-picker-hover);
+      border-color: var(--ui-settings-control-border);
+    }
+    border-radius: 7px;
+  }
+  .adaptive-reset-button,
+  .multiplication-select-all {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .multiplication-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .multiplication-methods {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .multiplication-methods .addition-format-option {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    border: var(--line);
+    border-radius: 8px;
+    background: var(--ui-bg-base);
+    cursor: pointer;
+    &:hover {
+      border-color: var(--ui-training-info);
+    }
+    input {
+      cursor: pointer;
+    }
+    strong {
+      font-size: 13px;
+    }
+  }
+  #practice-methods-title span {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .multiplication-methods input::after {
+    display: none;
+  }
+  .practice-group-label {
+    display: flex;
+    width: 100%;
+  }
+  .multiplication-fixed-heading {
+    border-top: var(--line);
+    padding-top: 14px;
+  }
+  .learning-summary {
+    border: var(--line);
+    border-radius: 8px;
+    background: var(--ui-bg-base);
+    padding: 12px;
+  }
+  .learning-summary > div + div {
+    margin-top: -8px;
+    padding-top: 8px;
+    border-top: var(--line);
+  }
+  .learning-summary > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  progress {
+    width: 100%;
+    height: 5px;
+    border: none;
+    appearance: none;
+    background: var(--ui-progress-track);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  progress::-webkit-progress-bar {
+    background: var(--ui-progress-track);
+  }
+  progress::-webkit-progress-value {
+    background: var(--ui-progress-fill);
+  }
+  progress::-moz-progress-bar {
+    background: var(--ui-progress-fill);
+  }
+  .settings-actions {
+    margin-top: auto;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 16px 0;
+  }
+  .settings-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: auto;
+    min-height: 44px;
+    border-radius: 8px;
+    padding: 0 16px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(
+      button,
+      .addition-format-option,
+      .operation-list i,
+      .multiplication-methods input,
+      .addition-workbench-controls
+    ) {
+      transition:
+        color 0.18s,
+        background-color 0.18s,
+        border-color 0.18s,
+        opacity 0.18s;
+    }
+    :is(i, input)::before {
+      transition: transform 0.18s;
+    }
+    .addition-preview-example,
+    .addition-custom-fields,
+    .adaptive-settings-ranges {
+      animation: settings-reveal 0.2s ease-out;
+    }
+  }
+}
+@keyframes settings-reveal {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+}
+@media (max-width: 899px) {
+  :root #panel-settings.arithmetic-settings-layout {
+    .addition-workbench {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .settings-side {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      width: 100%;
+      grid-template-columns: 1fr 1fr;
+    }
+    .addition-panel,
+    .operation-list,
+    .addition-live-preview:not([data-mode="compact"]) {
+      padding: 15px;
+    }
+  }
+}
+@media (max-width: 680px),
+  (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
+  :root #panel-settings.arithmetic-settings-layout {
+    width: 100%;
+    padding-inline: var(--phone-insets);
+    h1 {
+      font-size: clamp(21px, 6vw, 28px);
+      letter-spacing: -0.8px;
+      margin: 20px 0 12px;
+    }
+    .tabs .tab {
+      width: 100%;
+      padding: 0;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .addition-workbench {
+      margin-top: 12px;
+    }
+    .settings-side {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+    .settings-side,
+    .addition-custom-fields,
+    .multiplication-methods {
+      grid-template-columns: 100%;
+      gap: 12px;
+    }
+    .operation-list > div {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .operation-list button {
+      gap: 4px;
+      font-size: 12px;
+      padding: 5px;
+      min-height: 38px;
+    }
+    #practice-methods-title span {
+      display: none;
+    }
+
+    .addition-live-preview[data-mode="compact"] {
+      padding: 0;
+    }
+    .addition-choice-row:not(.multiplication-options) button[aria-pressed],
+    .addition-format-options[role="radiogroup"] .addition-format-option {
+      font-size: 13px;
+      padding: 7px 6px;
+    }
+    .addition-choice-row:is(
+        .session-series-options,
+        .addition-range-options
+      )[role="group"] {
+      display: grid;
+      width: 100%;
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .settings-actions {
+      padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    }
+    .settings-actions button {
+      padding: 0 10px;
+      font-size: 13px;
+      gap: 4px;
+    }
+    .settings-actions .settings-cancel-button {
+      border: var(--line);
+    }
+    .settings-actions svg {
+      display: none;
+    }
+    .multiplication-options {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+    .multiplication-options button {
+      width: 100%;
+      gap: 4px;
+      padding: 6px 1px;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .adaptive-settings-ranges {
+      gap: 8px;
+    }
+    @media (max-width: 359px) {
+      .adaptive-settings-ranges {
+        grid-template-columns: 1fr;
+      }
+      .operation-list {
+        padding: 9px;
+      }
+      .addition-panel {
+        padding: 14px 10px;
+      }
+      h2 {
+        font-size: 14px;
+        gap: 5px;
+      }
+      .operation-list i {
+        scale: 0.9;
+      }
+      .operation-list button {
+        font-size: 11px;
+      }
+    }
+    .addition-preview-example {
+      min-height: 104px;
+    }
+    .addition-live-preview[data-pinned] {
+      position: fixed;
+    }
+  }
+}
+
+:root #panel-settings.arithmetic-settings-layout .multiplication-options button[aria-pressed] {
+  box-sizing: border-box;
+  min-width: 54px;
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 6px 8px;
+  line-height: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 3px;
+  white-space: nowrap;
+  &[data-testid^="practice-table-"] {width: 54px;}
+  justify-content: center;
+  svg { flex: none; }
+  .lucide-check { opacity: 0; }
+  &[aria-pressed="true"] {
+    color: var(--ui-training-info);
+    .lucide-check { opacity: 1; }
+  }
+  @media (max-width: 680px) {
+    width: 100%;
+    min-width: 0;
+    font-size: 12px;
+    gap: 2px;
+    padding-inline: 2px;
+  }
+}
+
+#panel-settings .addition-choice-length[role="group"] button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  background: transparent;
+}

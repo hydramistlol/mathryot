@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   createContext,
   useContext,
@@ -6,12 +7,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye } from "lucide-react";
 import { usePhone } from "../components/phone";
 import FittedEquation from "../components/fitted-equation";
 
-export const previewGap = 8;
+const previewGap = 8;
 export const PreviewContext = createContext({
+  previewHost: null as HTMLDivElement | null,
   locked: false,
   collapsed: false,
   setCollapsed: (_value: boolean) => {},
@@ -27,7 +29,8 @@ export function PreviewCard({
   addition?: boolean;
 }) {
   const phone = usePhone();
-  const { locked, collapsed, setCollapsed } = useContext(PreviewContext);
+  const { previewHost, locked, collapsed, setCollapsed } =
+    useContext(PreviewContext);
   const anchor = useRef<HTMLDivElement>(null);
   const [pinnedHeight, setPinnedHeight] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -70,7 +73,7 @@ export function PreviewCard({
       observer.disconnect();
       window.removeEventListener("scroll", update);
     };
-  }, [phone, locked]);
+  }, [phone, locked, previewHost]);
 
   const floating = phone && pinnedHeight > 0 && !locked;
   const mode = phone && (floating ? !expanded : collapsed) ? "compact" : "full";
@@ -86,7 +89,9 @@ export function PreviewCard({
       {mode === "full" ? (
         <>
           <div className="addition-preview-heading">
-            <h2>{title}</h2>
+            <h2>
+              <Eye size={16} /> {title}
+            </h2>
             {phone && (
               <button
                 className="preview-action"
@@ -117,11 +122,17 @@ export function PreviewCard({
       )}
     </aside>
   );
-  return phone ? (
-    <div ref={anchor} className="phone-preview-anchor" style={{ height: pinnedHeight || undefined }}>
+  if (!previewHost) return null;
+  const content = phone ? (
+    <div
+      ref={anchor}
+      className="phone-preview-anchor"
+      style={{ height: pinnedHeight || undefined }}
+    >
       {card}
     </div>
   ) : (
     card
   );
+  return createPortal(content, previewHost);
 }

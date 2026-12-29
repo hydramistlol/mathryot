@@ -1,3 +1,5 @@
+import { CheckMark } from "./components/check-mark";
+import { usePageTitle } from "./use-page-title";
 import PageSkeleton from "./components/page-skeleton";
 import { useTrainingInput } from "./arithmetic/use-training-input";
 import { usePracticeClock } from "./arithmetic/use-practice-clock";
@@ -8,6 +10,7 @@ import { useProgress } from "./arithmetic/use-progress";
 import "./settings-redesign.css";
 import "./addition-settings-refined.css";
 import "./addition-workbench.css";
+import "./training-settings.css";
 import { useStoredSession } from "./arithmetic/use-stored-session";
 import type { ResultStore } from "./arithmetic/result-store";
 import {
@@ -42,7 +45,7 @@ import { SheetDialog, usePhone } from "./components/phone";
 import SiteHeader from "./components/site-header";
 
 import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleHelp, CircleStop, Pause, Play, Settings, TimerOff, TriangleAlert } from "lucide-react";
+import { CircleHelp, CircleStop, Pause, Play, Settings, TimerOff, TriangleAlert } from "lucide-react";
 import { SessionResults, type ExerciseResult } from "./components/session-results";
 import {
   createGeneratorHistory,
@@ -158,6 +161,11 @@ function ArithmeticSession({
     setPauseState(value);
   }
   const [sessionComplete, setSessionComplete] = useState(restoredPracticeSession?.completed ?? false);
+  usePageTitle(
+    settingsOpen ? "Настройки тренировки" :
+    sessionComplete ? "Результаты тренировки" :
+    paused ? "Тренировка на паузе" : "Тренировка",
+  );
   useEffect(() => {
     if (sessionComplete) window.scrollTo({ top: 0, behavior: "instant" });
   }, [sessionComplete]);
@@ -772,7 +780,7 @@ function ArithmeticSession({
             {isResetNotice ? (
               <TriangleAlert size={17} aria-hidden="true" />
             ) : (
-              <Check size={17} aria-hidden="true" />
+              <CheckMark />
             )}
             {settingsNoticeText[settingsNotice]}
           </span>

@@ -1,12 +1,10 @@
 import { mastery, type Memory } from "../lib/multiplication-memory";
-import { SettingsInfo } from "../components/settings-info";
 import { ArrowRight, ChevronDown, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Sheet, SheetDialog, usePhone } from "../components/phone";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import {
   adaptiveRanges,
-  adaptiveRangeLabel,
   type AdaptiveOptions,
   type AdaptiveRange,
 } from "../lib/adaptive-practice";
@@ -69,10 +67,8 @@ function ResetDialog({ operation, current, start, close, confirm }: {
 export function AdaptiveSettings({
   settings,
   selectedAdaptive,
-  highlightedSettingsId,
   hideDigits,
   hasMemoryModes,
-  firstAdaptiveRange,
   operation,
   startTitle,
   resetProgress,
@@ -80,10 +76,8 @@ export function AdaptiveSettings({
 }: {
   settings: SettingsState;
   selectedAdaptive: AdaptiveOptions;
-  highlightedSettingsId: string | null;
   hideDigits: boolean;
   hasMemoryModes: boolean;
-  firstAdaptiveRange?: AdaptiveRange;
   operation: Operation;
   startTitle?: string;
   resetProgress: ResetProgress;
@@ -112,25 +106,13 @@ export function AdaptiveSettings({
   return (
     <section
       id="adaptive-difficulty-settings"
-      className={`addition-panel adaptive-settings${highlightedSettingsId === "adaptive-difficulty-settings" ? " is-highlighted" : ""}`}
+      className="addition-panel adaptive-settings"
       data-enabled={hasMemoryModes || selectedAdaptive.enabled}
       aria-label={title}
     >
       <div className="adaptive-settings-heading">
         <h2 id="adaptive-settings-title" tabIndex={-1}>
           {title}
-          <SettingsInfo title={title}>
-            {!hideDigits && <>
-              <p>Начните со стартовой ступени. Сложность меняется в заданных границах отдельно для каждой операции.</p>
-              {hasMemoryModes && <p>Границы влияют только на длину первого числа в примерах с фиксированным множителем.</p>}
-              <p>После 7 зачётов из последних 8 заданий начинается проверка следующей ступени. Для перехода нужны 2 зачёта из 3.</p>
-              <p>Медленный ответ может быть верным, но не пойти в зачёт. Иногда появляются задания предыдущей ступени для повторения.</p>
-              <p>При трёх ошибках в последних шести заданиях сложность снижается, если доступна ступень ниже.</p>
-            </>}
-            {hasMemoryModes && settings.multiplication.tables.length > 0 && <p>Таблица всегда подстраивается под ваши ответы. Каждый пример отслеживается отдельно. Для освоения решите его верно пять раз подряд без подсказки. Процент учитывает и неполные серии верных ответов. Ошибка обнуляет серию только для этого примера.</p>}
-            {hasMemoryModes && settings.multiplication.methods.length > 0 && <p>Особые приёмы тренируются отдельно на двузначных числах. Для освоения нужны 7 верных ответов из 8.</p>}
-            <p>Прогресс сохраняется между тренировками. Сброс вступает в силу после сохранения настроек.</p>
-          </SettingsInfo>
         </h2>
         {!hideDigits && <button
           type="button"
@@ -189,11 +171,6 @@ export function AdaptiveSettings({
               );
             })}
           </div>
-          {firstAdaptiveRange && firstAdaptiveRange !== selectedAdaptive.start && (
-            <p className="addition-panel-hint">
-              Первый доступный диапазон для выбранных форматов — {adaptiveRangeLabel(firstAdaptiveRange)}.
-            </p>
-          )}
         </>
       )}
       {hasMemoryModes && (
@@ -203,6 +180,7 @@ export function AdaptiveSettings({
             <div>
               <span>{table.title}</span>
               <strong>{table.value} · {table.percent}%</strong>
+              <progress aria-label={table.title} value={table.percent} max={100} />
             </div>
           )}
           {settings.multiplication.methods.map(method => {

@@ -119,13 +119,23 @@
 .problems-answer-row input {
   min-width: 0;
   flex: 1;
-  border: 1px solid var(--ui-border-default);
+  border: 1px solid var(--ui-input-border);
   border-radius: 8px;
   padding: 8px 12px;
   color: var(--ui-text-primary);
   background: var(--ui-bg-surface);
   font-size: 1rem;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .problems-answer-row input { transition: border-color 160ms ease-out; }
+}
+
+@media (hover: hover) {
+  .problems-answer-row input:hover { border-color: var(--ui-text-secondary); }
+}
+
+.problems-answer-row input:focus { border-color: var(--ui-accent-tab); }
 
 .problems-primary { background: light-dark(var(--ui-accent-action), var(--ui-bg-surface)); color: light-dark(var(--ui-text-on-accent), var(--ui-text-primary)); font-weight: 600; }
 .problems-primary:hover { background: light-dark(var(--ui-accent-action-hover), var(--ui-bg-hover)); }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { descriptions, comingSoonItems, hasTraining } from "../pages/catalog-data";
+import { descriptions, hasTraining } from "../pages/catalog-data";
 import SiteHeader from "./site-header";
 import "../pages/math-categories.css";
 import "./page-skeleton.css";
@@ -31,7 +31,7 @@ export default function PageSkeleton() {
               {hasTraining() && <div className="phone-resume" />}
               <div className="math-categories-grid pointer-events-none">
                 {Object.values(descriptions).map(description => (
-                  <div key={description} className="math-category-card math-category-card-active">
+                  <div key={description} className="math-category-card">
                     <span className="math-category-card-mark relative"><Skeleton className="absolute inset-0" /></span>
                     <span className="math-category-card-title relative w-1/3">
                       <span className="invisible">А</span><Skeleton className="absolute inset-x-0 inset-y-1" />
@@ -40,11 +40,6 @@ export default function PageSkeleton() {
                       <span className="invisible">{description}</span>
                       <Skeleton className="absolute inset-x-0 top-1 bottom-1" />
                     </span>
-                  </div>
-                ))}
-                {comingSoonItems.map(key => (
-                  <div key={key} className="math-category-card math-category-card-soon">
-                    <Skeleton className="h-4 w-16" />
                   </div>
                 ))}
               </div>

@@ -5,8 +5,6 @@ export function hasTraining() {
   } catch { return false; }
 }
 
-export const comingSoonItems = ["soon-two", "soon-three"];
-
 export const descriptions = {
   arithmetic: "Сложение, вычитание, умножение и деление",
   tasks: "Нестандартные и олимпиадные задачи",

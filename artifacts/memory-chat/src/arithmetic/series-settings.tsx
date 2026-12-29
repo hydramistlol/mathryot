@@ -1,13 +1,12 @@
-import { SettingsInfo } from "../components/settings-info";
+import { ChevronDown } from "lucide-react";
 import { Sheet, usePhone } from "../components/phone";
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState } from "react";
 import type { Operation } from "../lib/arithmetic-generator";
 import {
   operationNames,
   operations,
   makeSeriesPlan,
   getSeriesProgress,
-  observeChoiceIndicator,
   type SeriesLength,
   type SettingsState,
 } from "./settings";
@@ -36,9 +35,7 @@ export function SeriesSettings({
   restartSeriesFromSettings: () => void;
 }) {
   const [confirmSeriesRestart, setConfirmSeriesRestart] = useState(false);
-  const seriesChoicesRef = useRef<HTMLDivElement>(null);
   const selectedSeriesLength = settings.seriesEnabled ? settings.seriesLengths[selectedTab] : null;
-  useLayoutEffect(() => observeChoiceIndicator(seriesChoicesRef.current), [selectedSeriesLength, selectedTab]);
 
   const phone = usePhone();
   const draftPlan = makeSeriesPlan(settings);
@@ -71,7 +68,7 @@ export function SeriesSettings({
   return (
     <>
       <section
-        className="session-series-settings addition-panel"
+        className="session-series-settings"
         aria-labelledby="session-series-title"
         data-testid="session-series-settings"
       >
@@ -79,16 +76,6 @@ export function SeriesSettings({
           <div>
             <h2 id="session-series-title">
               Серия
-              <SettingsInfo title="Серия">
-                <p>
-                  Выберите число примеров для текущей категории. Для других категорий длину серии
-                  можно задать отдельно.
-                </p>
-                <p>
-                  Без лимита действует на все категории. Тренировка продолжается до завершения
-                  вручную. Только в этом режиме доступны подсказки.
-                </p>
-              </SettingsInfo>
             </h2>
           </div>
         </div>
@@ -111,8 +98,7 @@ export function SeriesSettings({
           </p>
         )}
         <div
-          ref={seriesChoicesRef}
-          className="addition-choice-row session-series-options sliding-choice-row"
+          className="addition-choice-row session-series-options"
           role="group"
           aria-label="Количество примеров в серии"
         >
@@ -131,7 +117,7 @@ export function SeriesSettings({
               onClick={() => setSeriesLength(length)}
               data-testid={`session-length-${length ?? "unlimited"}`}
             >
-              <span data-indicator-label>{label}</span>
+              {label}
             </button>
           ))}
         </div>
@@ -140,13 +126,13 @@ export function SeriesSettings({
             {draftPlan.length > 1 && (
               <details className="series-breakdown">
                 <summary>
+                  <ChevronDown size={16} aria-hidden="true" />
                   {draftPlan.length} категории · {draftPlan.reduce((sum, item) => sum + item.length, 0)} примеров
                 </summary>
                 <ol className="session-launch-modes" aria-label="Включённые категории серии">
                   {draftPlan.map(({ operation, length }) => (
                     <li key={operation} data-testid={`series-category-${operation}`}>
                       <span>{operationNames[operation]}</span>
-                      <span aria-hidden="true">·</span>
                       <strong>{length} примеров</strong>
                     </li>
                   ))}

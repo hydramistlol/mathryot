@@ -1,7 +1,8 @@
+import { CheckMark } from "../components/check-mark";
 import { Sheet, usePhone } from "../components/phone";
 import SiteHeader from "../components/site-header";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import { difficultyLabels, mathProblems, type Difficulty } from "../lib/math-problems";
 import "./math-problems.css";
 
@@ -59,7 +60,7 @@ export default function MathProblemsPage() {
           <button key={id} type="button" onClick={() => selectProblem(index)}
             aria-current={position === index ? "step" : undefined}
             aria-label={`Задача ${index + 1}${solved[id] ? ", решена" : ""}`}>
-            {solved[id] ? <Check size={17} aria-hidden="true" /> : index + 1}
+            {solved[id] ? <CheckMark /> : index + 1}
           </button>
         ))}
       </div>

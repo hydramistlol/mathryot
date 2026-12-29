@@ -1,6 +1,6 @@
 import { PreviewCard } from "./preview-card";
 import { type SettingsState } from "./settings";
-import { previewPrompt, AdditionPreviewEquation, PracticeFormatIcon, createStaticPreviewProblem } from "./preview";
+import { formatMathNumber, previewPrompt, AdditionPreviewEquation, createStaticPreviewProblem } from "./preview";
 import { useMemo } from "react";
 import type { ProductOperation, ProductTask } from "../lib/arithmetic-generator";
 
@@ -62,7 +62,6 @@ export function ProductControls({
             checked={productTask === "mixed"}
             onChange={() => updateProductTask(productOperation, "mixed")}
           />
-          <PracticeFormatIcon selected={productTask === "mixed"} />
           <span>
             <strong>Смешанные</strong>
           </span>
@@ -74,7 +73,6 @@ export function ProductControls({
             checked={productTask !== "mixed"}
             onChange={() => updateProductTask(productOperation, "result")}
           />
-          <PracticeFormatIcon selected={productTask !== "mixed"} />
           <span>
             <strong>Свои настройки</strong>
           </span>
@@ -135,6 +133,13 @@ export function ProductControls({
               : "Найдите пропущенный множитель"
         }
       />
+      {productOperation === "multiplication" && previewSettings &&
+        !previewSettings.multiplication.methods.length &&
+        previewSettings.multiplication.multipliers.includes(previewProblem.right) && (
+          <div className="addition-preview-meta">
+            <span>Фиксированный множитель: × {formatMathNumber(previewProblem.right)}</span>
+          </div>
+        )}
     </PreviewCard>
   );
 

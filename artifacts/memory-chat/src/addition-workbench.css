@@ -1,41 +1,3 @@
-.masikov-addition-refined .settings-stage {
-  width: min(1010px, calc(100% - 24px));
-  max-width: 1010px;
-}
-
-.addition-workbench {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, .82fr);
-  gap: 16px;
-  align-items: start;
-  margin-block: 16px 22px;
-  color: var(--ui-text-primary);
-}
-
-.addition-workbench-controls {
-  display: grid;
-  grid-column: 1;
-  grid-row: 1;
-  min-width: 0;
-  gap: 12px;
-}
-
-.addition-panel,
-.addition-live-preview {
-  min-width: 0;
-  padding: 15px;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: 12px;
-  background: var(--ui-bg-surface);
-}
-
-.addition-panel h2,
-.addition-preview-heading h2 {
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 700;
-}
-
 .addition-panel h3 {
   margin: 10px 0 5px;
   color: var(--ui-text-primary);
@@ -72,7 +34,7 @@
   justify-self: start;
 }
 
-.addition-format-option > :is(input, .addition-format-icon, span) {
+.addition-format-option > :is(input, span) {
   cursor: pointer;
 }
 
@@ -165,38 +127,8 @@
   flex: 1 1 auto;
 }
 
-.addition-number-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.addition-number-tiles button {
-  min-height: 48px;
-  padding-inline: 3px;
-  text-align: center;
-}
-
-.addition-number-tiles button strong {
-  font-size: 15px;
-}
-
-.addition-number-tiles small {
-  font-weight: 500;
-}
-
 .addition-panel-hint {
   margin: 7px 0 0;
-}
-
-.addition-live-preview {
-  position: sticky;
-  z-index: 3;
-  top: 10px;
-  grid-column: 2;
-  grid-row: 1;
-  display: grid;
-  gap: 8px;
-  background: var(--ui-bg-surface);
-  box-shadow: 0 5px 18px var(--ui-shadow);
 }
 
 .addition-preview-heading {
@@ -280,59 +212,11 @@
 }
 
 @media (max-width: 760px) {
-  .addition-workbench {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .addition-workbench-controls {
-    grid-row: 2;
-  }
-
-  .addition-live-preview {
-    top: 0;
-    grid-column: 1;
-    gap: 5px;
-    padding: 9px;
-  }
-
-  .addition-preview-example {
-    padding: 4px 6px;
-  }
-
   .addition-preview-equation {
     height: 42px;
     font-size: 30px;
   }
 
-  .addition-panel {
-    padding: 11px;
-  }
-
-  .addition-custom-fields {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1px;
-  }
-}
-
-@media (max-width: 355px) {
-  .addition-number-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-height: 560px) {
-  .addition-live-preview {
-    position: static;
-  }
-}
-
-.masikov-addition-refined .addition-enable-row {
-  min-height: 44px;
-  margin-top: 12px;
-  padding-inline: 12px;
-  border-radius: 9px;
-  background: var(--ui-bg-surface);
 }
 
 .addition-choice-row.session-series-options {
@@ -345,26 +229,12 @@
   overflow-wrap: anywhere;
 }
 
-.session-launch-modes button:disabled {
-  cursor: default;
-}
-
 @container (max-width: 430px) {
   .addition-choice-row.session-series-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.session-launch-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.session-launch-modes li,
 .addition-preview-meta {
   display: flex;
   flex-wrap: wrap;
@@ -405,24 +275,6 @@
 
 .session-series-plan h3 {
   margin: 0;
-}
-
-.session-launch-modes {
-  counter-reset: series-stage;
-}
-
-.session-launch-modes li {
-  align-items: center;
-  counter-increment: series-stage;
-}
-
-.session-launch-modes li::before {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--ui-bg-elevated);
-  color: var(--ui-text-primary);
-  font-variant-numeric: tabular-nums;
-  content: counter(series-stage);
 }
 
 .session-series-resume {
@@ -613,10 +465,6 @@
   transition: background-color .14s ease, color .14s ease;
 }
 
-.adaptive-range-menu .adaptive-range-option + .adaptive-range-option {
-  margin-block-start: 3px;
-}
-
 .adaptive-range-option > span:first-child {
   position: absolute;
   inset-inline-end: 11px;
@@ -624,10 +472,6 @@
   place-items: center;
 }
 
-.adaptive-range-option svg {
-  width: 15px;
-  height: 15px;
-}
 
 .adaptive-settings .adaptive-reset-button:disabled {
   border-color: var(--ui-border-subtle);
@@ -657,35 +501,6 @@
   border: 0;
   background: var(--ui-bg-base);
   box-shadow: none;
-}
-
-.arithmetic-settings-layout :is(.addition-workbench, .addition-workbench-controls) {
-  gap: calc(var(--spacing) * 6);
-}
-
-@media (min-width: 761px) {
-  .arithmetic-settings-layout .addition-workbench {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
-}
-
-.arithmetic-settings-layout :is(.addition-workbench-controls > .addition-panel, .multiplication-panels > .addition-panel, .addition-live-preview) {
-  padding: calc(var(--spacing) * 6);
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--ui-bg-surface);
-  box-shadow: none;
-}
-
-.arithmetic-settings-layout .multiplication-panels {
-  gap: calc(var(--spacing) * 6);
-}
-
-.arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading) > h2 {
-  margin-bottom: calc(var(--spacing) * 4);
-  color: var(--ui-text-primary);
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-semibold);
 }
 
 .arithmetic-settings-layout :is(.addition-format-option small, .addition-panel-hint) {
@@ -757,7 +572,7 @@
   font-size: var(--text-sm);
 }
 
-.masikov-addition-refined .arithmetic-settings-layout :is(.settings-actions, .addition-enable-row) {
+.masikov-addition-refined .arithmetic-settings-layout .settings-actions {
   background: var(--ui-bg-base);
 }
 
@@ -767,16 +582,10 @@
   color: var(--ui-text-primary);
 }
 
-@media (max-width: 760px) {
-  .arithmetic-settings-layout .addition-live-preview {
-    position: static;
-  }
-}
-
 .arithmetic-settings-layout .arithmetic-setting-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 200px);
-  align-items: start;
+  align-items: center;
   gap: calc(var(--spacing) * 4);
 }
 
@@ -865,20 +674,6 @@
   font-weight: var(--font-weight-medium);
 }
 
-.arithmetic-settings-layout .session-launch-modes li {
-  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--ui-bg-surface);
-  box-shadow: 0 1px 3px var(--ui-shadow);
-}
-
-.arithmetic-settings-layout .session-launch-modes li::before {
-  padding: 0;
-  background: transparent;
-  color: inherit;
-}
-
 .masikov-refined .arithmetic-settings-layout .settings-actions {
   position: sticky;
   bottom: 0;
@@ -914,102 +709,9 @@
   background: var(--ui-bg-elevated);
 }
 
-.addition-format-icon {
-  display: none;
-}
-
-/* Keep the preview in reading order on small screens and alongside the settings on desktop. */
-.arithmetic-settings-layout .addition-workbench {
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-}
-
-.arithmetic-settings-layout .addition-workbench-controls {
-  display: contents;
-}
-
-.arithmetic-settings-layout .addition-workbench > .addition-workbench-controls > * {
-  grid-column: 1;
-  grid-row: auto;
-  min-width: 0;
-}
-
-.arithmetic-settings-layout .addition-live-preview {
-  position: static;
-}
-
-@media (min-width: 900px) {
-  .arithmetic-settings-layout {
-    --preview-width: 340px;
-    --settings-gap: calc(var(--spacing) * 6);
-    --category-height: 46px;
-  }
-
-  .arithmetic-settings-layout .addition-workbench {
-    grid-template-columns: minmax(0, 1fr) var(--preview-width);
-    gap: var(--settings-gap);
-  }
-
-  #panel-settings .addition-enable-row {
-    margin-right: calc(var(--preview-width) + var(--settings-gap));
-    margin-bottom: var(--settings-gap);
-    min-height: var(--category-height);
-  }
-
-  .arithmetic-settings-layout .addition-workbench > .addition-workbench-controls > .addition-live-preview {
-    position: sticky;
-    grid-column: 2;
-    grid-row: 1 / span 5;
-    margin-top: calc(-1 * (var(--category-height) + var(--settings-gap)));
-    align-self: start;
-  }
-}
-
-:root[data-theme] .masikov-refined .arithmetic-settings-layout {
-  width: min(var(--container-5xl), calc(100% - 40px));
-  padding: 0;
-}
-
-:root[data-theme] .arithmetic-settings-layout > .tabs {
-  height: 44px;
-  gap: 24px;
-  justify-content: flex-start;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--ui-settings-control-border);
-}
-
-:root[data-theme] .arithmetic-settings-layout .tabs .tab {
-  flex: none;
-  height: 44px;
-  padding: 0;
-  color: var(--ui-text-secondary);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
-:root[data-theme] .arithmetic-settings-layout .tabs .tab:is(.selected, :hover) {
-  color: var(--ui-format-text);
-  background: transparent;
-}
-
 :root[data-theme] .arithmetic-settings-layout .tabs .tab-indicator {
   bottom: 0;
   background: var(--ui-format-check-fill);
-}
-
-:root[data-theme] .masikov-refined .arithmetic-settings-layout .addition-enable-row {
-  min-height: 44px;
-  margin: 12px 0 16px;
-  padding: 0 12px;
-  border: 1px solid var(--ui-settings-control-border);
-  border-radius: 8px;
-  background: var(--ui-settings-card-bg);
-  color: var(--ui-format-text);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
 }
 
 :root[data-theme] .arithmetic-settings-layout button.switch {
@@ -1063,22 +765,6 @@
   background: var(--ui-text-secondary);
 }
 
-:root[data-theme] .arithmetic-settings-layout :is(.addition-panel, .addition-live-preview) {
-  padding: 24px;
-  border: 1px solid var(--ui-format-border);
-  border-radius: 12px;
-  background: var(--ui-settings-card-bg);
-  color: var(--ui-format-text);
-}
-
-:root[data-theme] .arithmetic-settings-layout :is(.addition-panel, .addition-preview-heading, .session-series-heading > div, .adaptive-settings-heading, .practice-section-heading > div, .multiplication-table-heading > div) > h2 {
-  margin: 0 0 16px;
-  color: var(--ui-format-text);
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-}
-
 :root[data-theme] .arithmetic-settings-layout :is(.addition-panel h3, .adaptive-range-field label) {
   margin: 0 0 6px;
   color: var(--ui-text-secondary);
@@ -1125,9 +811,7 @@
   color: var(--ui-format-text);
 }
 
-:root[data-theme] .arithmetic-settings-layout :is(.task-variant-tabs, .arithmetic-operand-tabs, .addition-choice-length, .addition-range-options, .addition-number-tiles, .arithmetic-regrouping-panel .addition-choice-row, .session-series-options) button[aria-pressed="true"] {
-  box-shadow: inset 0 -2px var(--ui-format-check-fill);
-}
+
 
 :root[data-theme] .arithmetic-settings-layout .addition-format-options {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1141,27 +825,6 @@
   border: 0;
   background: transparent;
   color: var(--ui-text-secondary);
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-format-option input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-format-option:not(:has(.addition-format-icon)) input {
-  position: static;
-  width: 16px;
-  height: 16px;
-  opacity: 1;
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-format-icon {
-  display: block;
-  flex: none;
-  margin-top: 3px;
-  color: var(--ui-format-field-label);
 }
 
 :root[data-theme] .arithmetic-settings-layout .addition-format-option > span {
@@ -1202,21 +865,6 @@
 
 :root[data-theme] .arithmetic-settings-layout .arithmetic-regrouping-panel > h3 {
   margin-top: 16px;
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-live-preview {
-  gap: 0;
-  background: var(--ui-settings-preview-bg);
-  border-color: var(--ui-settings-preview-border);
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants:has(button:nth-child(3)) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 :root[data-theme] .arithmetic-settings-layout .addition-live-preview .addition-preview-variants button[aria-pressed] {
@@ -1293,7 +941,7 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout .arithmetic-setting-row .timer-title {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 16px;
   line-height: 22px;
 }
@@ -1321,6 +969,17 @@
   height: 16px;
 }
 
+.session-conditions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.session-conditions .timer-settings-panel {
+  border-top: 1px solid var(--ui-format-border);
+  padding-top: 16px;
+}
+
 :root[data-theme] .arithmetic-settings-layout .session-series-settings {
   gap: 0;
 }
@@ -1340,31 +999,6 @@
 
 :root[data-theme] .arithmetic-settings-layout .session-series-plan h3 {
   margin: 0;
-}
-
-:root[data-theme] .arithmetic-settings-layout .session-launch-modes li {
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--ui-format-border);
-  border-radius: 6px;
-  background: var(--ui-digits-selected-bg);
-  box-shadow: none;
-  color: var(--ui-format-muted);
-  font-size: 13px;
-  line-height: 19px;
-  font-weight: 400;
-}
-
-:root[data-theme] .arithmetic-settings-layout .session-launch-modes li > span:first-child {
-  color: var(--ui-format-text);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
-:root[data-theme] .arithmetic-settings-layout .session-launch-modes strong {
-  color: var(--ui-text-secondary);
-  font-weight: 500;
 }
 
 :root[data-theme] .arithmetic-settings-layout .adaptive-settings {
@@ -1489,14 +1123,6 @@
 }
 
 @media (max-width: 600px) {
-  :root[data-theme] .masikov-refined .arithmetic-settings-layout {
-    width: calc(100% - 32px);
-  }
-
-  :root[data-theme] .arithmetic-settings-layout :is(.addition-panel, .addition-live-preview) {
-    padding: 16px;
-  }
-
   :root[data-theme] .arithmetic-settings-layout :is(.addition-format-options, .addition-custom-fields, .adaptive-settings-ranges, .arithmetic-setting-row) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1531,49 +1157,41 @@
   container: arithmetic-digit-options / inline-size;
 }
 
-:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles {
+:root #panel-settings.arithmetic-settings-layout .addition-number-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: 440px;
-  margin-top: 16px;
   gap: 8px;
-}
-
-@container arithmetic-digit-options (width < 360px) {
-  :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles {
+  margin-top: 14px;
+  @container arithmetic-digit-options (width < 500px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-:root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles button[aria-pressed] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  place-content: center;
-  justify-items: center;
-  min-width: 0;
-  height: 60px;
-  padding-inline: 8px;
-  gap: 4px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-:root[data-theme] .arithmetic-settings-themed .addition-number-tiles button strong {
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 600;
-}
-
-:root[data-theme] .arithmetic-settings-themed .addition-number-tiles button small {
-  color: var(--ui-format-muted);
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-:root[data-theme] .arithmetic-settings-themed .addition-number-tiles button[aria-pressed="true"] small {
-  color: var(--ui-text-secondary);
+  button[aria-pressed] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    height: auto;
+    min-height: 58px;
+    justify-items: start;
+    cursor: pointer;
+    text-align: left;
+    align-items: center;
+    gap: 3px;
+    padding: 9px 10px;
+    border: 1px solid var(--ui-settings-picker-border);
+    border-radius: 8px;
+    background: var(--ui-bg-base);
+    color: var(--ui-format-text);
+    strong {font: 600 13px/18px Inter,sans-serif}
+    small {grid-row: 2; grid-column: 1 / -1; font-size: 12px; line-height: 17px; color: var(--ui-format-muted)}
+    svg {opacity: 0; color: var(--ui-training-info)}
+    &[aria-pressed="true"] {
+      background: var(--ui-bg-selected);
+      border-color: var(--ui-border-selected-soft);
+      svg {opacity: 1}
+      small {color: var(--ui-text-secondary)}
+    }
+    &:enabled:hover {border-color: var(--ui-format-check-fill)}
+    &:disabled {opacity: 1; cursor: not-allowed}
+  }
 }
 
 :root[data-theme] .arithmetic-settings-themed .addition-digits-panel .addition-number-tiles + .addition-panel-hint {
@@ -1667,6 +1285,10 @@
   max-width: 100%;
 }
 
+:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option + .adaptive-range-option {
+  margin-top: 4px;
+}
+
 :root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option {
   box-sizing: border-box;
   display: grid;
@@ -1700,10 +1322,6 @@
   background: var(--ui-settings-picker-selected);
 }
 
-:root[data-theme] .arithmetic-settings-range-menu .adaptive-range-option svg {
-  width: 16px;
-  height: 16px;
-}
 
 :root[data-theme] .arithmetic-settings-page {
   --arithmetic-settings-content-width: min(var(--container-5xl), calc(100% - 40px));
@@ -1714,38 +1332,10 @@
   margin-top: 20px;
 }
 
-@media (hover: hover) {
-
-  :root[data-theme] .arithmetic-settings-themed .addition-enable-row .switch[aria-checked="false"]:hover:not(:disabled)::before {
-    background: var(--ui-settings-switch-off-hover);
-  }
-
-  :root[data-theme] .arithmetic-settings-themed .addition-enable-row .switch[aria-checked="true"]:hover:not(:disabled)::before {
-    background: var(--ui-settings-switch-on-hover);
-  }
-}
-
 :root[data-theme] .arithmetic-settings-page .arithmetic-settings-themed > .tabs {
   margin-top: 0;
   border-bottom: 0;
   box-shadow: inset 0 -1px var(--ui-settings-picker-border);
-}
-
-:root[data-theme] .masikov-refined .arithmetic-settings-themed .addition-enable-row {
-  border-color: var(--ui-settings-picker-border);
-  cursor: default;
-}
-
-:root[data-theme] .arithmetic-settings-themed .addition-live-preview {
-  background: var(--ui-digits-selected-bg);
-  border-color: var(--ui-settings-picker-border);
-  box-shadow: none;
-}
-
-/* Operation previews normally have an inset equation panel. These settings use one surface. */
-:root[data-theme] .arithmetic-settings-themed .operation-workbench .fitted-equation {
-  border: 0;
-  background: transparent;
 }
 
 :root[data-theme] .arithmetic-settings-themed .addition-live-preview .addition-preview-meta {
@@ -1772,21 +1362,6 @@
 
 :root[data-theme] .arithmetic-settings-themed .product-task-settings {
   margin-top: 24px;
-}
-
-:is(#number-digit-settings, #adaptive-difficulty-settings) {
-  transition: border-color 400ms ease-out;
-}
-
-:root[data-theme] .arithmetic-settings-layout :is(#number-digit-settings, #adaptive-difficulty-settings).is-highlighted {
-  transition-duration: 200ms;
-  border-color: color-mix(in srgb, var(--ui-format-check-fill) 45%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :is(#number-digit-settings, #adaptive-difficulty-settings) {
-    transition: none;
-  }
 }
 
 :root[data-theme] .arithmetic-settings-themed .multiplication-panels .practice-section-heading {
@@ -1847,31 +1422,6 @@
 
 :root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option:is(:has(input:checked), :hover:not(:has(input:disabled))) strong {
   color: var(--ui-format-text);
-}
-
-:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"] {
-  margin: 3px 0 0;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--ui-format-field-label);
-  border-radius: 4px;
-  background: var(--ui-digits-selected-bg);
-}
-
-:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"]:checked {
-  border-color: var(--ui-format-check-fill);
-  background: var(--ui-format-check-fill);
-  color: var(--ui-text-on-accent);
-}
-
-:root[data-theme] .arithmetic-settings-themed .multiplication-methods .addition-format-option > input[type="checkbox"]:checked::after {
-  width: 10px;
-  height: 8px;
-  margin: 0;
-  border: 0;
-  background: currentColor;
-  clip-path: polygon(0 53%, 15% 34%, 39% 64%, 85% 0, 100% 18%, 39% 100%);
-  transform: none;
 }
 
 :root[data-theme] .arithmetic-settings-themed .multiplication-table-heading {
@@ -1989,18 +1539,6 @@
   }
 }
 
-:root[data-theme] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled {
-  opacity: 1;
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::before {
-  background: var(--ui-settings-switch-locked);
-}
-
-:root[data-theme] .arithmetic-settings-layout .addition-enable-row .switch[aria-checked="true"]:disabled::after {
-  background: light-dark(var(--ui-text-on-accent), var(--ui-format-text));
-}
-
 :root[data-theme] .arithmetic-settings-layout .adaptive-settings-heading {
   min-height: 44px;
   align-items: center;
@@ -2091,10 +1629,6 @@ main.arithmetic-settings-page.masikov-addition-refined {
   padding-bottom: 0;
 }
 
-#panel-settings > .addition-workbench {
-  margin-bottom: 24px;
-}
-
 /* Продлеваем фон и разделитель до краёв экрана без расширения контейнера кнопок. */
 #panel-settings .settings-actions::before,
 #panel-settings .settings-actions::after {
@@ -2113,42 +1647,4 @@ main.arithmetic-settings-page.masikov-addition-refined {
   height: 1px;
   background: var(--ui-header-divider);
   box-shadow: 0 0 0 100vw var(--ui-header-divider);
-}
-
-:root[data-theme] .arithmetic-settings-layout .adaptive-settings-link {
-  display: flex;
-  width: fit-content;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  color: var(--ui-format-muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  text-decoration: none;
-}
-
-.adaptive-settings-link svg {
-  flex: none;
-}
-
-:root[data-theme] .arithmetic-settings-layout .adaptive-settings-link:is(:hover, :focus-visible) {
-  color: var(--ui-format-text);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .adaptive-settings-link {
-    transition: color 160ms ease-out;
-  }
-}
-
-#panel-settings .addition-workbench[aria-disabled="true"] {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  #panel-settings .addition-workbench {
-    transition: opacity 200ms ease-out;
-  }
 }

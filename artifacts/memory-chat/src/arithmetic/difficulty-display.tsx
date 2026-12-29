@@ -1,3 +1,4 @@
+import "../components/settings-info.css";
 import { type SettingsState, operationNames, operations } from "./settings";
 import { Info, CircleCheck, Layers, RotateCcw, Sparkles } from "lucide-react";
 import { Sheet } from "../components/phone";

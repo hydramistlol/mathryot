@@ -64,16 +64,6 @@
   outline-offset: 2px;
 }
 
-.theme-fallback {
-  position: relative;
-}
-
-.theme-fallback-toggle {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-
 :root.theme-changing :where(*:not(.theme-icons svg), *::before, *::after) {
   transition-duration: 0s !important;
 }

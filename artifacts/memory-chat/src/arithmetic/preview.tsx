@@ -1,6 +1,5 @@
 import { PreviewCard } from "./preview-card";
 import { useMemo, useState, type ReactNode } from "react";
-import { Circle } from "lucide-react";
 import FittedEquation from "../components/fitted-equation";
 import { createStaticAdditionPreview } from "../lib/addition-preview";
 import { operationSymbols, rangeOptions, restrictToOperation, type SettingsState } from "./settings";
@@ -164,24 +163,6 @@ export function AdditionPreviewEquation({ problem, task }: { problem: Problem; t
         </div>
       </FittedEquation>
     </div>
-  );
-}
-
-export function PracticeFormatIcon({ selected }: { selected: boolean }) {
-  return selected ? (
-    <svg className="addition-format-icon" width={16} height={16} viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx={12} cy={12} r={11} fill="var(--ui-format-check-fill)" />
-      <path
-        d="m7.4 12 3 3 6.2-6.2"
-        fill="none"
-        stroke="var(--ui-text-on-accent)"
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ) : (
-    <Circle className="addition-format-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
   );
 }
 

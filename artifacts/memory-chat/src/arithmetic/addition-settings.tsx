@@ -1,44 +1,30 @@
-import { type SettingsState, rangeOptions, additionPlaces, observeChoiceIndicator } from "./settings";
-import { AdditionSettingsPreview, PracticeFormatIcon } from "./preview";
+import { DigitOptions } from "./digit-options";
+import { type SettingsState, singleDigitOnly, additionPlaces } from "./settings";
+import { AdditionSettingsPreview } from "./preview";
 import { ChevronDown } from "lucide-react";
 import { Sheet, usePhone } from "../components/phone";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { additionCarryPlaceOptions } from "../lib/arithmetic-generator";
 import type { AdditionSettings } from "../lib/arithmetic-generator";
 
 export function AdditionControls({
   settings,
   previewSettings,
+  adaptiveSettings,
   rangeChoices,
   additionCarryPlaceNotice,
   updateAdditionSettings,
 }: {
   settings: SettingsState;
+  adaptiveSettings: React.ReactNode;
   previewSettings: (SettingsState & { adaptiveDigits?: number }) | null;
   rangeChoices: React.ReactNode;
   additionCarryPlaceNotice: string;
   updateAdditionSettings: (update: Partial<AdditionSettings>) => void;
 }) {
   const currentRange = settings.ranges.addition;
-  function toggleAdditionDigitLength(digits: number) {
-    const selected = settings.addition.digitLengths.includes(digits);
-    if (selected && settings.addition.digitLengths.length <= 2) return;
-    const digitLengths = selected
-      ? settings.addition.digitLengths.filter((value) => value !== digits)
-      : [...settings.addition.digitLengths, digits].sort((left, right) => left - right);
-    updateAdditionSettings({ digitLengths });
-  }
-
   const phone = usePhone();
   const [choosingPlace, setChoosingPlace] = useState(false);
-  const carryChoicesRef = useRef<HTMLDivElement>(null);
-  const carryPlacesRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(
-    () => observeChoiceIndicator(carryChoicesRef.current),
-    [settings.addition.mode, settings.addition.carry],
-  );
-  useLayoutEffect(() => observeChoiceIndicator(carryPlacesRef.current), [currentRange, settings.addition, phone]);
 
   const placeLabel = (place: AdditionSettings["carryPlace"]) =>
     additionCarryPlaceOptions.find(option => option.value === place)?.label ?? "Из любого";
@@ -77,7 +63,6 @@ export function AdditionControls({
                 onChange={() => updateAdditionSettings({ mode })}
                 data-testid={`radio-addition-${mode}`}
               />
-              <PracticeFormatIcon selected={settings.addition.mode === mode} />
               <span>
                 <strong>{label}</strong>
               </span>
@@ -138,6 +123,7 @@ export function AdditionControls({
       {previewSettings && (
         <AdditionSettingsPreview adaptiveDigits={previewSettings.adaptiveDigits} range={previewSettings.ranges.addition} addition={previewSettings.addition} />
       )}
+      {adaptiveSettings}
       <section className="addition-panel addition-digits-panel" aria-labelledby="addition-numbers-title">
         <h2 id="addition-numbers-title">Разрядность чисел</h2>
         <div
@@ -154,6 +140,7 @@ export function AdditionControls({
             <button
               key={digitLengthMode}
               type="button"
+              disabled={digitLengthMode === "different" && singleDigitOnly(settings, "addition")}
               aria-pressed={settings.addition.digitLengthMode === digitLengthMode}
               onClick={() => updateAdditionSettings({ digitLengthMode })}
               data-testid={`addition-digit-length-${digitLengthMode}`}
@@ -163,28 +150,8 @@ export function AdditionControls({
           ))}
         </div>
         {settings.addition.digitLengthMode === "different" ? (
-          <>
-            <div className="addition-number-tiles" role="group" aria-label="Допустимые разрядности">
-              {rangeOptions.slice(0, 4).map((option, index) => {
-                const digits = index + 1;
-                const selected = settings.addition.digitLengths.includes(digits);
-                return (
-                  <button
-                    key={digits}
-                    type="button"
-                    aria-pressed={selected}
-                    disabled={selected && settings.addition.digitLengths.length <= 2}
-                    onClick={() => toggleAdditionDigitLength(digits)}
-                    data-testid={`addition-digit-length-${digits}`}
-                    aria-label={`${digits} ${digits === 1 ? "разряд" : "разряда"}`}
-                  >
-                    <strong>{digits}</strong>
-                    <small>{option.display}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+          <DigitOptions operation="addition" lengths={settings.addition.digitLengths}
+            onChange={digitLengths => updateAdditionSettings({ digitLengths })} />
         ) : rangeChoices}
       </section>
 
@@ -194,8 +161,7 @@ export function AdditionControls({
             Перенос между разрядами
           </h2>
           <div
-            ref={carryChoicesRef}
-            className="addition-choice-row addition-choice-cards sliding-choice-row"
+            className="addition-choice-row addition-choice-cards"
             role="group"
             aria-label="Перенос между разрядами"
           >
@@ -236,7 +202,7 @@ export function AdditionControls({
               ) : (
                 <>
                   <h3>Из какого разряда</h3>
-                  <div ref={carryPlacesRef} className="addition-choice-row sliding-choice-row"
+                  <div className="addition-choice-row"
                     role="group" aria-label="Разряд переноса">
                     {placeButtons}
                   </div>

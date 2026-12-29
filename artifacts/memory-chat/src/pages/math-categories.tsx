@@ -1,7 +1,8 @@
-import { ArrowRight, Calculator, LockKeyhole, Puzzle } from "lucide-react";
+import { usePageTitle } from "../use-page-title";
+import { ArrowRight, Calculator, Puzzle } from "lucide-react";
 import { Link } from "wouter";
 import SiteHeader from "../components/site-header";
-import { hasTraining, comingSoonItems, descriptions } from "./catalog-data";
+import { hasTraining, descriptions } from "./catalog-data";
 import "./math-categories.css";
 
 const modes = [
@@ -10,6 +11,7 @@ const modes = [
 ] as const;
 
 export default function MathCategoriesPage() {
+  usePageTitle("Математика");
   return (
     <main className="memory-page masikov-refined math-categories-page">
       <SiteHeader />
@@ -22,7 +24,7 @@ export default function MathCategoriesPage() {
         )}
         <div className="math-categories-grid">
           {modes.map(({ id, title, href, icon: Icon }) => (
-            <Link key={id} className="math-category-card math-category-card-active"
+            <Link key={id} className="math-category-card"
               href={href} data-testid={`link-${id}`}>
               <span className="math-category-card-mark" aria-hidden="true">
                 <Icon size={22} strokeWidth={1.75} />
@@ -31,13 +33,6 @@ export default function MathCategoriesPage() {
               <span className="math-category-card-title">{title}</span>
               <span className="math-category-card-description">{descriptions[id]}</span>
             </Link>
-          ))}
-          {comingSoonItems.map(item => (
-            <button key={item} className="math-category-card math-category-card-soon"
-              type="button" disabled data-testid={`button-${item}`}>
-              <LockKeyhole size={16} aria-hidden="true" />
-              Скоро
-            </button>
           ))}
         </div>
       </section>

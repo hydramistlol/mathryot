@@ -366,7 +366,7 @@ for (const operation of ["addition", "subtraction", "multiplication", "division"
     assert.equal(await id("digit-length-4").getAttribute("aria-pressed"), "true");
     await id("digit-length-3").click();
     assert.ok(await p.getByTestId("button-start").isDisabled());
-    assert.match(await p.getByRole("alert").innerText(), /минимум две разрядности/);
+    assert.equal(await p.locator(".settings-actions [role=alert]").count(), 0);
     await id("digit-length-3").click();
     await p.getByTestId("button-start").click();
     await p.getByTestId("panel-exercise").waitFor();
@@ -731,7 +731,9 @@ for (const mobile of [false, true]) {
     assert.equal(await controls.evaluate(el => el.contains(document.activeElement)), false);
     await p.getByTestId("switch-multiplication").click();
     assert.equal(await table.getAttribute("aria-pressed"), "true");
-    assert.equal(await p.locator(".learning-summary progress").count(), 0);
+    const progress = p.locator(".learning-summary progress");
+    assert.equal(await progress.count(), 1);
+    assert.deepEqual(await progress.evaluate(el => [el.value, el.max]), [0, 100]);
     assert.equal(await p.locator("#adaptive-settings-title").innerText(), "Прогресс обучения");
   });
 }
@@ -940,34 +942,6 @@ test("mobile preview pins, updates and preserves visibility across operations", 
   }
 });
 
-test("adaptive settings highlight waits for delayed scroll and works at page end", async t => {
-  const p = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true });
-  t.after(() => p.close());
-  p.setDefaultTimeout(4500);
-  await p.addInitScript(() => {
-    localStorage["masikov-settings"] = JSON.stringify({ adaptive: { addition: { enabled: true } } });
-  });
-  await p.goto(base + "/math/arithmetic?panel=settings");
-  const link = p.locator(".adaptive-settings-link");
-  const card = p.locator("#adaptive-difficulty-settings");
-  await link.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-  await card.evaluate(el => {
-    el.scrollIntoView = options => setTimeout(() => {
-      delete el.scrollIntoView;
-      el.scrollIntoView(options);
-    }, 180);
-  });
-  await link.tap();
-  const active = p.locator("#adaptive-difficulty-settings.is-highlighted");
-  await active.waitFor();
-  assert.equal(await p.evaluate(() => document.activeElement.id), "adaptive-settings-title");
-  const top = (await card.boundingBox()).y;
-  await active.waitFor({ state: "hidden" });
-  await link.evaluate(el => el.click());
-  await active.waitFor();
-  assert.equal((await card.boundingBox()).y, top);
-});
-
 test("settings keep a draft across tabs and confirm before replacing newer changes", async t => {
   const context = await browser.newContext();
   t.after(() => context.close());
@@ -991,4 +965,36 @@ test("settings keep a draft across tabs and confirm before replacing newer chang
   await p.getByRole("button", { name: "Заменить настройки" }).waitFor();
   await p.locator(".settings-decision").getByRole("button", { name: "Отмена" }).click();
   assert.equal(await other.evaluate(() => JSON.parse(localStorage["masikov-settings"]).enabled.division), true);
+});
+
+test("operation switches and settings buttons work independently on narrow screens", async t => {
+  const p = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true });
+  t.after(() => p.close());
+  await p.goto(base + "/math/arithmetic?panel=settings");
+  const addition = p.getByTestId("switch-addition");
+  const multiply = p.getByTestId("switch-multiplication");
+  const panel = p.getByTestId("tab-multiplication");
+  await addition.waitFor();
+  assert.ok(await addition.isDisabled());
+  const switches = p.locator(".operation-list [role=switch]");
+  assert.equal(await switches.count(), 4);
+  const rows = await switches.evaluateAll(nodes => nodes.map(node => node.offsetTop));
+  assert.equal(rows[0], rows[1]);
+  assert.equal(rows[2], rows[3]);
+  assert.ok(rows[2] > rows[0]);
+  await panel.tap();
+  const controls = p.locator(".addition-workbench-controls");
+  assert.equal(await controls.evaluate(node => node.inert), true);
+  assert.equal(await panel.getAttribute("aria-pressed"), "true");
+  assert.equal(await multiply.isChecked(), false);
+  await multiply.tap();
+  assert.equal(await controls.evaluate(node => node.inert), false);
+  assert.ok(await multiply.isChecked());
+  await addition.tap();
+  assert.equal(await panel.getAttribute("aria-pressed"), "true");
+  assert.ok(await multiply.isDisabled());
+  assert.equal(await addition.isChecked(), false);
+  await p.getByTestId("button-start").tap();
+  await p.waitForFunction(() => JSON.parse(sessionStorage["masikov-active-practice"] ?? "null")?.problem);
+  assert.equal((await snapshot(p)).problem.operation, "multiplication");
 });

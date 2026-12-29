@@ -1,6 +1,6 @@
-import { PreviewContext, previewGap } from "./preview-card";
-import { ArrowDown } from "lucide-react";
-import { operationSymbols } from "./settings";
+import { DigitOptions } from "./digit-options";
+import { PreviewContext } from "./preview-card";
+import { ArrowRight, LayoutGrid } from "lucide-react";
 import { usePhone } from "../components/phone";
 import { TimerSettings } from "./timer-settings";
 import { SeriesSettings } from "./series-settings";
@@ -11,18 +11,18 @@ import {
   type SettingsState,
   getSeriesProgress,
   operationNames,
+  operationSymbols,
   operations,
   tabs,
   rangeOptions,
   normalizeSubtraction,
   subtractionLengths,
   additionPlaces,
-  needsSecondLength,
+  normalizeDigitModes,
+  singleDigitOnly,
   formatRange,
-  observeChoiceIndicator,
 } from "./settings";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { additionCarryPlaceOptions } from "../lib/arithmetic-generator";
 import type {
   AdditionSettings,
@@ -38,7 +38,7 @@ import { SubtractionControls } from "./subtraction-settings";
 import { ProductControls } from "./product-settings";
 export function SettingsScreen({
   settings,
-  setDraftSettings,
+  setDraftSettings: commitDraft,
   selectedTab,
   setSelectedTab,
   productPreviewTask,
@@ -82,6 +82,10 @@ export function SettingsScreen({
   const [additionCarryPlaceNotice, setAdditionCarryPlaceNotice] = useState("");
 
   const [previewCollapsed, setPreviewCollapsed] = useState(true);
+  function setDraftSettings(next: SettingsState) {
+    commitDraft(normalizeDigitModes(next));
+  }
+
   const locked = !settings.enabled[selectedTab];
 
   const selectedAdaptive = settings.adaptive[selectedTab];
@@ -105,13 +109,10 @@ export function SettingsScreen({
   }, [settings, firstLevel, previewPlan]);
 
   const [tabIndicator, setTabIndicator] = useState({ left: 0, width: 0 });
-  const [highlightedSettingsId, setHighlightedSettingsId] = useState<string | null>(null);
 
   const tabsRef = useRef<HTMLDivElement>(null);
   const settingsActionsRef = useRef<HTMLDivElement>(null);
 
-  const settingsHighlightTimerRef = useRef<number | undefined>(undefined);
-  const settingsScrollFrame = useRef(0);
 
   // Выравнивает индикатор активной вкладки после изменения ширины вкладок или окна.
   useLayoutEffect(() => {
@@ -136,15 +137,6 @@ export function SettingsScreen({
       window.removeEventListener("resize", updateIndicator);
     };
   }, [selectedTab]);
-
-  // Удаляет отложенные таймеры при размонтировании, чтобы не обновлять закрытый экран.
-  useEffect(
-    () => () => {
-      if (settingsHighlightTimerRef.current !== undefined) window.clearTimeout(settingsHighlightTimerRef.current);
-      cancelAnimationFrame(settingsScrollFrame.current);
-    },
-    [],
-  );
 
   const currentRange = settings.ranges[selectedTab];
   const currentOperandLengths = selectedTab === "addition" ? null : settings.operandLengths[selectedTab];
@@ -198,62 +190,6 @@ export function SettingsScreen({
       settings,
     );
     setDraftSettings({ ...settings, addition: nextAddition });
-  }
-
-  function clearSettingsHighlight() {
-    cancelAnimationFrame(settingsScrollFrame.current);
-    window.clearTimeout(settingsHighlightTimerRef.current);
-    settingsHighlightTimerRef.current = undefined;
-    setHighlightedSettingsId(null);
-  }
-
-  function navigateToSettingsCard(event: ReactMouseEvent<HTMLAnchorElement>) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-
-    const card = document.getElementById(event.currentTarget.hash.slice(1));
-    const heading = card?.querySelector("h2");
-    if (!card || !heading) return;
-
-    event.preventDefault();
-    clearSettingsHighlight();
-
-    const tabs = tabsRef.current;
-    const inset = tabs && getComputedStyle(tabs).position === "sticky"
-      ? tabs.offsetHeight + (document.querySelector(".phone-preview-anchor") ? 56 + previewGap : 0)
-      : 0;
-    card.style.scrollMarginTop = `${inset + 24}px`;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    // До первого движения кадры с неизменной позицией не означают конец прокрутки.
-    let lastY = window.scrollY;
-    let lastMove = performance.now();
-    const startedAt = lastMove;
-    const waitForScroll = (now: number) => {
-      if (!card.isConnected) return;
-      const y = window.scrollY;
-      if (y !== lastY) {
-        lastY = y;
-        lastMove = now;
-      }
-      const top = card.getBoundingClientRect().top;
-      const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 1;
-      const reached = Math.abs(top - inset - 24) <= 1 || (atEnd && top >= inset);
-      if (!reached || now - lastMove < 80) {
-        if (now - startedAt < 2500) settingsScrollFrame.current = requestAnimationFrame(waitForScroll);
-        return;
-      }
-      const rect = heading.getBoundingClientRect();
-      const bottom = settingsActionsRef.current?.getBoundingClientRect().top ?? window.innerHeight;
-      if (rect.top < inset || rect.bottom > bottom) return;
-      heading.focus({ preventScroll: true });
-      setHighlightedSettingsId(card.id);
-      settingsHighlightTimerRef.current = window.setTimeout(() => {
-        setHighlightedSettingsId(null);
-        settingsHighlightTimerRef.current = undefined;
-      }, 1000);
-    };
-    card.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
-    settingsScrollFrame.current = requestAnimationFrame(waitForScroll);
   }
 
   function updateOperandLengths(operation: OperandOperation, choice: OperandLengths) {
@@ -328,10 +264,8 @@ export function SettingsScreen({
     <AdaptiveSettings
       settings={settings}
       selectedAdaptive={selectedAdaptive}
-      highlightedSettingsId={highlightedSettingsId}
       hideDigits={hideDigits}
       hasMemoryModes={hasMemoryModes}
-      firstAdaptiveRange={firstLevel?.range}
       operation={selectedTab}
       startTitle={firstLevel && previewPlan?.key !== "multiplication:memory" ? levelTitle(firstLevel) : undefined}
       resetProgress={resetProgress}
@@ -339,31 +273,9 @@ export function SettingsScreen({
     />
   );
 
-  const adaptiveRangeHint = (
-    <a className="adaptive-settings-link" href="#adaptive-difficulty-settings" onClick={navigateToSettingsCard}>
-      Настроить адаптивную сложность
-      <ArrowDown size={14} aria-hidden="true" />
-    </a>
-  );
-  const rangeChoicesRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(
-    () => observeChoiceIndicator(rangeChoicesRef.current),
-    [
-      currentRange,
-      currentOperandLengths?.mode,
-      selectedAdaptive.enabled,
-      selectedTab,
-      settings.addition.digitLengthMode,
-    ],
-  );
-
-  const rangeChoices = selectedAdaptive.enabled ? (
-    adaptiveRangeHint
-  ) : (
+  const rangeChoices = !selectedAdaptive.enabled && (
     <div
-      ref={rangeChoicesRef}
-      className="addition-choice-row addition-range-options sliding-choice-row"
+      className="addition-choice-row addition-range-options"
       role="group"
       aria-label="Диапазон чисел"
     >
@@ -383,8 +295,7 @@ export function SettingsScreen({
 
   const rangeSettings = selectedTab !== "addition" && currentOperandLengths && (
     <section
-      id={selectedTab === "multiplication" ? "number-digit-settings" : undefined}
-      className={`addition-panel addition-digits-panel operation-numbers${highlightedSettingsId === "number-digit-settings" ? " is-highlighted" : ""}`}
+      className="addition-panel addition-digits-panel operation-numbers"
       aria-labelledby="operation-numbers-title"
     >
       <h2 id="operation-numbers-title" tabIndex={selectedTab === "multiplication" ? -1 : undefined}>
@@ -400,6 +311,7 @@ export function SettingsScreen({
           <button
             key={mode}
             type="button"
+            disabled={mode === "different" && singleDigitOnly(settings, selectedTab)}
             aria-pressed={currentOperandLengths.mode === mode}
             onClick={() => updateOperandLengths(selectedTab, { ...currentOperandLengths, mode })}
             data-testid={`${selectedTab}-digit-length-${mode}`}
@@ -411,62 +323,37 @@ export function SettingsScreen({
       {currentOperandLengths.mode === "same" ? (
         rangeChoices
       ) : (
-        <>
-          <div className="addition-number-tiles" role="group" aria-label="Допустимые разрядности">
-            {rangeOptions.slice(0, 4).map(({ display }, index) => {
-              const length = index + 1;
-              const selected = currentOperandLengths.lengths.includes(length);
-              return (
-                <button
-                  key={length}
-                  type="button"
-                  aria-pressed={selected}
-                  disabled={selected && currentOperandLengths.lengths.length <= 2}
-                  onClick={() =>
-                    updateOperandLengths(selectedTab, {
-                      ...currentOperandLengths,
-                      lengths: selected
-                        ? currentOperandLengths.lengths.filter((item) => item !== length)
-                        : [...currentOperandLengths.lengths, length].sort((a, b) => a - b),
-                    })
-                  }
-                  data-testid={`${selectedTab}-digit-length-${length}`}
-                  aria-label={`${length} ${length === 1 ? "разряд" : "разряда"}`}
-                >
-                  <strong>{length}</strong>
-                  <small>{display}</small>
-                </button>
-              );
-            })}
-          </div>
-        </>
+        <DigitOptions operation={selectedTab} lengths={currentOperandLengths.lengths}
+          onChange={lengths => updateOperandLengths(selectedTab, { ...currentOperandLengths, lengths })} />
       )}
     </section>
   );
 
   const phone = usePhone();
+  const [previewHost, setPreviewHost] = useState<HTMLDivElement | null>(null);
   return (
     <section
       className="settings-stage arithmetic-settings-layout arithmetic-settings-themed"
       id="panel-settings"
       data-testid="panel-settings"
     >
-      <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            role="tab" aria-label={tab.label}
-            aria-selected={selectedTab === tab.id}
-            className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
+      <h1>Настройки тренировки</h1>
+      <div className="tabs" ref={tabsRef} role="group" aria-label="Операции">
+        {tabs.map(({ id, label }) => (
+          <button key={id}
+            type="button"
+            aria-label={`Настройки: ${label}`}
+            aria-pressed={selectedTab === id}
+            aria-controls="operation-settings"
+            className={`tab ${selectedTab === id ? "selected" : ""}`}
             onClick={() => {
-              clearSettingsHighlight();
-              setSelectedTab(tab.id);
+              setSelectedTab(id);
               setProductPreviewTask("result");
             }}
-            data-testid={`tab-${tab.id}`}
+            data-testid={`tab-${id}`}
           >
-            <span className="phone-symbol" aria-hidden="true">{operationSymbols[tab.id]}</span>
-            <span className="phone-tab-title">{tab.label}</span>
+            <span className="phone-symbol" aria-hidden="true">{operationSymbols[id]}</span>
+            <span className="phone-tab-title">{label}</span>
           </button>
         ))}
         <span
@@ -475,88 +362,88 @@ export function SettingsScreen({
           style={{ width: tabIndicator.width, transform: `translateX(${tabIndicator.left}px)` }}
         />
       </div>
-      <div className="setting-row addition-enable-row">
-        <span>
-          {operationNames[selectedTab]} {settings.enabled[selectedTab] ? "включено" : "выключено"}
-        </span>
-        <button
-          type="button"
-          className={`switch ${settings.enabled[selectedTab] ? "on" : ""}`}
-          role="switch"
-          aria-checked={settings.enabled[selectedTab]}
-          aria-label={`${settings.enabled[selectedTab] ? "Выключить" : "Включить"} режим: ${operationNames[selectedTab]}`}
-          disabled={isLastEnabledOperation(selectedTab)}
-          data-testid={`switch-${selectedTab}`}
-          onClick={() => toggleOperation(selectedTab)}
-        />
-      </div>
       <section
+        id="operation-settings"
         className={selectedTab === "addition" ? "addition-workbench" : "addition-workbench operation-workbench"}
         aria-label={`Настройки: ${operationNames[selectedTab]}`}
-        aria-disabled={locked}
         data-testid={`${selectedTab}-practice-settings`}
       >
-        <PreviewContext.Provider value={{ locked, collapsed: previewCollapsed, setCollapsed: setPreviewCollapsed }}>
-        <div className="addition-workbench-controls" inert={locked} key={selectedTab}>
-          {selectedTab === "addition" ? (
-            <AdditionControls
-              settings={settings}
-              previewSettings={previewSettings}
-              rangeChoices={rangeChoices}
-              additionCarryPlaceNotice={additionCarryPlaceNotice}
-              updateAdditionSettings={updateAdditionSettings}
-            />
-          ) : selectedTab === "subtraction" ? (
-            <SubtractionControls
-              settings={settings}
-              setDraftSettings={setDraftSettings}
-              previewSettings={previewSettings}
-              rangeSettings={rangeSettings}
-            />
-          ) : (
-            <>
-              <ProductControls
+        <PreviewContext.Provider value={{ previewHost, locked, collapsed: previewCollapsed, setCollapsed: setPreviewCollapsed }}>
+          <div className="settings-side">
+            <div className="preview-host" ref={setPreviewHost} />
+            <section className="operation-list">
+              <h2><LayoutGrid size={16} /> Действия в тренировке
+                <small>{enabledOperations.length} из {tabs.length}</small>
+              </h2>
+              <div>
+                {tabs.map(({ id, label }) => (
+                  <button key={id} type="button" role="switch" aria-checked={settings.enabled[id]}
+                    aria-label={`${label} в тренировке`} data-testid={`switch-${id}`}
+                    disabled={isLastEnabledOperation(id)} onClick={() => toggleOperation(id)}
+                    title={isLastEnabledOperation(id) ? "Оставьте хотя бы одну операцию" : undefined}>
+                    <span aria-hidden="true">{operationSymbols[id]}</span>{label}
+                    <i aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+          <div className="addition-workbench-controls" inert={locked} key={selectedTab}>
+            {selectedTab === "addition" ? (
+              <AdditionControls
+                settings={settings}
+                previewSettings={previewSettings}
+                adaptiveSettings={adaptiveSettings}
+                rangeChoices={rangeChoices}
+                additionCarryPlaceNotice={additionCarryPlaceNotice}
+                updateAdditionSettings={updateAdditionSettings}
+              />
+            ) : selectedTab === "subtraction" ? (
+              <SubtractionControls
                 settings={settings}
                 setDraftSettings={setDraftSettings}
-                selectedTab={selectedTab}
                 previewSettings={previewSettings}
-                productPreviewTask={productPreviewTask}
-                setProductPreviewTask={setProductPreviewTask}
+                adaptiveSettings={adaptiveSettings}
+                rangeSettings={rangeSettings}
               />
-              {selectedTab === "multiplication" && (
-                <MultiplicationSettingsPanel
+            ) : (
+              <>
+                <ProductControls
                   settings={settings}
                   setDraftSettings={setDraftSettings}
+                  selectedTab={selectedTab}
+                  previewSettings={previewSettings}
+                  productPreviewTask={productPreviewTask}
+                  setProductPreviewTask={setProductPreviewTask}
                 />
-              )}
-              {selectedTab === "multiplication" && fixedFactorsUnavailable(settings, selectedAdaptive) && (
-                <p className="addition-panel-hint" role="status">
-                  Фиксированные множители недоступны в этих границах сложности. В тренировке останутся
-                  {" "}{settings.multiplication.tables.length && settings.multiplication.methods.length
-                    ? "таблица и особые случаи" : settings.multiplication.tables.length ? "только задания из таблицы" : "только особые случаи"}.
-                </p>
-              )}
-              {!hideDigits && rangeSettings}
-            </>
-          )}
-          {timerSettings}
-          {seriesSettings}
-          {adaptiveSettings}
-        </div>
+                {selectedTab === "multiplication" && (
+                  <MultiplicationSettingsPanel
+                    settings={settings}
+                    setDraftSettings={setDraftSettings}
+                  />
+                )}
+                {selectedTab === "multiplication" && fixedFactorsUnavailable(settings, selectedAdaptive) && (
+                  <p className="addition-panel-hint" role="status">
+                    Фиксированные множители недоступны в этих границах сложности. В тренировке останутся
+                    {" "}{settings.multiplication.tables.length && settings.multiplication.methods.length
+                      ? "таблица и особые случаи" : settings.multiplication.tables.length ? "только задания из таблицы" : "только особые случаи"}.
+                  </p>
+                )}
+                {adaptiveSettings}
+                {!hideDigits && rangeSettings}
+              </>
+            )}
+            <div className="addition-panel session-conditions">
+              {seriesSettings}
+              {timerSettings}
+            </div>
+          </div>
         </PreviewContext.Provider>
       </section>
       <div
         className={`close-row settings-actions${started ? "" : " settings-actions-start"}`}
         ref={settingsActionsRef}
       >
-        {unavailableAdaptiveOperation && (
-          <span className="settings-save-error" role="alert">
-            {operationNames[unavailableAdaptiveOperation]}.{" "}
-            {needsSecondLength(settings, unavailableAdaptiveOperation)
-              ? "Для примеров разной длины выберите минимум две разрядности в пределах верхней границы сложности."
-              : "Для выбранных форматов нет примеров в границах сложности."}
-          </span>
-        )}
         {settingsSaveError && (
           <span className="settings-save-error" role="alert">
             Не удалось сохранить настройки. Попробуйте ещё раз.
@@ -588,7 +475,7 @@ export function SettingsScreen({
             disabled={!hasEnabledOperation || Boolean(unavailableAdaptiveOperation)}
             data-testid="button-start"
           >
-            {hasDraft ? "Сохранить и начать" : "Начать тренировку"}
+            {hasDraft ? "Сохранить и начать" : "Начать тренировку"} <ArrowRight size={17} aria-hidden="true" />
           </button>
         )}
       </div>

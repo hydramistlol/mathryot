@@ -1,4 +1,5 @@
-import { SettingsInfo } from "../components/settings-info";
+import { X } from "lucide-react";
+import { CheckMark } from "../components/check-mark";
 import type { MultiplicationMethodId } from "../lib/arithmetic-generator";
 import {
   multiplicationTableOptions,
@@ -56,17 +57,11 @@ export function MultiplicationSettingsPanel({
         <div className="practice-section-heading">
           <div>
             <h2 id="practice-methods-title">
-              Приёмы умножения
-              <SettingsInfo title="Приёмы умножения">
-                <p>
-                  Выбранные приёмы и множители будут чередоваться. Можно сочетать их с таблицей
-                  умножения.
-                </p>
-              </SettingsInfo>
+              Приёмы умножения <span>Можно включить несколько</span>
             </h2>
           </div>
         </div>
-        <h3 className="practice-group-label">Особые случаи</h3>
+        <h3 className="practice-group-label">Особые случаи <small>{settings.multiplication.methods.length} из {multiplicationMethodOptions.length}</small></h3>
         <div className="addition-format-options multiplication-methods">
           {multiplicationMethodOptions.map((option) => (
             <label className="addition-format-option" key={option.id} data-testid={`practice-card-${option.id}`}>
@@ -85,7 +80,7 @@ export function MultiplicationSettingsPanel({
         </div>
         <div className="multiplication-fixed-heading">
           <h3 className="practice-group-label">
-            Фиксированные множители
+            Фиксированные множители <small>{settings.multiplication.multipliers.length} из {fixedMultiplierOptions.length}</small>
           </h3>
         </div>
         <div className="addition-choice-row multiplication-options">
@@ -99,7 +94,9 @@ export function MultiplicationSettingsPanel({
                 onClick={() => toggleFixedMultiplier(option.value)}
                 data-testid={`practice-multiplier-${option.testId}`}
               >
-                × {option.label}
+                <X size={13} strokeWidth={3} aria-hidden="true" />
+                <span><span className="sr-only">× </span>{option.label}</span>
+                <CheckMark compact />
               </button>
             );
           })}
@@ -109,7 +106,7 @@ export function MultiplicationSettingsPanel({
         <div className="multiplication-table-heading">
           <div>
             <h2 id="multiplication-table-title">
-              Таблица умножения
+              Таблица умножения <small>{settings.multiplication.tables.length} из {multiplicationTableOptions.length}</small>
             </h2>
           </div>
           <button
@@ -135,7 +132,9 @@ export function MultiplicationSettingsPanel({
                 onClick={() => toggleMultiplicationTable(multiplier)}
                 data-testid={`practice-table-${multiplier}`}
               >
-                × {multiplier}
+                <X size={13} strokeWidth={3} aria-hidden="true" />
+                <span><span className="sr-only">× </span>{multiplier}</span>
+                <CheckMark compact />
               </button>
             );
           })}

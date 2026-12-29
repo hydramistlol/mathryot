@@ -1,7 +1,8 @@
+import { CheckMark } from "./check-mark";
 import { SheetDialog, usePhone } from "./phone";
 import { additionHasCarry, operands, subtractionBorrowPlaces, type Problem } from "../lib/arithmetic-generator";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CircleStop, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowRight, CircleStop, RotateCcw, Sparkles, X } from "lucide-react";
 import { creditWindow, levelTitle, type AdaptiveExercise, type AdaptiveProgress, type adaptivePlan } from "../lib/adaptive-practice";
 
 export type ChangeNotice = { key: string; kind: "up" | "down" | "stay"; checks: boolean[] };
@@ -49,7 +50,7 @@ export function TrainingProgress({ plan, exercise, progress, notice, slow, opera
             change.kind === "down" ? "Закрепим предыдущую ступень." : "Продолжаем на текущей сложности."}</strong>
           {change.checks.length > 0 && <div className="training-checks">Результаты проверки
             {change.checks.map((ok, i) => <span key={i} data-pass={ok} role="img" aria-label={ok ? "Зачтено" : "Не зачтено"}>
-              {ok ? <Check size={16}/> : <X size={16}/>}
+              {ok ? <CheckMark /> : <X size={16}/>}
             </span>)}
           </div>}
         </> : review ? <span>Повторяем ступень {levelTitle(plan.levels[exercise.index])}</span>

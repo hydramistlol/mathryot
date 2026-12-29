@@ -1,6 +1,7 @@
+import { CheckMark } from "../components/check-mark";
 import { Sheet, usePhone } from "../components/phone";
 import { useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type RefObject } from "react";
-import { Clock3, ChevronDown, Check, X } from "lucide-react";
+import { Clock3, ChevronDown, X } from "lucide-react";
 import { operationNames, answerTimeOptions, type SettingsState } from "./settings";
 import type { Operation } from "../lib/arithmetic-generator";
 
@@ -107,13 +108,13 @@ export function TimerSettings({
           data-testid={`option-answer-time-${selectedTab}-${value ?? "off"}`}
         >
           <span>{value === null ? "Без таймера" : label}</span>
-          {settings.answerTimes[selectedTab] === value && <Check size={14} aria-hidden="true" />}
+          {settings.answerTimes[selectedTab] === value && <CheckMark />}
         </button>
       ))}
     </div>
   );
   return (
-    <section className="addition-panel timer-settings-panel" aria-labelledby="timer-settings-title">
+    <section className="timer-settings-panel" aria-labelledby="timer-settings-title">
       <div className="timer-row arithmetic-setting-row">
         <div className="timer-copy">
           <h2 className="timer-title" id="timer-settings-title">

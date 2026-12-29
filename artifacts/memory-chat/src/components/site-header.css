@@ -37,6 +37,7 @@
     line-height:20px;
     transition:color 160ms ease;
   }
+  a.nav-item {cursor:pointer}
   .nav-item:is(.active,:hover) {color:inherit}
   .header-account {display:flex;gap:8px;margin-left:auto}
   :is(.theme-toggle,.home-entry-login,.login-label,.phone-menu summary) {
@@ -50,7 +51,7 @@
     text-decoration:none;
     background:var(--ui-digits-selected-bg);
     border:1px solid var(--ui-settings-picker-border);
-    border-radius:7px;
+    border-radius:8px;
     transition:background-color 160ms ease,border-color 160ms ease;
   }
   :is(.home-entry-login,.login-label) {height:var(--action-height);padding:0 13px}

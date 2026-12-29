@@ -1,6 +1,5 @@
-import { SettingsInfo } from "../components/settings-info";
 import { type SettingsState, normalizeSubtraction, subtractionLengths, formatRange } from "./settings";
-import { PracticeFormatIcon, SubtractionPreview } from "./preview";
+import { SubtractionPreview } from "./preview";
 import { additionCarryPlaceOptions, getAvailableSubtractionBorrowPlaces } from "../lib/arithmetic-generator";
 import type { SubtractionSettings } from "../lib/arithmetic-generator";
 
@@ -8,10 +7,12 @@ export function SubtractionControls({
   settings,
   setDraftSettings,
   previewSettings,
+  adaptiveSettings,
   rangeSettings,
 }: {
   settings: SettingsState;
   setDraftSettings: (next: SettingsState) => void;
+  adaptiveSettings: React.ReactNode;
   previewSettings: SettingsState | null;
   rangeSettings: React.ReactNode;
 }) {
@@ -53,7 +54,6 @@ export function SubtractionControls({
               onChange={() => updateSubtraction({ mode })}
               data-testid={`subtraction-format-${mode}`}
             />
-            <PracticeFormatIcon selected={subtraction.mode === mode} />
             <span>
               <strong>{label}</strong>
             </span>
@@ -112,13 +112,6 @@ export function SubtractionControls({
     <section className="addition-panel arithmetic-regrouping-panel" aria-labelledby="subtraction-borrow-title">
       <h2 id="subtraction-borrow-title">
         Заимствование между разрядами
-        <SettingsInfo title="Заимствование между разрядами">
-          <p>Без заимствования — 46 − 12 = 34.</p>
-          <p>
-            С заимствованием — 42 − 15 = 27. Чтобы вычесть 5 из 2 единиц, разменяйте десяток на
-            10 единиц.
-          </p>
-        </SettingsInfo>
       </h2>
       <div
         className="addition-choice-row addition-choice-cards"
@@ -172,6 +165,7 @@ export function SubtractionControls({
     <>
       {subtractionFormat}
       {previewSettings && <SubtractionPreview settings={previewSettings} />}
+      {adaptiveSettings}
       {rangeSettings}
       {subtractionBorrow}
     </>
