@@ -1,5 +1,5 @@
+import {installSecurity,finishSecurity} from "./security";
 import express, { type Express } from "express";
-import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
@@ -20,7 +20,7 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url: req.url?.startsWith("/api/") ? "/api" : "/site",
         };
       },
       res(res) {
@@ -32,12 +32,15 @@ app.use(
   }),
 );
 
-// Поддержка запросов из браузера и разбор данных JSON и URL-форм.
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
+installSecurity(app);
 // Все прикладные маршруты доступны с общего префикса /api.
 app.use("/api", router);
 
+if (process.env.WEB_ROOT) {
+  const root = process.env.WEB_ROOT;
+  app.use(express.static(root));
+  app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile("index.html", { root }));
+}
+
+finishSecurity(app);
 export default app;

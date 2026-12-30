@@ -1,3 +1,5 @@
+import {account} from "../lib/account";
+import AccountButton from "./account-button";
 import { Link } from "wouter";
 import { PhoneMenu, usePhone } from "./phone";
 import ThemeToggle from "./theme-toggle";
@@ -12,7 +14,7 @@ export default function SiteHeader({ home = false }: { home?: boolean }) {
   return (
     <header className={phone ? "site-header site-header-phone" : "site-header"}>
       {home ? <div className="home-entry-brand">{brand}</div> :
-        <Link className="brand" href="/" aria-label="Masikov — на главную" data-testid="text-brand">{brand}</Link>}
+        <Link className="brand" href={account ? "/math" : "/"} aria-label={account ? "Masikov — Математика" : "Masikov — на главную"} data-testid="text-brand">{brand}</Link>}
       {!home && !phone && <nav className="nav-links" aria-label="Главное меню">
         <Link className="nav-item active" href="/math" data-testid="text-nav-math">Математика</Link>
         <span className="nav-item" data-testid="text-nav-help">Справка</span>
@@ -20,8 +22,8 @@ export default function SiteHeader({ home = false }: { home?: boolean }) {
       </nav>}
       <div className="header-account">
         <ThemeToggle />
-        {home ? <Link className="home-entry-login" href="/math" data-testid="link-login">Войти</Link> :
-          phone ? <PhoneMenu /> : <span className="login-label" data-testid="text-login">Войти</span>}
+        <AccountButton home={home} />
+        {!home && phone && <PhoneMenu />}
       </div>
     </header>
   );

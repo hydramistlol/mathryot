@@ -1,9 +1,10 @@
+import { scoped } from "../lib/account.ts";
 import type { SettingsState } from "./settings";
 import type { ExerciseResult } from "../components/session-results";
 import type { StoredGeneratorHistory } from "../lib/arithmetic-generator";
 
 const pageSize = 50;
-const prefix = "masikov-practice-page:";
+const prefix = scoped("") + "masikov-practice-page:";
 const store = "pages";
 const retention = 30 * 24 * 60 * 60 * 1000;
 let connection: Promise<IDBDatabase> | undefined;

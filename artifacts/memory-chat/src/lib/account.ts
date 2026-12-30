@@ -1,0 +1,155 @@
+type Account = {
+  nickname: string | null;
+  id: string;
+  email: string;
+  state: Record<string, unknown>;
+};
+const marker = "math-account";
+function activeId() {
+  try {
+    return localStorage.getItem(marker) || "";
+  } catch {
+    return "";
+  }
+}
+const id = activeId();
+export const scoped = (key: string) => (id ? key + ":" + id : key);
+export let account: Account | null = null;
+
+export async function api<T = unknown>(
+  route: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await fetch("/api/account/" + route, {
+    method: data ? "POST" : "GET",
+    headers: {
+      "X-Math-App": "1",
+      "X-Account": id,
+      "Content-Type": "application/json",
+    },
+    body: data ? JSON.stringify(data) : undefined,
+    keepalive: route === "answer",
+    signal: AbortSignal.timeout(10000),
+  });
+  const value = await response.json().catch(() => undefined);
+  if (
+    response.status === 401 &&
+    ["state", "answer", "stats", "profile", "password"].includes(
+      route.split("?")[0],
+    ) &&
+    id &&
+    activeId() === id
+  )
+    switchUser("");
+  if (!response.ok || value === undefined)
+    throw Error(value?.error || "Сервис недоступен. Попробуйте позже.");
+  return value;
+}
+// Do not remove pending updates. They remain scoped to their owner until acknowledged.
+function clearSyncedCache() {
+  if (!id) return;
+  for (const kind of Object.keys(keys) as Kind[]) {
+    if (!localStorage.getItem(queuePrefix + kind))
+      localStorage.removeItem(scoped(keys[kind]));
+  }
+}
+export function switchUser(next: string) {
+  if (id && next !== id) clearSyncedCache();
+  if (next) localStorage.setItem(marker, next);
+  else localStorage.removeItem(marker);
+  location.replace(next ? "/math" : "/");
+}
+const keys = {
+  settings: "masikov-settings",
+  adaptive: "masikov-adaptive-progress",
+  memory: "masikov-multiplication-memory",
+};
+type Kind = keyof typeof keys;
+const queuePrefix = scoped("math-queue") + ":";
+type Job = { route: "state" | "answer"; body: Record<string, unknown> };
+let sending = false;
+async function flush() {
+  if (!account || sending) return;
+  sending = true;
+  try {
+    while (activeId() === id) {
+      const entry = readJobs()[0];
+      if (!entry) break;
+      const { key, job } = entry;
+      // A newer settings snapshot may replace this one while the request runs.
+      if (
+        job.route !== "answer" ||
+        Number(job.body.time) > Date.now() - 90 * 86400000
+      ) {
+        await api(job.route, job.body);
+      }
+      if (localStorage.getItem(key) === JSON.stringify(job))
+        localStorage.removeItem(key);
+    }
+  } catch {
+    setTimeout(flush, 5000);
+  } finally {
+    sending = false;
+  }
+}
+function readJobs() {
+  return Object.keys(localStorage)
+    .filter((key) => key.startsWith(queuePrefix))
+    .sort()
+    .flatMap((key) => {
+      const raw = localStorage.getItem(key);
+      return raw ? [{ key, job: JSON.parse(raw) as Job }] : [];
+    });
+}
+function enqueue(job: Job) {
+  if (!account) return;
+  // Separate keys keep one tab from removing another tab's unsent answer.
+  const key = queuePrefix + (job.body.id ?? job.body.kind);
+  try {
+    localStorage.setItem(key, JSON.stringify(job));
+    void flush();
+  } catch {
+    void api(job.route, job.body).catch(() => {
+      console.warn("Не удалось сохранить результат тренировки");
+    });
+  }
+}
+export function saveState(kind: Kind, data: unknown) {
+  localStorage.setItem(scoped(keys[kind]), JSON.stringify(data));
+  enqueue({ route: "state", body: { kind, data } });
+}
+export function saveAnswer(body: Record<string, unknown>) {
+  if (!account) return;
+  enqueue({
+    route: "answer",
+    body: {
+      ...body,
+      id: crypto.randomUUID(),
+      time: Date.now(),
+      zone: new Date().getTimezoneOffset(),
+    },
+  });
+}
+export async function initialize() {
+  window.addEventListener("storage", (e) => {
+    if (e.key === marker && activeId() !== id) {
+      clearSyncedCache();
+      location.reload();
+    }
+  });
+  if (!id) return;
+  try {
+    account = await api<Account | null>("me");
+    if (account?.id !== id) return switchUser(account?.id || "");
+    for (const kind of Object.keys(keys) as Kind[]) {
+      if (readJobs().some(({ job }) => job.body.kind === kind)) continue;
+      const data = account.state[kind];
+      if (data) localStorage.setItem(scoped(keys[kind]), JSON.stringify(data));
+    }
+    void flush();
+  } catch {
+    document.getElementById("root")!.textContent =
+      "Не удалось загрузить аккаунт. Обновите страницу для повторной попытки.";
+    throw Error("Account unavailable");
+  }
+}

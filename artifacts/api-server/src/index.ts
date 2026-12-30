@@ -20,7 +20,7 @@ if (Number.isNaN(port) || port <= 0) {
  * Запускает HTTP-сервер на настроенном порту.
  * Принимает порт из окружения; при ошибке запуска пишет её в журнал и завершает процесс.
  */
-app.listen(port, (err) => {
+app.listen(port, "127.0.0.1", (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);

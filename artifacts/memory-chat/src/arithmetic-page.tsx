@@ -1,3 +1,4 @@
+import { scoped, saveState, saveAnswer, account } from "./lib/account";
 import { CheckMark } from "./components/check-mark";
 import { usePageTitle } from "./use-page-title";
 import PageSkeleton from "./components/page-skeleton";
@@ -386,7 +387,7 @@ function ArithmeticSession({
       setSelectedTab(tab => latest.enabled[tab] ? tab : operations.find(op => latest.enabled[op]) ?? tab);
     }
     function onStorage(e: StorageEvent) {
-      if (!e.key || e.key === "masikov-settings") sync();
+      if (!e.key || e.key === scoped("masikov-settings")) sync();
     }
     sync();
     window.addEventListener("storage", onStorage);
@@ -407,7 +408,7 @@ function ArithmeticSession({
     if (!draftSettings) return true;
     if (unavailableAdaptiveOperation) return false;
     try {
-      localStorage.setItem("masikov-settings", JSON.stringify(settings));
+      saveState("settings", settings);
     } catch {
       setSettingsSaveError(true);
       return false;
@@ -543,8 +544,10 @@ function ArithmeticSession({
     });
   }
 
+  const trainingId = useRef("");
   function beginSession() {
     if (!hasEnabledOperation || unavailableAdaptiveOperation) return;
+    trainingId.current = "";
     problemHistoryRef.current = createGeneratorHistory();
     const plan = makeSeriesPlan(settings);
     const firstSettings = plan[0] ? restrictToOperation(settings, plan[0].operation) : settings;
@@ -707,6 +710,16 @@ function ArithmeticSession({
     if (isCorrect) setCorrect((value) => value + 1);
     else setIncorrect((value) => value + 1);
 
+    if (account) {
+      trainingId.current ||= crypto.randomUUID();
+      saveAnswer({
+        training: trainingId.current,
+        categories: operations.filter(op => savedSettings.enabled[op] || op === problem.operation),
+        category: problem.operation, expression: getProblemExpression(problem),
+        answer: submittedAnswer, outcome: unanswered ?? (isCorrect ? "correct" : "wrong"),
+        ms: Math.round(milliseconds),
+      });
+    }
     setResults([
       ...results,
       {

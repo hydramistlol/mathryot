@@ -1,0 +1,305 @@
+:root .header-account button:is(.home-entry-login, .login-label) {
+  cursor: pointer;
+}
+:root .account-panel {
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 16px;
+  width: min(400px, 94vw);
+  max-height: 90dvh;
+  padding: 24px;
+  margin: auto;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  &::backdrop {
+    background: rgb(0 0 0 / 48%);
+  }
+  form,
+  label {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  label {
+    gap: 7px;
+  }
+  span {
+    position: relative;
+  }
+  .account-head,
+  .account-filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  h2 {
+    font-size: 22px;
+    letter-spacing: -0.6px;
+    margin: 0;
+  }
+  small,
+  dt {
+    color: var(--ui-text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  [role="alert"] {
+    color: var(--ui-danger);
+  }
+  input,
+  select,
+  button {
+    box-sizing: border-box;
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+    border-radius: 8px;
+    min-height: 44px;
+  }
+  input,
+  select {
+    background: var(--ui-bg-base);
+    border: 1px solid var(--ui-border-default);
+    padding: 0 10px;
+    width: 100%;
+  }
+  span input {
+    padding-right: 44px;
+  }
+  input:focus,
+  select:focus,
+  button:focus-visible {
+    outline: 2px solid var(--ui-focus-ring);
+  }
+  button {
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    border: none;
+    color: var(--ui-training-info);
+    background: transparent;
+    transition:
+      background 0.16s,
+      color 0.16s;
+  }
+  span button,
+  .account-head button {
+    width: 44px;
+    color: var(--ui-text-secondary);
+  }
+  span button {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .primary {
+    background: var(--ui-accent-action);
+    color: var(--ui-text-on-accent);
+    font-weight: 600;
+  }
+  @media (hover: hover) {
+    form > button:not(.primary):hover,
+    span button:hover,
+    .account-rules a:hover {
+      color: var(--ui-text-primary);
+    }
+    .account-head button:hover {
+      background: var(--ui-bg-hover);
+    }
+    .primary:hover {
+      background: var(--ui-accent-action-hover);
+    }
+  }
+  dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    margin: 0;
+  }
+  dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 680px) {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding: 16px 20px max(16px, env(safe-area-inset-bottom));
+    input {
+      font-size: 16px;
+    }
+    --entry: 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] {
+      animation: account-enter 0.21s ease-out;
+    }
+  }
+}
+body:has(.account-panel[open]) {
+  overflow: hidden;
+}
+@keyframes account-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--entry, 10px));
+  }
+}
+:root .site-header .user-menu {
+  position: relative;
+  z-index: 50;
+  button,
+  a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    background: transparent;
+    color: inherit;
+    font:
+      500 14px/20px Inter,
+      sans-serif;
+    border: 0;
+    text-decoration: none;
+    padding: 0 10px;
+    min-height: 44px;
+    border-radius: 8px;
+    transition: background-color 0.16s;
+  }
+  button[aria-expanded="true"] {
+    background: var(--ui-bg-hover);
+  }
+  @media (hover: hover) {
+    :is(button, a):hover {
+      background: var(--ui-bg-hover);
+    }
+  }
+  > button span {
+    max-width: 16vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .user-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    width: 194px;
+    background: var(--ui-bg-surface);
+    border: 1px solid var(--ui-border-default);
+    padding: 6px;
+    border-radius: 12px;
+    box-shadow: var(--ui-shadow);
+    transition:
+      opacity 0.16s,
+      visibility 0.16s,
+      transform 0.16s;
+  }
+  .user-dropdown[inert] {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+  }
+  .user-dropdown button {
+    width: 100%;
+  }
+  hr {
+    border: none;
+    border-top: 1px solid var(--ui-border-subtle);
+    margin: 4px;
+  }
+}
+:root .site-header-phone .user-menu > button {
+  padding: 0;
+  width: 44px;
+  justify-content: center;
+}
+:root .account-page {
+  width: min(600px, calc(100% - 32px));
+  margin: 32px auto;
+  color: var(--ui-text-primary);
+  h1 {
+    font-size: clamp(28px, 4vw, 36px);
+    margin: 0 0 24px;
+  }
+  .account-panel {
+    width: 100%;
+    margin: 0;
+    max-height: none;
+    display: grid;
+    gap: 20px;
+    border-radius: 14px;
+  }
+  form + form {
+    border-top: 1px solid var(--ui-border-subtle);
+    padding-top: 20px;
+  }
+  p {
+    margin: 6px 0 0;
+  }
+  .primary {
+    justify-self: end;
+    padding-inline: 16px;
+  }
+}
+
+:root .account-panel {
+  label:has(> input) {
+    row-gap: 0;
+  }
+  label > input {
+    margin-top: 7px;
+  }
+  label > span:has(input) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-rules {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    column-gap: 10px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ui-text-secondary);
+    input {
+      width: 18px;
+      min-height: 18px;
+      height: 18px;
+      margin: 1px 0;
+      cursor: pointer;
+      accent-color: var(--ui-accent-action);
+    }
+    label {
+      display: inline;
+      cursor: pointer;
+    }
+    a {
+      color: var(--ui-training-info);
+      transition: color 0.16s;
+    }
+    small {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+  .account-input-error {
+    color: var(--ui-danger);
+    margin-top: 6px;
+    min-height: 18px;
+    font-size: 12px;
+    line-height: 18px;
+    opacity: 1;
+    transition: opacity 0.15s;
+  }
+  .account-input-error:empty {
+    opacity: 0;
+  }
+  input[aria-invalid="true"] {
+    border-color: var(--ui-danger);
+    outline-color: var(--ui-danger);
+  }
+}

@@ -1,0 +1,36 @@
+name: Accounts
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck:libs && pnpm --filter @workspace/api-server typecheck
+      - run: node --test artifacts/memory-chat/tests/account-queue.mjs
+      - run: node --test artifacts/api-server/test-security.mjs
+      - run: node --test artifacts/api-server/portable/test-inbox.mjs
+      - run: |
+          bash scripts/accounts-local.sh &
+          curl --retry 30 --retry-connrefused --retry-delay 3 -fsS http://localhost:3000/api/healthz
+          TEST_ORIGIN=http://localhost:3000 node artifacts/api-server/test-account.mjs
+          TEST_ORIGIN=http://localhost:3000 node artifacts/api-server/test-http-security.mjs
+      - if: always()
+        run: docker compose down
+  deploy-local:
+    needs: integration
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.LOCAL_DEPLOY == 'enabled'
+    runs-on: [self-hosted, mathryot-local]
+    environment: local
+    concurrency: local-accounts
+    steps:
+      - name: Deploy tested commit to private test machine
+        run: /opt/mathryot/deploy "${{ github.sha }}"

@@ -1,3 +1,4 @@
+import { scoped, saveState } from "../lib/account.ts";
 import {
   getAdditionLengthCombinations, getAvailableAdditionCarryPlaces, getAvailableSubtractionBorrowPlaces,
   type AdditionSettings, type GeneratorSettings, type Operation, type ProductTask,
@@ -19,7 +20,7 @@ export type AdaptiveProgress = {
 };
 export type AdaptiveProfiles = Record<string, AdaptiveProgress>;
 export type AdaptiveExercise = { key: string; index: number; base: number; probe: boolean; review: boolean };
-const storageKey = "masikov-adaptive-progress";
+const storageKey = scoped("masikov-adaptive-progress");
 
 export function readAdaptiveOptions(value?: Partial<AdaptiveOptions>): AdaptiveOptions {
   const start = value?.start && adaptiveRanges.includes(value.start) ? value.start : defaultAdaptiveOptions.start;
@@ -106,7 +107,7 @@ function validSample(sample: Sample) {
 
 export function storeAdaptiveProfiles(profiles: AdaptiveProfiles) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(profiles));
+    saveState("adaptive", profiles);
     return true;
   } catch {
     return false;

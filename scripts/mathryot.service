@@ -1,0 +1,9 @@
+[Unit]
+Description=Mathryot private test instance
+[Service]
+WorkingDirectory=/opt/mathryot/repo
+ExecStart=/bin/bash scripts/accounts-local.sh --built
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=default.target

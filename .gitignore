@@ -53,3 +53,11 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+.env
+.env.*
+!.env.example
+auth.key
+*.pem
+*.p12
+*.dump

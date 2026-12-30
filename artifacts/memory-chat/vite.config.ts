@@ -1,3 +1,4 @@
+import { privateInbox } from "./mailpit-preview";
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -27,7 +28,7 @@ if (!basePath) {
 
 export default defineConfig({
   base: basePath,
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), process.env.CODEX_PREVIEW_HOST && privateInbox(process.env.CODEX_PREVIEW_HOST)],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -42,8 +43,9 @@ export default defineConfig({
   server: {
     port,
     strictPort: true,
+    proxy: { "/api": "http://127.0.0.1:3100" },
     host: '0.0.0.0',
-    allowedHosts: true,
+    allowedHosts: process.env.CODEX_PREVIEW_HOST ? [process.env.CODEX_PREVIEW_HOST] : [],
     fs: {
       strict: true,
     },
@@ -51,6 +53,6 @@ export default defineConfig({
   preview: {
     port,
     host: '0.0.0.0',
-    allowedHosts: true,
+    allowedHosts: process.env.CODEX_PREVIEW_HOST ? [process.env.CODEX_PREVIEW_HOST] : [],
   },
 });

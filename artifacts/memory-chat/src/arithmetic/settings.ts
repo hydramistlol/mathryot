@@ -1,3 +1,4 @@
+import { scoped } from "../lib/account.ts";
 import {
   adaptiveRanges,
   defaultAdaptiveOptions,
@@ -280,7 +281,7 @@ export function normalizeAnswerTime(value: unknown, fallback: number | null): nu
  */
 export function readSettings(snapshot?: SettingsState): SettingsState {
   try {
-    const stored = snapshot ? JSON.stringify(snapshot) : localStorage.getItem("masikov-settings");
+    const stored = snapshot ? JSON.stringify(snapshot) : localStorage.getItem(scoped("masikov-settings"));
     if (!stored) return initialSettings;
     const parsed = JSON.parse(stored) as Partial<SettingsState> & {
       answerTime?: unknown;

@@ -1,3 +1,4 @@
+import { scoped, saveState } from "../lib/account.ts";
 import { choice, type GeneratorHistory, type GeneratorSettings, type Problem } from "./arithmetic-generator.ts";
 
 type Entry = { last: number; answers: boolean[] };
@@ -106,7 +107,7 @@ export function memoryTask(config: GeneratorSettings, history: GeneratorHistory,
     multiplication: { methods: [], tables: [picked.right], multipliers: [] } };
 }
 
-const storage = "masikov-multiplication-memory";
+const storage = scoped("masikov-multiplication-memory");
 export function readMemory(fallback = emptyMemory()): Memory {
   try {
     const raw = localStorage.getItem(storage);
@@ -120,5 +121,5 @@ export function readMemory(fallback = emptyMemory()): Memory {
 }
 
 export function saveMemory(memory: Memory) {
-  try { localStorage.setItem(storage, JSON.stringify(memory)); return true; } catch { return false; }
+  try { saveState("memory", memory); return true; } catch { return false; }
 }
