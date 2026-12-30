@@ -1,0 +1,1 @@
+import{c as e,j as c}from"./index-C2G9U92h.js";const t=[["path",{d:"M20 6 9 17l-5-5",key:"1gmf2c"}]],o=e("check",t);function s(){return c.jsx(o,{size:16,strokeWidth:3,"aria-hidden":"true"})}export{s as C};
