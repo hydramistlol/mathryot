@@ -23,7 +23,7 @@
     justify-content: space-between;
     font-size: 14px;
   }
-  .profile-row select {
+  .profile-row .account-picker {
     width: min(48%, 180px);
   }
   .account-panel .remove-account {
@@ -67,7 +67,7 @@
   grid-template-columns: minmax(0, 1fr);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-  --line: 1px solid var(--ui-border-default);
+  --line: 1px solid var(--ui-format-border);
   --muted: var(--ui-text-secondary);
   --blue: var(--ui-training-info);
   --fill: var(--ui-accent-action);
@@ -76,8 +76,7 @@
     letter-spacing: -0.4px;
     margin: 0 0 16px;
   }
-  button,
-  select {
+  button {
     font: inherit;
     color: inherit;
     cursor: pointer;
@@ -87,25 +86,16 @@
     padding: 0;
     border: 0;
   }
-  :is(button, select, summary):focus-visible {
+  :is(button, summary):focus-visible {
     outline: 2px solid var(--ui-focus-ring);
     outline-offset: 2px;
-  }
-  select {
-    min-width: 0;
-    max-width: 100%;
-    height: 40px;
-    padding: 0 10px;
-    border: var(--line);
-    border-radius: 8px;
-    background: var(--ui-bg-surface);
   }
   section,
   .stat-cards > div {
     min-width: 0;
-    background: var(--ui-bg-surface);
+    background: var(--ui-settings-card-bg);
     border: var(--line);
-    border-radius: 14px;
+    border-radius: 12px;
     padding: 20px;
   }
   p,
@@ -122,6 +112,8 @@
     margin: 0;
   }
   .stat-link {
+    justify-self: start;
+    width: fit-content;
     color: var(--blue);
   }
   .stat-filters,
@@ -183,7 +175,7 @@
   .stat-tabs [aria-pressed="true"],
   button.stat-table[aria-pressed="true"] {
     color: var(--blue);
-    background: var(--ui-bg-selected);
+    background: var(--ui-settings-picker-selected);
   }
   .stat-bars {
     height: 178px;
@@ -252,19 +244,19 @@
     border: 1px solid var(--ui-border-subtle);
   }
   .stat-calendar [data-level="1"] {
-    background: color-mix(in srgb, var(--fill) 24%, var(--ui-bg-surface));
+    background: color-mix(in srgb, var(--fill) 24%, var(--ui-settings-card-bg));
   }
   .stat-calendar [data-level="2"] {
-    background: color-mix(in srgb, var(--fill) 46%, var(--ui-bg-surface));
+    background: color-mix(in srgb, var(--fill) 46%, var(--ui-settings-card-bg));
   }
   .stat-calendar [data-level="3"] {
-    background: color-mix(in srgb, var(--fill) 72%, var(--ui-bg-surface));
+    background: color-mix(in srgb, var(--fill) 72%, var(--ui-settings-card-bg));
   }
   .stat-calendar [data-level="4"] {
     background: var(--fill);
   }
   .stat-calendar [aria-pressed="true"] {
-    outline: 1px solid var(--ui-text-primary);
+    background: var(--ui-accent-action-hover);
   }
   details {
     border-top: 1px solid var(--ui-border-subtle);
@@ -295,6 +287,14 @@
     padding: 14px 0;
   }
   @media (hover: hover) {
+    .stat-link:hover {
+      color: var(--ui-text-primary);
+    }
+    .stat-tabs button:hover,
+    button.stat-table:hover,
+    summary:hover {
+      background: var(--ui-settings-picker-hover);
+    }
     .stat-tabs button:hover,
     button.stat-table:hover,
     summary:hover {
@@ -318,7 +318,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
-    .stat-filters select:first-child {
+    .stat-filters .account-picker:first-child {
       grid-column: span 2;
     }
     .stat-cards dt {
@@ -359,4 +359,108 @@
   justify-self: center;
   min-height: 0;
   padding: 0;
+}
+:root .profile-page .account-panel {
+  background: var(--ui-settings-card-bg);
+  border: 1px solid var(--ui-format-border);
+  border-radius: 12px;
+}
+:root .account-page :is(button, summary):focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+:root .account-page button.account-picker {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  color: var(--ui-format-text);
+  border-radius: 8px;
+  border: 1px solid var(--ui-settings-picker-border);
+  background: var(--ui-bg-base);
+  cursor: pointer;
+  font:
+    500 14px/20px Inter,
+    sans-serif;
+  transition: background-color 0.15s;
+  & > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  svg {
+    flex: none;
+    color: var(--ui-text-secondary);
+  }
+  &[data-state="open"] {
+    background: var(--ui-settings-picker-hover);
+    svg {
+      transform: rotate(180deg);
+    }
+  }
+}
+:root .account-options {
+  z-index: 120;
+  box-sizing: border-box;
+  min-width: var(--radix-select-trigger-width);
+  max-width: var(--radix-select-content-available-width);
+  max-height: var(--radix-select-content-available-height);
+  overflow: hidden;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--ui-settings-menu-bg);
+  border: 1px solid var(--ui-settings-picker-border);
+  box-shadow: 0 8px 24px var(--ui-shadow);
+  color: var(--ui-format-text);
+  font:
+    500 14px/20px Inter,
+    sans-serif;
+  .account-option {
+    display: flex;
+    align-items: center;
+    padding: 8px 10px;
+    cursor: pointer;
+    border-radius: 6px;
+    outline: none;
+    &[data-state="checked"] {
+      background: var(--ui-settings-picker-selected);
+      color: var(--ui-training-info);
+    }
+    &[data-highlighted]:focus-visible {
+      outline: 2px solid var(--ui-focus-ring);
+      outline-offset: -2px;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .account-page button.account-picker:hover,
+  :root .account-options .account-option:hover {
+    background: var(--ui-settings-picker-hover);
+  }
+  :root .profile-page .account-panel {
+    .pause-switch:hover {
+      background: var(--ui-settings-switch-off-hover);
+    }
+    .pause-switch[aria-checked="true"]:hover {
+      background: var(--ui-settings-switch-on-hover);
+    }
+    button:not(.primary, .pause-switch, .account-picker):hover {
+      color: var(--ui-text-primary);
+    }
+  }
+}
+@media (max-width: 380px) {
+  :root .account-page button.account-picker {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 7px;
+  }
+}
+:root .account-page[data-pointer] :is(button, summary):focus {
+  outline: none;
+  box-shadow: none;
 }

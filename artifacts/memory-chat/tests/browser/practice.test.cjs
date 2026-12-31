@@ -1048,7 +1048,8 @@ test("statistics average excludes skips, timeouts and legacy answers", async t =
   assert.equal(await metric("Решено"), "4");
   assert.equal(await metric("Среднее время"), "2 с");
   assert.equal(await metric("Верно без детализации"), "1");
-  await p.getByLabel("Категория").selectOption("addition");
+  await p.getByRole("combobox", {name:"Категория"}).click();
+  await p.getByRole("option", {name:"Сложение",exact:true}).click();
   assert.equal(await metric("Решено"), "3");
   assert.equal(await metric("Время вышло"), "1");
   assert.equal(await metric("Пропущено"), "1");
@@ -1057,7 +1058,8 @@ test("statistics average excludes skips, timeouts and legacy answers", async t =
   await p.locator(".dashboard summary").click();
   await p.getByText("2 + 3 = 5").waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await p.getByLabel("Категория").selectOption("division");
+  await p.getByRole("combobox", {name:"Категория"}).click();
+  await p.getByRole("option", {name:"Деление",exact:true}).click();
   assert.equal(await metric("Среднее время"), "—");
 });
 
@@ -1068,10 +1070,61 @@ test("profile preferences persist locally and active sessions are listed",async 
  await p.route("**/api/account/**",r=>r.fulfill({json:r.request().url().endsWith("/devices")?[{current:true,agent:"Firefox",seen:new Date().toISOString()}]:{id:"demo",nickname:"Ученик",email:"test@example.org",state:{}}}))
  await p.goto(base+"/profile")
  await p.getByText(/этот сеанс/).waitFor()
- await p.getByLabel("Автопауза без таймера").selectOption("120")
+ await p.getByRole("combobox", {name:"Автопауза без таймера"}).click();
+  await p.getByRole("option", {name:"2 мин",exact:true}).click()
  await p.getByRole("switch").click()
  await p.reload()
  assert.equal(await p.getByRole("switch").getAttribute("aria-checked"),"false")
- assert.equal(await p.getByLabel("Автопауза без таймера").inputValue(),"120")
+ assert.equal(await p.getByRole("combobox",{name:"Автопауза без таймера"}).innerText(),"2 мин")
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
+
+for (const theme of ["light", "dark"]) {
+  test("account pickers isolate clicks and follow training colors " + theme, async t => {
+    const touch = theme === "light";
+    const p = await browser.newPage({ viewport: { width: touch ? 320 : 900, height: 800 }, hasTouch: touch });
+    t.after(() => p.close());
+    await p.addInitScript(theme => {
+      localStorage["math-account"] = "demo";
+      localStorage["masikov-theme"] = theme;
+    }, theme);
+    await p.route("**/api/account/**", r => r.fulfill({
+      json: r.request().url().endsWith("/devices") ? [] : { id:"demo", state:{}, email:"a@example.org" }
+    }));
+    await p.goto(base + "/profile");
+    const picker = p.getByRole("combobox", { name: "Тема" });
+    await picker.waitFor();
+    const row = await picker.locator("..").boundingBox();
+    const bounds = await picker.boundingBox();
+    const point = [bounds.x - 8, row.y + row.height / 2];
+    if (touch) await p.touchscreen.tap(...point);
+    else await p.mouse.click(...point);
+    assert.equal(await p.locator(".account-picker").first().getAttribute("aria-expanded"), "false");
+    const matches = (locator, token) => locator.evaluate((el, token) => {
+      const probe = document.createElement("div");
+      probe.style.backgroundColor = "var(" + token + ")";
+      document.body.append(probe);
+      const same = getComputedStyle(probe).backgroundColor === getComputedStyle(el).backgroundColor;
+      probe.remove();
+      return same;
+    }, token);
+    assert.ok(await matches(p.locator(".profile-page .account-panel").first(), "--ui-settings-card-bg"));
+    if (!touch) {
+      const before = await picker.evaluate(el => getComputedStyle(el).backgroundColor);
+      await picker.hover();
+      await p.waitForFunction(before => getComputedStyle(document.querySelector(".account-picker")).backgroundColor !== before, before);
+    }
+    const activate = el => touch ? el.tap() : el.click();
+    await activate(picker);
+    await p.getByRole("listbox").waitFor();
+    assert.ok(await matches(p.getByRole("listbox"), "--ui-settings-menu-bg"));
+    await activate(p.getByRole("option", {name:touch?"Тёмная":"Светлая"}));
+    await p.getByRole("listbox").waitFor({state:"detached"});
+    assert.equal(await picker.evaluate(el=>getComputedStyle(el).outlineStyle), "none");
+    await picker.press("Enter");
+    await p.getByRole("listbox").waitFor();
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(()=>document.activeElement?.classList.contains("account-picker"));
+    assert.notEqual(await picker.evaluate(el=>getComputedStyle(el).outlineStyle), "none");
+  });
+}

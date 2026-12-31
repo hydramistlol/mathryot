@@ -175,13 +175,15 @@ body:has(.account-panel[open]) {
     transition: background-color 0.16s;
   }
   button[aria-expanded="true"] {
-    background: var(--ui-bg-hover);
+    background: var(--ui-settings-picker-hover);
   }
   @media (hover: hover) {
     :is(button, a):hover {
-      background: var(--ui-bg-hover);
+      background: var(--ui-settings-picker-hover);
     }
   }
+  :is(a, button):focus:not(:focus-visible) { outline: none; }
+  :is(a, button):focus-visible { outline: 2px solid var(--ui-focus-ring); }
   > button span {
     max-width: 16vw;
     overflow: hidden;
@@ -196,11 +198,11 @@ body:has(.account-panel[open]) {
     max-height: calc(100dvh - 80px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: var(--ui-bg-surface);
-    border: 1px solid var(--ui-border-default);
+    background: var(--ui-settings-menu-bg);
+    border: 1px solid var(--ui-settings-picker-border);
     padding: 6px;
     border-radius: 12px;
-    box-shadow: var(--ui-shadow);
+    box-shadow: 0 8px 24px var(--ui-shadow);
     @media (prefers-reduced-motion: no-preference) {
       transition: opacity 0.16s, visibility 0.16s, transform 0.16s;
     }
@@ -210,12 +212,14 @@ body:has(.account-panel[open]) {
     visibility: hidden;
     transform: translateY(-4px);
   }
-  .user-dropdown button {
+  .user-dropdown :is(a,button) {
+    box-sizing: border-box;
+    min-height: 36px;
     width: 100%;
   }
   hr {
     border: none;
-    border-top: 1px solid var(--ui-border-subtle);
+    border-top: 1px solid var(--ui-settings-picker-border);
     margin: 4px;
   }
 }

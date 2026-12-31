@@ -1,5 +1,6 @@
+import { AccountPicker } from "../components/account-picker";
 import AccountInput, { PasswordField } from "../components/account-input";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { account, api, switchUser } from "../lib/account";
 import SiteHeader from "../components/site-header";
 import { Statistics } from "./statistics";
@@ -123,31 +124,30 @@ function Preferences() {
   return (
     <section className="account-panel">
       <h2>Настройки на этом устройстве</h2>
-      <label className="profile-row">
+      <div className="profile-row">
         Тема
-        <select
+        <AccountPicker
+          label="Тема"
           value={theme}
-          onChange={(e) =>
-            setTheme(e.target.value === "light" ? "light" : "dark")
-          }
-        >
-          <option value="light">Светлая</option>
-          <option value="dark">Тёмная</option>
-        </select>
-      </label>
-      <label className="profile-row">
+          options={{ light: "Светлая", dark: "Тёмная" }}
+          onChange={(v) => setTheme(v === "light" ? "light" : "dark")}
+        />
+      </div>
+      <div className="profile-row">
         Автопауза без таймера
-        <select
-          value={options.idle}
-          onChange={(e) => save({ ...options, idle: Number(e.target.value) })}
-        >
-          {[0, 30, 60, 120, 300].map((n) => (
-            <option key={n} value={n}>
-              {n === 0 ? "Выключена" : n < 60 ? "30 секунд" : n / 60 + " мин"}
-            </option>
-          ))}
-        </select>
-      </label>
+        <AccountPicker
+          label="Автопауза без таймера"
+          value={String(options.idle)}
+          options={{
+            0: "Выключена",
+            30: "30 секунд",
+            60: "1 мин",
+            120: "2 мин",
+            300: "5 мин",
+          }}
+          onChange={(v) => save({ ...options, idle: Number(v) })}
+        />
+      </div>
       <div className="profile-row">
         Пауза при смене вкладки
         <button
@@ -292,12 +292,55 @@ function DeleteAccount() {
 }
 export default function AccountPage({ stats = false }) {
   const [revision, update] = useState(0);
+  const page = useRef<HTMLElement>(null);
+  const outsideTouch = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    // Radix returns focus from a portalled option after closing the list.
+    const input = (event: Event) =>
+      page.current?.toggleAttribute(
+        "data-pointer",
+        event.type === "pointerdown",
+      );
+    document.addEventListener("pointerdown", input, true);
+    document.addEventListener("keydown", input, true);
+    return () => {
+      document.removeEventListener("pointerdown", input, true);
+      document.removeEventListener("keydown", input, true);
+    };
+  }, []);
   const title = stats ? "Статистика" : "Мой профиль";
   usePageTitle(title);
   return (
     <main className="memory-page masikov-refined">
       <SiteHeader />
       <section
+        ref={page}
+        onPointerDownCapture={(e) => {
+          // Touch adjustment can redirect a nearby tap to the button. Only
+          // pointerdown still has the original coordinates, before click snaps.
+          outsideTouch.current = null;
+          if (e.pointerType !== "touch") return;
+          const button = (e.target as Element).closest("button");
+          if (!button) return;
+          const { left, right, top, bottom } = button.getBoundingClientRect();
+          if (
+            e.clientX < left ||
+            e.clientX >= right ||
+            e.clientY < top ||
+            e.clientY >= bottom
+          ) {
+            outsideTouch.current = button;
+            e.stopPropagation();
+          }
+        }}
+        onClickCapture={(e) => {
+          const outside = outsideTouch.current;
+          outsideTouch.current = null;
+          if (e.detail && outside?.contains(e.target as Node)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
         className={
           stats ? "account-page stats-page" : "account-page profile-page"
         }

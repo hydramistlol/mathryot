@@ -1,3 +1,4 @@
+import { AccountPicker } from "../components/account-picker";
 import { useEffect, useState } from "react";
 import {
   ChevronRight,
@@ -432,38 +433,28 @@ export function Statistics() {
         </p>
       )}
       <div className="stat-filters">
-        <select
-          aria-label="Период"
+        <AccountPicker
+          label="Период"
           value={period}
-          onChange={(e) => choose(e.target.value as Period)}
-        >
-          {Object.entries(periods).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Категория"
+          options={periods}
+          onChange={(v) => choose(v as Period)}
+        />
+        <AccountPicker
+          label="Категория"
           value={category}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">Все категории</option>
-          {Object.entries(names).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Режим"
+          options={{ "": "Все категории", ...names }}
+          onChange={filter}
+        />
+        <AccountPicker
+          label="Режим"
           value={mode}
-          onChange={(e) => change(e.target.value)}
-        >
-          <option value="">Все режимы</option>
-          <option value="series">Серия</option>
-          <option value="free">Без ограничений</option>
-        </select>
+          options={{
+            "": "Все режимы",
+            series: "Серия",
+            free: "Без ограничений",
+          }}
+          onChange={change}
+        />
       </div>
       {!rows.length ? (
         <section>За этот период пока нет ответов.</section>
