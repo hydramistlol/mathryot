@@ -41,14 +41,12 @@
 }
 
 .home-entry-login {
-  min-width: 80px;
-  min-height: 38px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid #e5ebf2;
   border-radius: 7px;
-  padding: 0 14px;
+  padding: 7px 13px;
   color: #344967;
   background: #fff;
   font-size: 14px;
@@ -67,10 +65,15 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   /* Сохраняет компактную шапку на телефонах. */
   .home-entry-header {
     min-height: 68px;
+  }
+
+  .home-entry-login {
+    padding: 5px 7px;
+    font-size: 11px;
   }
 }
 

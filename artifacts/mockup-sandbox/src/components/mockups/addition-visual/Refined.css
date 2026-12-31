@@ -1,0 +1,493 @@
+.masikov-addition-refined {
+  --refined-ink: #243f61;
+  --refined-muted: #77899e;
+  --refined-line: #e4ebf2;
+  --refined-paper: #fbfcfe;
+  --refined-blue: #438dcc;
+  background: #f8fafc;
+  color: var(--refined-ink);
+}
+
+.masikov-addition-refined .topbar {
+  background: rgba(255, 255, 255, .94);
+  border-bottom-color: #e8edf3;
+}
+
+.masikov-addition-refined .settings-stage {
+  width: min(748px, calc(100% - 36px));
+  max-width: 748px;
+  margin: 28px auto 56px;
+  padding: 21px 25px 8px;
+  overflow: visible;
+  border: 1px solid #e2e9f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(35, 63, 94, .045);
+}
+
+.masikov-addition-refined .tabs {
+  height: 46px;
+  gap: clamp(16px, 4vw, 34px);
+  border-bottom-color: var(--refined-line);
+}
+
+.masikov-addition-refined .tab {
+  padding-bottom: 12px;
+  color: #73859a;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.masikov-addition-refined .tab.selected {
+  color: #2d5278;
+}
+
+.masikov-addition-refined .tab-indicator {
+  height: 2px;
+  background: var(--refined-blue);
+}
+
+.masikov-addition-refined .setting-band {
+  min-height: 52px;
+  margin: 16px 0 0;
+  padding: 0 15px;
+  border: 1px solid var(--refined-line);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: #f6f9fc;
+  color: #365575;
+  font-size: 13px;
+}
+
+.masikov-addition-refined .setting-row {
+  min-height: 48px;
+  padding: 0 15px;
+  border: 1px solid var(--refined-line);
+  border-radius: 0 0 9px 9px;
+  color: #415b77;
+  font-size: 13px;
+}
+
+.masikov-addition-refined .save-state {
+  display: inline-flex;
+  width: 82px;
+  min-height: 18px;
+  flex: 0 0 82px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  color: #54846e;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.masikov-addition-refined .save-state.idle {
+  visibility: hidden;
+}
+
+.masikov-addition-refined .save-state.error {
+  color: #a95757;
+}
+
+.masikov-addition-refined .addition-practice-settings {
+  display: grid;
+  gap: 0;
+  margin: 19px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.masikov-addition-refined .addition-practice-heading {
+  margin: 0;
+  padding: 0 0 13px;
+  border-bottom: 1px solid var(--refined-line);
+}
+
+.masikov-addition-refined .addition-practice-title {
+  color: #29496b;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.masikov-addition-refined .addition-practice-subtitle {
+  margin-top: 4px;
+  color: var(--refined-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.masikov-addition-refined .addition-mode-options {
+  gap: 10px;
+  margin: 14px 0 17px;
+}
+
+.masikov-addition-refined .addition-mode-option {
+  min-height: 68px;
+  gap: 11px;
+  padding: 11px 13px;
+  border-color: #e2e9f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.masikov-addition-refined .addition-mode-option[data-active="true"] {
+  border-color: #9fc3e2;
+  background: #f2f8fd;
+}
+
+.masikov-addition-refined .addition-mode-copy {
+  gap: 4px;
+}
+
+.masikov-addition-refined .addition-mode-copy strong {
+  color: #315171;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.masikov-addition-refined .addition-mode-copy small,
+.masikov-addition-refined .addition-practice-subtitle,
+.masikov-addition-refined .addition-control-hint,
+.masikov-addition-refined .addition-example-length-note {
+  color: var(--refined-muted);
+  font-size: 11px;
+  line-height: 1.42;
+}
+
+.masikov-addition-refined .addition-custom-settings {
+  gap: 17px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--refined-line);
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.masikov-addition-refined .addition-settings-group {
+  gap: 10px;
+}
+
+.masikov-addition-refined .addition-settings-group-title {
+  color: #365778;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.masikov-addition-refined .addition-settings-content-grid {
+  gap: 16px;
+}
+
+.masikov-addition-refined .addition-control {
+  gap: 8px;
+}
+
+.masikov-addition-refined .addition-control-label {
+  color: #4a6480;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.masikov-addition-refined .addition-option-button {
+  min-height: 37px;
+  padding: 0 12px;
+  border-color: #dfe7ef;
+  border-radius: 7px;
+  color: #526c87;
+  font-size: 12px;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+
+.masikov-addition-refined .addition-option-button[aria-pressed="true"] {
+  border-color: #8cb7dc;
+  background: #eaf4fc;
+  color: #2c6eaa;
+}
+
+.masikov-addition-refined .addition-number-settings {
+  gap: 10px;
+  padding-top: 16px;
+  margin-bottom: 16px;
+  border-top: 1px solid var(--refined-line);
+}
+
+.masikov-addition-refined .addition-number-heading {
+  min-height: 23px;
+}
+
+.masikov-addition-refined .addition-digit-length-control {
+  min-height: 48px;
+  margin: 0;
+  padding: 0 13px;
+  border: 1px solid var(--refined-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.masikov-addition-refined .addition-digit-length-control .addition-control-options {
+  gap: 7px;
+}
+
+.masikov-addition-refined .addition-digit-card {
+  flex-basis: 68px;
+  min-height: 78px;
+  border-color: #e1e8ef;
+  border-radius: 8px;
+}
+
+.masikov-addition-refined .addition-digit-card[aria-pressed="true"] {
+  border-color: #9abfe0;
+  background: #f0f7fd;
+}
+
+.masikov-addition-refined .addition-digit-mode-content > .setting-row {
+  min-height: 69px;
+  margin-top: 9px;
+  padding: 10px 13px;
+  border: 1px solid var(--refined-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.masikov-addition-refined .range-control,
+.masikov-addition-refined .settings-timer {
+  flex-basis: 190px;
+}
+
+.masikov-addition-refined .select-trigger {
+  height: 42px;
+  border-color: #dce5ee;
+  border-radius: 7px;
+  background: #f7f9fc;
+  color: #315474;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.masikov-addition-refined .addition-carry-settings {
+  margin: 0 0 16px;
+  padding: 15px 16px;
+  border-color: var(--refined-line);
+  background: #fff;
+}
+
+.masikov-addition-refined .addition-carry-settings .addition-settings-group {
+  gap: 9px;
+}
+
+.masikov-addition-refined .addition-example-card {
+  margin-top: 0;
+  padding: 14px 16px;
+  border-color: #d8e6f2;
+  border-radius: 9px;
+  background: #f5f9fd;
+}
+
+.masikov-addition-refined .addition-example-heading > span {
+  color: #315474;
+  font-size: 12px;
+}
+
+.masikov-addition-refined .addition-example-heading small {
+  color: #778da3;
+  font-size: 11px;
+}
+
+.masikov-addition-refined .addition-example-equation {
+  color: #284968;
+}
+
+.masikov-addition-refined .addition-example-length-note {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top-color: #e0eaf3;
+}
+
+.masikov-addition-refined .addition-example-length-note p {
+  margin: 0;
+}
+
+.masikov-addition-refined .addition-length-details {
+  color: #6f8297;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.masikov-addition-refined .addition-length-details summary {
+  width: fit-content;
+  color: #3978ae;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.masikov-addition-refined .addition-length-details span {
+  display: block;
+  margin-top: 5px;
+}
+
+.masikov-addition-refined .section-caption {
+  margin-top: 16px;
+  padding: 0 15px;
+  border: 1px solid var(--refined-line);
+  border-radius: 8px 8px 0 0;
+  background: #f6f9fc;
+  color: #365575;
+}
+
+.masikov-addition-refined .timer-row {
+  min-height: 72px;
+  margin-top: 0;
+  padding: 12px 15px;
+  border: 1px solid var(--refined-line);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: #fff;
+}
+
+.masikov-addition-refined .timer-copy {
+  color: #415b77;
+  font-size: 13px;
+}
+
+.masikov-addition-refined .close-row {
+  padding: 18px 0 15px;
+}
+
+.masikov-addition-refined .close-button {
+  min-width: 130px;
+  height: 40px;
+  border-radius: 7px;
+  background: #438dcc;
+  box-shadow: none;
+}
+
+.masikov-addition-refined .close-button:hover {
+  background: #347cb8;
+}
+
+.masikov-addition-refined :where(button, summary):focus-visible {
+  outline: 2px solid rgba(67, 141, 204, .55);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .masikov-addition-refined .settings-stage {
+    width: calc(100% - 24px);
+    margin: 16px auto 32px;
+    padding: 15px 14px 5px;
+    border-radius: 10px;
+  }
+
+  .masikov-addition-refined .tabs {
+    justify-content: space-between;
+    gap: 9px;
+    overflow-x: auto;
+  }
+
+  .masikov-addition-refined .tab {
+    font-size: 12px;
+  }
+
+  .masikov-addition-refined .addition-practice-settings {
+    margin-top: 16px;
+  }
+
+  .masikov-addition-refined .addition-mode-options {
+    gap: 7px;
+    margin: 12px 0 14px;
+  }
+
+  .masikov-addition-refined .addition-mode-option {
+    min-height: 62px;
+    padding: 9px 11px;
+  }
+
+  .masikov-addition-refined .addition-mode-copy small {
+    max-width: 31ch;
+  }
+
+  .masikov-addition-refined .addition-custom-settings,
+  .masikov-addition-refined .addition-carry-settings {
+    padding: 12px;
+  }
+
+  .masikov-addition-refined .addition-digit-length-control {
+    padding: 9px 11px;
+  }
+
+  .masikov-addition-refined .addition-digit-length-control .addition-control-options {
+    width: 100%;
+  }
+
+  .masikov-addition-refined .addition-digit-length-control .addition-option-button {
+    flex: 1;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .masikov-addition-refined .addition-example-card {
+    padding: 12px;
+  }
+
+  .masikov-addition-refined .setting-band,
+  .masikov-addition-refined .setting-row {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
+  .masikov-addition-refined .range-control,
+  .masikov-addition-refined .settings-timer {
+    flex-basis: 155px;
+  }
+
+  .masikov-addition-refined .timer-row {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .masikov-addition-refined .settings-stage {
+    width: calc(100% - 18px);
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
+  .masikov-addition-refined .setting-band,
+  .masikov-addition-refined .setting-row,
+  .masikov-addition-refined .timer-row {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .masikov-addition-refined .addition-custom-settings,
+  .masikov-addition-refined .addition-carry-settings {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .masikov-addition-refined .range-control,
+  .masikov-addition-refined .settings-timer {
+    flex-basis: 142px;
+  }
+
+  .masikov-addition-refined .select-trigger {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .masikov-addition-refined .addition-digit-card {
+    flex-basis: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masikov-addition-refined .addition-example-equation-updated {
+    animation: none;
+  }
+}

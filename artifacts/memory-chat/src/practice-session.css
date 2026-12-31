@@ -26,29 +26,6 @@
   padding: 0 2px 32px;
 }
 
-.quiet-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  color: #7c9ab6;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .14em;
-}
-
-.quiet-eyebrow > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #70abd9;
-}
-
-.quiet-eyebrow i {
-  color: #c0cfdb;
-  font-style: normal;
-}
-
 .quiet-heading h1 {
   margin: 0;
   color: #1d365d;
@@ -85,6 +62,14 @@
   border-top: 1px solid var(--quiet-line);
 }
 
+.quiet-chain-step {
+  margin: 0 0 10px;
+  color: #7890a7;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
 .quiet-context {
   position: relative;
   display: flex;
@@ -94,6 +79,13 @@
   border-bottom: 1px solid var(--quiet-line);
 }
 
+.quiet-status-group {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 13px;
+}
+
 .quiet-live {
   display: inline-flex;
   align-items: center;
@@ -101,6 +93,14 @@
   color: #6786a2;
   font-size: 12px;
   font-weight: 600;
+}
+
+.quiet-correct-answer {
+  color: #1e355d;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .quiet-live i {
@@ -470,12 +470,107 @@
   }
 }
 
+.session-complete-page {
+  display: grid;
+  min-height: calc(100dvh - 76px);
+  place-items: start center;
+  padding: 54px 20px;
+  color: #243f61;
+}
+
+.session-complete-card {
+  display: grid;
+  width: min(100%, 620px);
+  gap: 18px;
+  padding: clamp(22px, 5vw, 34px);
+  border: 1px solid #e1e9f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(35, 63, 94, .05);
+}
+
+.session-complete-eyebrow {
+  color: #5385ad;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.session-complete-card h1 {
+  margin: -10px 0 0;
+  color: #1d365d;
+  font-size: clamp(25px, 5vw, 34px);
+  letter-spacing: -.035em;
+}
+
+.session-complete-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.session-complete-results > div {
+  display: grid;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid #e5edf4;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.session-complete-results span {
+  color: #77899e;
+  font-size: 11px;
+}
+
+.session-complete-results strong {
+  color: #284968;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-complete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.session-complete-actions button {
+  min-height: 40px;
+}
+
+@media (max-width: 480px) {
+  .session-complete-page {
+    padding: 32px 14px;
+  }
+
+  .session-complete-results {
+    gap: 7px;
+  }
+
+  .session-complete-results > div {
+    padding: 10px 8px;
+  }
+
+  .session-complete-results strong {
+    font-size: 18px;
+  }
+
+  .session-complete-actions {
+    display: grid;
+  }
+}
+
 .quiet-exercise {
   position: relative;
   width: min(100%, 630px);
   margin: 0 auto;
   padding: 47px 0 37px;
   transition: opacity .2s ease;
+}
+
+/* Контейнер упражнения не является управляющим элементом; убирает системную рамку вокруг паузы. */
+.quiet-exercise:focus {
+  outline: none;
 }
 
 .quiet-countdown {
@@ -547,13 +642,23 @@
 .quiet-equation.is-addition-equation {
   max-width: 100%;
   flex-wrap: wrap;
+  align-items: center;
   column-gap: clamp(8px, 1.4vw, 16px);
   row-gap: 7px;
 }
 
 .quiet-equation.is-addition-equation .addition-equation-term,
 .quiet-equation.is-addition-equation .addition-equation-part {
+  align-items: center;
   gap: clamp(5px, 1vw, 9px);
+}
+
+.quiet-equation.is-addition-equation .addition-equation-operator {
+  display: inline-flex;
+  height: 1em;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .quiet-equation.is-addition-equation .addition-equation-term .quiet-answer {
@@ -570,7 +675,7 @@
   height: 71px;
   padding: 0 4px 5px;
   border: 0;
-  border-bottom: 2px solid #a8cbe5;
+  border-bottom: 3px solid #a8cbe5;
   border-radius: 0;
   outline: 0;
   background: transparent;
@@ -580,11 +685,12 @@
   letter-spacing: inherit;
   line-height: 1;
   text-align: center;
+  direction: ltr;
+  caret-color: transparent;
   -webkit-touch-callout: none;
   transition:
     background-color .18s ease,
     border-color .18s ease,
-    border-bottom-width .18s ease,
     box-shadow .18s ease,
     color .18s ease;
 }
@@ -595,6 +701,7 @@
   border-bottom-color: #438dcc;
   background: rgba(232, 243, 251, .56);
   box-shadow: 0 2px 0 rgba(67, 141, 204, .12);
+  caret-color: #347db7;
 }
 
 .quiet-answer:focus-visible {
@@ -936,7 +1043,7 @@
 }
 
 /* Адаптивная компоновка занятия и клавиатуры на мобильных экранах. */
-@media (max-width: 680px) {
+@media (max-width: 680px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .quiet-shell {
     width: calc(100% - 36px);
     padding-top: 31px;
@@ -977,12 +1084,14 @@
   }
 
   .quiet-equation.is-addition-equation {
+    align-items: center;
     column-gap: 7px;
     row-gap: 5px;
   }
 
   .quiet-equation.is-addition-equation .addition-equation-term,
   .quiet-equation.is-addition-equation .addition-equation-part {
+    align-items: center;
     gap: 5px;
   }
 
@@ -996,10 +1105,25 @@
   }
 
   .quiet-dock {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 12px;
-    padding: 15px 14px;
+    /* Перемещает существующую панель наверх без дублирования таймера и кнопок.
+       Sticky сохраняет её доступной при прокрутке, не перекрывая клавиатуру снизу. */
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    order: -1;
+    display: flex;
+    min-height: 66px;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 0;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 10px;
+    border-top: 0;
+    box-shadow: 0 4px 10px rgba(42, 77, 108, .05);
+  }
+
+  .quiet-main {
+    display: flex;
+    flex-direction: column;
   }
 
   .quiet-dock-session {
@@ -1012,24 +1136,51 @@
 
   .quiet-pause-button {
     display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+    border-color: #c4dced;
+    border-radius: 12px;
+    background: #e7f2fb;
+    color: #3479b1;
+  }
+
+  .quiet-pause-button svg {
+    width: 18px;
+    height: 18px;
   }
 
   .quiet-dock-rule {
-    justify-self: center;
+    display: none;
   }
 
   .quiet-score {
     justify-content: flex-end;
-    gap: 13px;
+    gap: 14px;
   }
 
   .quiet-score-item {
-    gap: 5px;
-    font-size: 10px;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .quiet-score-dot {
+    display: none;
+  }
+
+  .quiet-score-item:has(.is-correct) > strong {
+    color: #4c8e70;
+  }
+
+  .quiet-score-item:has(.is-incorrect) > strong {
+    color: #ad7474;
   }
 
   .quiet-score-item strong {
-    font-size: 14px;
+    margin-left: 0;
+    font-size: 16px;
   }
 
   .quiet-dock-note {
@@ -1045,21 +1196,6 @@
 
   .quiet-tools {
     gap: 2px;
-  }
-
-  .quiet-dock {
-    grid-template-columns: 1fr auto;
-  }
-
-  .quiet-dock-rule {
-    display: none;
-  }
-
-  .quiet-score {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    padding-top: 10px;
-    border-top: 1px solid #e4edf4;
   }
 
 }

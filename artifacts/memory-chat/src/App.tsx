@@ -1,56 +1,67 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronUp, CircleHelp, Clock3, Pause, Play, Settings, Sparkles, Timer, X } from "lucide-react";
+import {
+  ArrowRight,
+  Calculator,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CircleHelp,
+  Clock3,
+  Pause,
+  Play,
+  Settings,
+  Sparkles,
+  Timer,
+  X,
+} from "lucide-react";
 import { Link, Route, Switch } from "wouter";
 import HomePage from "./pages/home";
 import MathCategoriesPage from "./pages/math-categories";
 import NotFound from "./pages/not-found";
 import PracticeHelpDialog from "./components/practice-help-dialog";
+import FittedEquation from "./components/fitted-equation";
+import { getAdditionChainStep } from "./lib/addition-chain";
+import { createStaticAdditionPreview } from "./lib/addition-preview";
+import {
+  additionCarryPlaceOptions,
+  createGeneratorHistory,
+  getAvailableAdditionCarryPlaces,
+  isAdditionCarryPlace,
+  nextProblem as makeNextExercise,
+  rememberGeneratedProblem,
+  restoreGenerator,
+  snapshotGenerator,
+} from "./lib/arithmetic-generator";
+import type {
+  AdditionSettings, GeneratorHistory, MultiplicationMethodId, MultiplicationSettings,
+  Operation, Problem, RangeKey, StoredGeneratorHistory,
+} from "./lib/arithmetic-generator";
 import "./settings-redesign.css";
+import "./addition-settings-refined.css";
 import "./practice-session.css";
 
 /**
  * Основные типы тренировки: действия, настройки, задания и обратная связь.
  * Нужны, чтобы связать конфигурацию, генератор примеров и интерфейс едиными типами.
  */
-type Operation = "addition" | "subtraction" | "multiplication" | "division";
-type RangeKey = "1-9" | "10-99" | "100-999" | "1000-9999" | "off";
-type MultiplicationMethodId = "two-digit-by-11" | "two-digit-ending-in-1";
-type MultiplicationSettings = { methods: MultiplicationMethodId[]; multipliers: number[]; tables: number[] };
-type AdditionPracticeMode = "mixed" | "custom";
+type AdditionPracticeMode = AdditionSettings["mode"];
 type AdditionCarryMode = "any" | "no" | "yes";
 type AdditionTaskKind = "sum" | "missing";
-type AdditionSettings = {
-  mode: AdditionPracticeMode;
-  carry: AdditionCarryMode;
-  taskKind: AdditionTaskKind;
-  addends: 2 | 3 | 4;
-};
+type AdditionDigitLengthMode = "same" | "different";
+type SessionLength = 10 | 20 | 50 | null;
 type AnswerTimes = Record<Operation, number | null>;
 type SettingsState = {
   enabled: Record<Operation, boolean>;
   ranges: Record<Operation, RangeKey>;
   answerTimes: AnswerTimes;
+  sessionLength: SessionLength;
   multiplication: MultiplicationSettings;
   addition: AdditionSettings;
 };
-type SaveSection = "mode" | "numbers" | "timer";
+type SaveSection = "mode" | "numbers" | "timer" | "session";
 type SaveStatus = "saved" | "error";
 type SaveStatusBySection = Partial<Record<SaveSection, SaveStatus>>;
-type Problem = {
-  left: number;
-  right: number;
-  operation: Operation;
-  answer: number;
-  terms?: number[];
-  missingAddendIndex?: number;
-  poolKey?: string;
-  finitePool?: boolean;
-  operationOrderKey?: string;
-  digitRangeKey?: RangeKey;
-  digitLength?: number;
-  digitScheduleKey?: string;
-};
 type AnswerFeedback = "correct" | "incorrect" | "skipped" | null;
 
 /** Снимок сессии в sessionStorage, позволяющий продолжить тренировку после обновления вкладки. */
@@ -58,16 +69,38 @@ type StoredPracticeSession = {
   version: 1;
   started: true;
   paused: boolean;
+  resumeAfterSettings?: boolean;
   problem: Problem;
   answer: string;
   elapsed: number;
   remaining: number;
   correct: number;
   incorrect: number;
+  generatorHistory?: StoredGeneratorHistory;
+  sessionTarget?: SessionLength;
+  chainStep?: 0 | 1;
+  chainHadError?: boolean;
 };
 
 // Ключ отделяет текущую сессию от других данных в sessionStorage.
 const practiceSessionStorageKey = "masikov-active-practice";
+const settingsPanelQueryKey = "panel";
+
+/** Восстанавливает открытое состояние панели настроек после перезагрузки страницы. */
+function hasSettingsPanelQuery() {
+  return new URLSearchParams(window.location.search).get(settingsPanelQueryKey) === "settings";
+}
+
+/** Обновляет адрес панели без добавления лишней записи в историю браузера. */
+function syncSettingsPanelQuery(open: boolean) {
+  const url = new URL(window.location.href);
+  if (open) {
+    url.searchParams.set(settingsPanelQueryKey, "settings");
+  } else {
+    url.searchParams.delete(settingsPanelQueryKey);
+  }
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
 
 /**
  * Проверяет обязательные числовые поля сохранённого примера.
@@ -98,6 +131,7 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
       candidate.version !== 1 ||
       candidate.started !== true ||
       typeof candidate.paused !== "boolean" ||
+      (candidate.resumeAfterSettings !== undefined && typeof candidate.resumeAfterSettings !== "boolean") ||
       !isStoredProblem(candidate.problem) ||
       typeof candidate.answer !== "string" ||
       !Number.isFinite(candidate.elapsed) ||
@@ -107,7 +141,12 @@ function readStoredPracticeSession(): StoredPracticeSession | null {
       !Number.isFinite(candidate.correct) ||
       candidate.correct! < 0 ||
       !Number.isFinite(candidate.incorrect) ||
-      candidate.incorrect! < 0
+      candidate.incorrect! < 0 ||
+      (candidate.sessionTarget !== undefined &&
+        candidate.sessionTarget !== null &&
+        ![10, 20, 50].includes(candidate.sessionTarget)) ||
+      (candidate.chainStep !== undefined && candidate.chainStep !== 0 && candidate.chainStep !== 1) ||
+      (candidate.chainHadError !== undefined && typeof candidate.chainHadError !== "boolean")
     ) {
       sessionStorage.removeItem(practiceSessionStorageKey);
       return null;
@@ -145,26 +184,6 @@ function sanitizeAnswerInput(value: string) {
   if (separatorIndex === -1) return sanitized;
   return `${sanitized.slice(0, separatorIndex + 1)}${sanitized.slice(separatorIndex + 1).replace(/[.,]/g, "")}`;
 }
-
-/** Диапазон конкретной разрядности, доступной генератору для выбранной настройки. */
-type DigitBucket = { digits: number; min: number; max: number; scheduleKey?: string };
-
-/** Хранит историю генерации, чтобы реже повторять примеры и чередовать варианты. */
-type ProblemHistory = {
-  operationOrderBags: Map<string, Operation[]>;
-  lastOperation: Operation | null;
-  recentKeys: string[];
-  recentKeySet: Set<string>;
-  ordinaryPairBags: Map<string, Array<[number, number]>>;
-  multiplicationOperandBags: Map<string, number[]>;
-  fixedMultiplierOperandBags: Map<string, Map<number, number[]>>;
-  multiplicationPairBags: Map<string, Array<[number, number]>>;
-  digitLengthBags: Map<string, DigitBucket[]>;
-  lastDigitLengths: Map<RangeKey, number>;
-  recentPoolKeys: Map<string, string | null>;
-  additionVariantBags: Map<string, Array<{ taskKind: AdditionTaskKind; carry: Exclude<AdditionCarryMode, "any"> }>>;
-  lastAdditionVariants: Map<string, string>;
-};
 
 // Названия, символы и варианты настроек, используемые генератором и экраном.
 const operationNames: Record<Operation, string> = {
@@ -234,12 +253,29 @@ const mobileAnswerKeypadKeys = [
   { value: "backspace", label: "⌫", ariaLabel: "Удалить последнюю цифру" },
 ];
 const validAnswerTimes = new Set([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+const validSessionLengths = new Set([10, 20, 50]);
+
+function normalizeSessionLength(value: unknown): SessionLength {
+  return value === null || (typeof value === "number" && validSessionLengths.has(value))
+    ? value as SessionLength
+    : null;
+}
+
 const initialSettings: SettingsState = {
   enabled: { addition: true, subtraction: false, multiplication: false, division: false },
   ranges: { addition: "1-9", subtraction: "1-9", multiplication: "1-9", division: "1-9" },
   answerTimes: { addition: 30, subtraction: 30, multiplication: 30, division: 30 },
+  sessionLength: null,
   multiplication: { methods: [], multipliers: [], tables: [] },
-  addition: { mode: "mixed", carry: "any", taskKind: "sum", addends: 2 },
+  addition: {
+    mode: "custom",
+    carry: "any",
+    carryPlace: "any",
+    taskKind: "sum",
+    addends: 2,
+    digitLengthMode: "same",
+    digitLengths: [1, 2, 3, 4],
+  },
 };
 
 /**
@@ -266,6 +302,13 @@ function readSettings(): SettingsState {
     };
     const savedMultiplication = parsed.multiplication ?? initialSettings.multiplication;
     const savedAddition: Partial<AdditionSettings> = parsed.addition ?? {};
+    const savedAdditionMode = (parsed.addition as { mode?: string } | undefined)?.mode;
+    const wasSimplePreset = savedAdditionMode === "simple";
+    const savedDigitLengths = Array.isArray(savedAddition.digitLengths)
+      ? [...new Set(savedAddition.digitLengths.filter(
+          (digits): digits is number => Number.isInteger(digits) && digits >= 1 && digits <= 4,
+        ))]
+      : initialSettings.addition.digitLengths;
     const legacyAnswerTime = normalizeAnswerTime(parsed.answerTime, 30);
     return {
       enabled: { ...initialSettings.enabled, ...parsed.enabled },
@@ -276,6 +319,7 @@ function readSettings(): SettingsState {
           normalizeAnswerTime(parsed.answerTimes?.[operation], legacyAnswerTime),
         ]),
       ) as AnswerTimes,
+      sessionLength: normalizeSessionLength(parsed.sessionLength),
       multiplication: {
         methods: Array.isArray(savedMultiplication.methods)
           ? savedMultiplication.methods.filter((method): method is MultiplicationMethodId => validMultiplicationMethods.has(method))
@@ -288,10 +332,20 @@ function readSettings(): SettingsState {
           : [],
       },
       addition: {
-        mode: savedAddition.mode === "custom" ? "custom" : "mixed",
+        // Переводит удалённый пресет в эквивалентные ручные настройки без смены поведения.
+        mode: savedAdditionMode === "chain"
+          ? "chain"
+          : savedAdditionMode === "custom" || wasSimplePreset ? "custom" : "mixed",
         carry: savedAddition.carry === "no" || savedAddition.carry === "yes" ? savedAddition.carry : "any",
-        taskKind: savedAddition.taskKind === "missing" ? "missing" : "sum",
-        addends: savedAddition.addends === 3 || savedAddition.addends === 4 ? savedAddition.addends : 2,
+        carryPlace: isAdditionCarryPlace(savedAddition.carryPlace) ? savedAddition.carryPlace : "any",
+        taskKind: wasSimplePreset
+          ? "sum"
+          : savedAddition.taskKind === "missing" ? "missing" : "sum",
+        addends: wasSimplePreset ? 2 : savedAddition.addends === 3 ? 3 : 2,
+        digitLengthMode: savedAddition.digitLengthMode === "different" ? "different" : "same",
+        digitLengths: savedDigitLengths.length >= 2
+          ? savedDigitLengths
+          : initialSettings.addition.digitLengths,
       },
     };
   } catch {
@@ -299,397 +353,12 @@ function readSettings(): SettingsState {
   }
 }
 
-/**
- * Возвращает случайное целое число в заданном включительном диапазоне.
- * Принимает минимальную и максимальную границы; возвращает целое значение между ними.
- */
-function randomInt(min: number, max: number) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-/**
- * Создаёт пустую историю для планирования следующих заданий.
- * Аргументы не нужны; возвращает карты и наборы без предыдущих примеров.
- */
-function createProblemHistory(): ProblemHistory {
-  return {
-    operationOrderBags: new Map(),
-    lastOperation: null,
-    recentKeys: [],
-    recentKeySet: new Set(),
-    ordinaryPairBags: new Map(),
-    multiplicationOperandBags: new Map(),
-    fixedMultiplierOperandBags: new Map(),
-    multiplicationPairBags: new Map(),
-    digitLengthBags: new Map(),
-    lastDigitLengths: new Map(),
-    recentPoolKeys: new Map(),
-    additionVariantBags: new Map(),
-    lastAdditionVariants: new Map(),
-  };
-}
-
-/**
- * Перемешивает копию списка алгоритмом Фишера — Йетса.
- * Принимает массив элементов; возвращает перемешанную копию без изменения исходного массива.
- */
-function shuffled<T>(items: T[]) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = randomInt(0, index);
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
-
-/**
- * Берёт следующий элемент из перемешанного набора без повторов до его исчерпания.
- * Принимает карту наборов, ключ и функцию наполнения; возвращает один элемент.
- */
-function takeFromBag<T>(bags: Map<string, T[]>, key: string, createItems: () => T[]): T {
-  let bag = bags.get(key);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(createItems());
-    bags.set(key, bag);
-  }
-  return bag.pop()!;
-}
-
-/**
- * Выбирает действие и чередует его с предыдущим, если вариантов несколько.
- * Принимает доступные действия и историю; возвращает действие с ключом расписания.
- */
-function takeOperation(
-  available: Operation[],
-  history?: ProblemHistory,
-): { operation: Operation; operationOrderKey?: string } {
-  if (available.length === 1) return { operation: available[0] };
-  if (!history) return { operation: available[randomInt(0, available.length - 1)] };
-
-  const operationOrderKey = available.join(",");
-  let bag = history.operationOrderBags.get(operationOrderKey);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(available);
-    history.operationOrderBags.set(operationOrderKey, bag);
-  }
-
-  const lastIndex = bag.length - 1;
-  if (bag.length > 1 && bag[lastIndex] === history.lastOperation) {
-    const alternativeIndex = bag.findIndex((operation) => operation !== history.lastOperation);
-    if (alternativeIndex >= 0) {
-      [bag[lastIndex], bag[alternativeIndex]] = [bag[alternativeIndex], bag[lastIndex]];
-    }
-  }
-  return { operation: bag.pop()!, operationOrderKey };
-}
-
-/**
- * Разбивает числовой диапазон на доступные разрядности.
- * Принимает диапазон настройки; возвращает непустые корзины разрядов с их границами.
- */
-function getDigitBuckets(range: (typeof rangeOptions)[number]): DigitBucket[] {
-  return [1, 2, 3, 4]
-    .map((digits) => ({
-      digits,
-      min: Math.max(range.min, digits === 1 ? 1 : 10 ** (digits - 1)),
-      max: Math.min(range.max, 10 ** digits - 1),
-    }))
-    .filter((bucket) => bucket.min <= bucket.max);
-}
-
-/**
- * Выбирает разрядность без повторов, пока не пройдены доступные варианты.
- * Принимает диапазон, историю и необязательный список корзин; возвращает выбранную корзину.
- */
-function takeDigitBucket(
-  range: (typeof rangeOptions)[number],
-  history: ProblemHistory | undefined,
-  availableBuckets = getDigitBuckets(range),
-): DigitBucket {
-  if (availableBuckets.length === 1) return availableBuckets[0];
-  if (!history) return availableBuckets[randomInt(0, availableBuckets.length - 1)];
-
-  const scheduleKey = `${range.id}:${availableBuckets.map((bucket) => bucket.digits).join(",")}`;
-  let bag = history.digitLengthBags.get(scheduleKey);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(availableBuckets);
-    history.digitLengthBags.set(scheduleKey, bag);
-  }
-
-  const previousLength = history.lastDigitLengths.get(range.id);
-  const lastIndex = bag.length - 1;
-  if (previousLength !== undefined && bag[lastIndex]?.digits === previousLength) {
-    const alternativeIndex = bag.findIndex((bucket) => bucket.digits !== previousLength);
-    if (alternativeIndex >= 0) {
-      [bag[lastIndex], bag[alternativeIndex]] = [bag[alternativeIndex], bag[lastIndex]];
-    }
-  }
-  return { ...bag.pop()!, scheduleKey };
-}
-
-/**
- * Выбирает тип примера на сложение и наличие переноса.
- * Принимает настройки и необязательную историю; возвращает вариант задания.
- */
-function takeAdditionVariant(
-  settings: AdditionSettings,
-  history?: ProblemHistory,
-): { taskKind: AdditionTaskKind; carry: Exclude<AdditionCarryMode, "any"> } {
-  const taskKinds: AdditionTaskKind[] = settings.mode === "mixed" ? ["sum", "missing"] : [settings.taskKind];
-  const carryModes: Array<Exclude<AdditionCarryMode, "any">> =
-    settings.mode === "mixed" || settings.carry === "any"
-      ? ["no", "yes"]
-      : [settings.carry];
-  const choices = taskKinds.flatMap((taskKind) => carryModes.map((carry) => ({ taskKind, carry })));
-  if (!history) return choices[randomInt(0, choices.length - 1)];
-
-  const bagKey = `${settings.mode}:${taskKinds.join(",")}:${carryModes.join(",")}`;
-  let bag = history.additionVariantBags.get(bagKey);
-  if (!bag || bag.length === 0) {
-    bag = shuffled(choices);
-    const previous = history.lastAdditionVariants.get(bagKey);
-    const lastIndex = bag.length - 1;
-    const previousTaskKind = previous?.split(":")[0];
-    const shouldAvoidPrevious = settings.mode === "mixed"
-      ? bag[lastIndex]?.taskKind === previousTaskKind
-      : previous !== undefined && `${bag[lastIndex]?.taskKind}:${bag[lastIndex]?.carry}` === previous;
-    if (bag.length > 1 && shouldAvoidPrevious) {
-      const alternativeIndex = bag.findIndex((choice) =>
-        settings.mode === "mixed"
-          ? choice.taskKind !== previousTaskKind
-          : `${choice.taskKind}:${choice.carry}` !== previous,
-      );
-      if (alternativeIndex >= 0) [bag[lastIndex], bag[alternativeIndex]] = [bag[alternativeIndex], bag[lastIndex]];
-    }
-    history.additionVariantBags.set(bagKey, bag);
-  }
-  const selected = bag.pop()!;
-  history.lastAdditionVariants.set(bagKey, `${selected.taskKind}:${selected.carry}`);
-  return selected;
-}
-
-/**
- * Создаёт слагаемые выбранной разрядности с переносом или без него.
- * Принимает число разрядов, количество слагаемых и режим переноса; возвращает массив чисел.
- */
-function createAdditionOperands(digitLength: number, count: number, carryMode: "no" | "yes") {
-  const digitsByTerm = Array.from({ length: count }, () =>
-    Array.from({ length: digitLength }, (_, position) =>
-      position === digitLength - 1 ? randomInt(1, 9) : randomInt(0, 9),
-    ),
-  );
-
-  if (carryMode === "no") {
-    for (let position = 0; position < digitLength; position += 1) {
-      const minimumDigit = position === digitLength - 1 ? 1 : 0;
-      let remainingExtra = 9 - minimumDigit * count;
-      for (let termIndex = 0; termIndex < count; termIndex += 1) {
-        const extra = randomInt(0, Math.min(9 - minimumDigit, remainingExtra));
-        digitsByTerm[termIndex][position] = minimumDigit + extra;
-        remainingExtra -= extra;
-      }
-    }
-  }
-
-  const terms = digitsByTerm.map((digits) =>
-    Number([...digits].reverse().join("")),
-  );
-  if (carryMode === "yes" && !additionHasCarry(terms)) {
-    digitsByTerm[0][0] = 9;
-    digitsByTerm[1][0] = 1;
-    return digitsByTerm.map((digits) => Number([...digits].reverse().join("")));
-  }
-  return terms;
-}
-
-/**
- * Проверяет, возникает ли перенос при сложении чисел по разрядам.
- * Принимает слагаемые; возвращает true, если хотя бы в одном разряде сумма достигает 10.
- */
-function additionHasCarry(terms: number[]) {
-  const maximumDigits = Math.max(...terms.map((term) => String(term).length));
-  let carry = 0;
-  for (let position = 0; position < maximumDigits; position += 1) {
-    const columnTotal = carry + terms.reduce(
-      (sum, term) => sum + Math.floor(term / 10 ** position) % 10,
-      0,
-    );
-    if (columnTotal >= 10) return true;
-    carry = Math.floor(columnTotal / 10);
-  }
-  return false;
-}
-
-/**
- * Формирует задание на сложение по активным настройкам.
- * Принимает диапазон, настройки и необязательную историю; возвращает Problem с суммой
- * либо с индексом пропущенного слагаемого.
- */
-function makeAdditionProblem(
-  range: (typeof rangeOptions)[number],
-  settings: AdditionSettings,
-  history?: ProblemHistory,
-): Problem {
-  const variant = takeAdditionVariant(settings, history);
-  const addendCount = variant.taskKind === "missing"
-    ? 2
-    : settings.mode === "mixed" ? 2 : settings.addends;
-  const bucket = takeDigitBucket(range, history);
-  const terms = createAdditionOperands(bucket.digits, addendCount, variant.carry);
-  const missingAddendIndex = variant.taskKind === "missing" ? randomInt(0, terms.length - 1) : undefined;
-  const total = terms.reduce((sum, term) => sum + term, 0);
-
-  return {
-    left: terms[0],
-    right: terms[1],
-    operation: "addition",
-    answer: missingAddendIndex === undefined ? total : terms[missingAddendIndex],
-    terms,
-    missingAddendIndex,
-    poolKey: `addition:${range.id}:${variant.taskKind}:${variant.carry}:${addendCount}`,
-    digitRangeKey: range.id,
-    digitLength: bucket.digits,
-    digitScheduleKey: bucket.scheduleKey,
-  };
-}
-
-/**
- * Выбирает операнд для фиксированного множителя без повторов в текущем пуле.
- * Принимает диапазон, ключ пула и историю; возвращает число, разрядность и ключ расписания.
- */
-function takeFixedMultiplierOperand(
-  range: (typeof rangeOptions)[number],
-  poolKey: string,
-  history: ProblemHistory,
-): { value: number; digitLength: number; digitScheduleKey?: string } {
-  const buckets = getDigitBuckets(range);
-  let digitPools = history.fixedMultiplierOperandBags.get(poolKey);
-  const poolIsExhausted = !digitPools || [...digitPools.values()].every((values) => values.length === 0);
-  if (poolIsExhausted) {
-    digitPools = new Map(
-      buckets.map((bucket) => [
-        bucket.digits,
-        shuffled(Array.from({ length: bucket.max - bucket.min + 1 }, (_, index) => bucket.min + index)),
-      ]),
-    );
-    history.fixedMultiplierOperandBags.set(poolKey, digitPools);
-  }
-
-  const availableBuckets = buckets.filter((bucket) => (digitPools?.get(bucket.digits)?.length ?? 0) > 0);
-  const bucket = takeDigitBucket(range, history, availableBuckets);
-  return {
-    value: digitPools!.get(bucket.digits)!.pop()!,
-    digitLength: bucket.digits,
-    digitScheduleKey: bucket.scheduleKey,
-  };
-}
-
-/**
- * Создаёт пример на умножение с выбранным приёмом, множителем или таблицей.
- * Принимает диапазон, настройки умножения и необязательную историю; возвращает Problem.
- */
-function makeMultiplicationProblem(
-  range: (typeof rangeOptions)[number],
-  multiplication: MultiplicationSettings,
-  history?: ProblemHistory,
-): Problem {
-  const choices: (
-    | { kind: "method"; id: MultiplicationMethodId }
-    | { kind: "multiplier"; value: number }
-    | { kind: "table" }
-  )[] = [
-    ...multiplication.methods.map((id) => ({ kind: "method" as const, id })),
-    ...multiplication.multipliers.map((value) => ({ kind: "multiplier" as const, value })),
-    ...(multiplication.tables.length > 0 ? [{ kind: "table" as const }] : []),
-  ];
-
-  if (choices.length === 0) {
-    const bucket = takeDigitBucket(range, history);
-    const left = randomInt(bucket.min, bucket.max);
-    const right = randomInt(bucket.min, bucket.max);
-    return {
-      left,
-      right,
-      operation: "multiplication",
-      answer: left * right,
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-    };
-  }
-
-  const choice = choices[randomInt(0, choices.length - 1)];
-  let left: number;
-  let right: number;
-
-  if (choice.kind === "method") {
-    if (choice.id === "two-digit-by-11") {
-      const poolKey = "method:two-digit-by-11";
-      left = history
-        ? takeFromBag(history.multiplicationOperandBags, poolKey, () =>
-            Array.from({ length: 90 }, (_, index) => index + 10),
-          )
-        : randomInt(10, 99);
-      right = 11;
-      const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-      return { left, right, operation: "multiplication", answer, poolKey, finitePool: true };
-    } else {
-      const poolKey = "method:two-digit-ending-in-1";
-      const [first, second] = history
-        ? takeFromBag(history.multiplicationPairBags, poolKey, () => {
-            const values = Array.from({ length: 9 }, (_, index) => (index + 1) * 10 + 1);
-            return values.flatMap((firstValue) => values.map((secondValue) => [firstValue, secondValue] as [number, number]));
-          })
-        : [randomInt(2, 9) * 10 + 1, randomInt(2, 9) * 10 + 1];
-      left = first;
-      right = second;
-      const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-      return { left, right, operation: "multiplication", answer, poolKey, finitePool: true };
-    }
-  } else if (choice.kind === "multiplier") {
-    const poolKey = `multiplier:${choice.value}:${range.id}`;
-    const selected = history
-      ? takeFixedMultiplierOperand(range, poolKey, history)
-      : (() => {
-          const bucket = takeDigitBucket(range, history);
-          return {
-            value: randomInt(bucket.min, bucket.max),
-            digitLength: bucket.digits,
-            digitScheduleKey: bucket.scheduleKey,
-          };
-        })();
-    left = selected.value;
-    right = choice.value;
-    const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-    return {
-      left,
-      right,
-      operation: "multiplication",
-      answer,
-      poolKey,
-      finitePool: true,
-      digitRangeKey: range.id,
-      digitLength: selected.digitLength,
-      digitScheduleKey: selected.digitScheduleKey,
-    };
-  } else {
-    const tableKey = [...multiplication.tables].sort((a, b) => a - b).join(",");
-    const poolKey = `tables:${tableKey}`;
-    const [tableLeft, tableRight] = history
-      ? takeFromBag(history.multiplicationPairBags, poolKey, () =>
-          multiplication.tables.flatMap((table) =>
-            Array.from({ length: 8 }, (_, index) => [index + 2, table] as [number, number]),
-          ),
-        )
-      : [randomInt(2, 9), multiplication.tables[randomInt(0, multiplication.tables.length - 1)]];
-    left = tableLeft;
-    right = tableRight;
-    const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-    return { left, right, operation: "multiplication", answer, poolKey, finitePool: true };
-  }
-
-  const answer = Math.round((left * right + Number.EPSILON) * 100) / 100;
-  return { left, right, operation: "multiplication", answer, poolKey: `random-multiplication:${range.id}`, finitePool: false };
-}
+const mixedDigitSampleNumbers: Record<number, number[]> = {
+  1: [7, 5, 2],
+  2: [24, 31, 12],
+  3: [437, 258, 124],
+  4: [2741, 4162, 1324],
+};
 
 /** Форматирует число для русскоязычного примера; дробную точку заменяет запятой. */
 function formatMathNumber(value: number) {
@@ -757,181 +426,56 @@ function AdditionEquation({
 }
 
 /**
- * Создаёт обычный пример выбранного арифметического действия.
- * Принимает действие, диапазон и необязательную историю; возвращает корректный Problem.
+ * Строит предсказуемый образец для стартового экрана по активному режиму.
+ * Принимает настройки и открытую вкладку; возвращает фиксированный пример, не влияющий на задания тренировки.
  */
-function makeOrdinaryProblem(
-  operation: Operation,
-  range: (typeof rangeOptions)[number],
-  history?: ProblemHistory,
-): Problem {
-  const rangeSize = range.max - range.min + 1;
-  if (history && rangeSize <= 100) {
-    const [left, right] = takeFromBag(history.ordinaryPairBags, `ordinary:${operation}:${range.id}`, () => {
-      if (operation === "division") {
-        const pairs: Array<[number, number]> = [];
-        for (let divisor = range.min; divisor <= range.max; divisor += 1) {
-          const quotientMax = Math.floor(range.max / divisor);
-          for (let quotient = 2; quotient <= quotientMax; quotient += 1) {
-            pairs.push([divisor * quotient, divisor]);
-          }
-        }
-        return pairs;
-      }
-      const pairs: Array<[number, number]> = [];
-      for (let first = range.min; first <= range.max; first += 1) {
-        for (let second = range.min; second <= range.max; second += 1) {
-          if (operation !== "subtraction" || first >= second) pairs.push([first, second]);
-        }
-      }
-      return pairs;
-    });
-    return {
-      left,
-      right,
-      operation,
-      answer: operation === "addition" ? left + right : operation === "subtraction" ? left - right : operation === "division" ? left / right : left * right,
-      poolKey: `ordinary:${operation}:${range.id}`,
-      finitePool: true,
-    };
+function createStaticPreviewProblem(settings: SettingsState, preferredOperation: Operation): Problem {
+  const operation = settings.enabled[preferredOperation]
+    ? preferredOperation
+    : operations.find((candidate) => settings.enabled[candidate]) ?? "addition";
+  const range = rangeOptions.find((option) => option.id === settings.ranges[operation]) ?? rangeOptions[0];
+
+  if (operation === "addition") {
+    return createStaticAdditionPreview(range.id, settings.addition);
   }
 
-  const bucket = takeDigitBucket(range, history);
-  let left = randomInt(bucket.min, bucket.max);
-  let right = randomInt(bucket.min, bucket.max);
-  if (operation === "subtraction") {
-    if (right > left) [left, right] = [right, left];
-    return {
-      left,
-      right,
-      operation,
-      answer: left - right,
-      poolKey: `random:${operation}:${range.id}`,
-      finitePool: false,
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-      digitScheduleKey: bucket.scheduleKey,
-    };
+  const samplesByRange: Record<RangeKey, {
+    subtraction: [number, number];
+    multiplication: [number, number];
+    division: [number, number];
+  }> = {
+    "1-9": { subtraction: [8, 3], multiplication: [6, 7], division: [8, 2] },
+    "10-99": { subtraction: [64, 27], multiplication: [24, 13], division: [84, 7] },
+    "100-999": { subtraction: [684, 257], multiplication: [124, 13], division: [672, 8] },
+    "1000-9999": { subtraction: [6841, 2759], multiplication: [1124, 13], division: [6720, 8] },
+    off: { subtraction: [64, 27], multiplication: [24, 13], division: [84, 7] },
+  };
+  let [left, right] = samplesByRange[range.id][operation];
+
+  if (operation === "multiplication") {
+    const selectedMethod = settings.multiplication.methods[0];
+    if (selectedMethod === "two-digit-by-11") {
+      [left, right] = [24, 11];
+    } else if (selectedMethod === "two-digit-ending-in-1") {
+      [left, right] = [21, 31];
+    } else if (settings.multiplication.multipliers.length > 0) {
+      right = settings.multiplication.multipliers[0];
+    } else if (settings.multiplication.tables.length > 0) {
+      left = 7;
+      right = settings.multiplication.tables[0];
+    }
   }
-  if (operation === "division") {
-    const maxDivisor = Math.floor(bucket.max / 2);
-    right = randomInt(bucket.min, maxDivisor);
-    const quotient = randomInt(2, Math.floor(bucket.max / right));
-    left = right * quotient;
-    return {
-      left,
-      right,
-      operation,
-      answer: quotient,
-      poolKey: `random:${operation}:${range.id}`,
-      finitePool: false,
-      digitRangeKey: range.id,
-      digitLength: bucket.digits,
-      digitScheduleKey: bucket.scheduleKey,
-    };
-  }
+
   return {
     left,
     right,
     operation,
-    answer: operation === "addition" ? left + right : left * right,
-    poolKey: `random:${operation}:${range.id}`,
-    finitePool: false,
-    digitRangeKey: range.id,
-    digitLength: bucket.digits,
-    digitScheduleKey: bucket.scheduleKey,
+    answer: operation === "subtraction"
+      ? left - right
+      : operation === "division"
+        ? left / right
+        : left * right,
   };
-}
-
-/**
- * Выбирает действие и делегирует создание примера нужному генератору.
- * Принимает настройки и необязательную историю; возвращает новый Problem
- * либо выбрасывает ошибку, если все режимы выключены.
- */
-function makeProblem(settings: SettingsState, history?: ProblemHistory): Problem {
-  const available = operations.filter((operation) => settings.enabled[operation]);
-  if (available.length === 0) {
-    throw new Error("Включите хотя бы один режим, чтобы создать пример");
-  }
-  const scheduledOperation = takeOperation(available, history);
-  const operation = scheduledOperation.operation;
-  const rangeKey = settings.ranges[operation];
-  const range = rangeOptions.find((item) => item.id === rangeKey) ?? rangeOptions[0];
-  let problem: Problem;
-  if (operation === "multiplication") {
-    const hasCustomModes = settings.multiplication.methods.length > 0 ||
-      settings.multiplication.multipliers.length > 0 ||
-      settings.multiplication.tables.length > 0;
-    problem = hasCustomModes
-      ? makeMultiplicationProblem(range, settings.multiplication, history)
-      : makeOrdinaryProblem(operation, range, history);
-  } else if (operation === "addition") {
-    problem = makeAdditionProblem(range, settings.addition, history);
-  } else {
-    problem = makeOrdinaryProblem(operation, range, history);
-  }
-  return { ...problem, operationOrderKey: scheduledOperation.operationOrderKey };
-}
-
-/** Создаёт ключ примера для поиска повторов; принимает Problem и возвращает строковый ключ. */
-function problemKey(problem: Problem) {
-  const terms = problem.terms?.join(",") ?? `${problem.left},${problem.right}`;
-  return `${problem.operation}:${terms}:${problem.missingAddendIndex ?? "sum"}`;
-}
-
-/**
- * Запоминает пример и обновляет короткую историю последних заданий.
- * Принимает пример и изменяемую историю; результатом является обновлённая история.
- */
-function rememberProblem(problem: Problem, history: ProblemHistory) {
-  const key = problemKey(problem);
-  history.lastOperation = problem.operation;
-  history.recentKeys.push(key);
-  history.recentKeySet.add(key);
-  history.recentPoolKeys.set(key, problem.poolKey ?? null);
-  if (problem.digitRangeKey && problem.digitLength !== undefined) {
-    history.lastDigitLengths.set(problem.digitRangeKey, problem.digitLength);
-  }
-  if (history.recentKeys.length > 20) {
-    const oldest = history.recentKeys.shift();
-    if (oldest && !history.recentKeys.includes(oldest)) {
-      history.recentKeySet.delete(oldest);
-      history.recentPoolKeys.delete(oldest);
-    }
-  }
-}
-
-/** Возвращает выбранное действие в пул, если кандидат был отклонён как повтор. */
-function restoreOperation(problem: Problem, history: ProblemHistory) {
-  if (!problem.operationOrderKey) return;
-  const bag = history.operationOrderBags.get(problem.operationOrderKey);
-  if (bag) bag.push(problem.operation);
-}
-
-/** Возвращает корзину разрядности в пул после отклонения повторного задания. */
-function restoreDigitBucket(problem: Problem, history: ProblemHistory) {
-  if (!problem.digitScheduleKey || !problem.digitRangeKey || problem.digitLength === undefined) return;
-  const range = rangeOptions.find((option) => option.id === problem.digitRangeKey);
-  const bucket = range && getDigitBuckets(range).find((item) => item.digits === problem.digitLength);
-  const bag = history.digitLengthBags.get(problem.digitScheduleKey);
-  if (bucket && bag) bag.push(bucket);
-}
-
-/**
- * Генерирует следующий пример и пытается избежать недавних повторов.
- * Принимает текущие настройки и историю; возвращает новый запомненный Problem.
- */
-function makeNextProblem(settings: SettingsState, history: ProblemHistory) {
-  let candidate = makeProblem(settings, history);
-  for (let attempt = 0; attempt < 24 && history.recentKeySet.has(problemKey(candidate)); attempt += 1) {
-    const key = problemKey(candidate);
-    if (candidate.finitePool && history.recentPoolKeys.get(key) === (candidate.poolKey ?? null)) break;
-    restoreOperation(candidate, history);
-    restoreDigitBucket(candidate, history);
-    candidate = makeProblem(settings, history);
-  }
-  rememberProblem(candidate, history);
-  return candidate;
 }
 
 /** Сериализует только настройки, влияющие на генерацию; возвращает ключ для сравнения снимков. */
@@ -972,17 +516,36 @@ function SaveNotice({ section, status }: { section: SaveSection; status?: SaveSt
 function ArithmeticPage() {
   // Состояние экрана, пользовательских настроек, примеров и результатов занятия.
   const [restoredPracticeSession] = useState(readStoredPracticeSession);
+  const shouldRestoreSettingsOpen = hasSettingsPanelQuery();
   const [settings, setSettings] = useState<SettingsState>(readSettings);
   const settingsRef = useRef(settings);
-  const [additionPreviewProblem, setAdditionPreviewProblem] = useState<Problem>(() => {
-    const range = rangeOptions.find((option) => option.id === settings.ranges.addition) ?? rangeOptions[0];
-    return makeAdditionProblem(range, settings.addition);
-  });
   const [saveStatuses, setSaveStatuses] = useState<SaveStatusBySection>({});
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [additionCarryPlaceNotice, setAdditionCarryPlaceNotice] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(shouldRestoreSettingsOpen);
   const [practiceHelpOpen, setPracticeHelpOpen] = useState(false);
   const resumeAfterPracticeHelpRef = useRef(false);
   const [selectedTab, setSelectedTab] = useState<Operation>("addition");
+  const additionPreviewAddendCount = settings.addition.mode === "mixed"
+    ? 2
+    : settings.addition.mode === "chain" ? 3 : settings.addition.addends;
+  const additionPreviewProblem = useMemo(
+    () => createStaticAdditionPreview(settings.ranges.addition, settings.addition),
+    [
+      additionPreviewAddendCount,
+      settings.addition.addends,
+      settings.addition.carry,
+      settings.addition.carryPlace,
+      settings.addition.digitLengthMode,
+      settings.addition.digitLengths,
+      settings.addition.mode,
+      settings.addition.taskKind,
+      settings.ranges.addition,
+    ],
+  );
+  const previewProblem = useMemo(
+    () => createStaticPreviewProblem(settings, selectedTab),
+    [selectedTab, settings],
+  );
   const [tabIndicator, setTabIndicator] = useState({ left: 0, width: 0 });
   const [openRange, setOpenRange] = useState(false);
   const [menuDirection, setMenuDirection] = useState<"up" | "down">("down");
@@ -993,6 +556,12 @@ function ArithmeticPage() {
   const [timerMenuMaxHeight, setTimerMenuMaxHeight] = useState(320);
   const [started, setStarted] = useState(() => restoredPracticeSession?.started ?? false);
   const [paused, setPaused] = useState(() => restoredPracticeSession?.paused ?? false);
+  const [sessionComplete, setSessionComplete] = useState(false);
+  const [sessionTarget, setSessionTarget] = useState<SessionLength>(
+    () => restoredPracticeSession?.sessionTarget ?? null,
+  );
+  const [chainStep, setChainStep] = useState<0 | 1>(() => restoredPracticeSession?.chainStep ?? 0);
+  const [chainHadError, setChainHadError] = useState(() => restoredPracticeSession?.chainHadError ?? false);
   const [elapsed, setElapsed] = useState(() => restoredPracticeSession?.elapsed ?? 0);
   const [remaining, setRemaining] = useState(() => restoredPracticeSession?.remaining ?? 30);
   const remainingRef = useRef(restoredPracticeSession?.remaining ?? 30);
@@ -1005,16 +574,27 @@ function ArithmeticPage() {
   const [correct, setCorrect] = useState(() => restoredPracticeSession?.correct ?? 0);
   const [incorrect, setIncorrect] = useState(() => restoredPracticeSession?.incorrect ?? 0);
   const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback>(null);
-  const problemHistoryRef = useRef<ProblemHistory>(createProblemHistory());
+  const problemHistoryRef = useRef<GeneratorHistory | null>(null);
+  if (!problemHistoryRef.current || !(problemHistoryRef.current.pools instanceof Map)) {
+    problemHistoryRef.current = restoreGenerator(restoredPracticeSession?.generatorHistory);
+  }
   const restoredProblemSeededRef = useRef(false);
   if (restoredPracticeSession && !restoredProblemSeededRef.current) {
-    rememberProblem(restoredPracticeSession.problem, problemHistoryRef.current);
+    if (!restoredPracticeSession.generatorHistory) {
+      rememberGeneratedProblem(restoredPracticeSession.problem, problemHistoryRef.current);
+    }
     restoredProblemSeededRef.current = true;
   }
-  const [problem, setProblem] = useState<Problem>(() => restoredPracticeSession?.problem ?? makeProblem(initialSettings));
-  const [previewProblem, setPreviewProblem] = useState<Problem>(() => makeProblem(initialSettings));
+  const [problem, setProblem] = useState<Problem>(() =>
+    restoredPracticeSession?.problem ?? makeNextExercise(initialSettings, createGeneratorHistory()));
+  const generatorHistorySnapshot = useMemo(
+    () => snapshotGenerator(problemHistoryRef.current!),
+    [problem],
+  );
   const [answer, setAnswer] = useState(() => restoredPracticeSession?.answer ?? "");
-  const resumeAfterSettingsRef = useRef(false);
+  const resumeAfterSettingsRef = useRef(
+    shouldRestoreSettingsOpen ? restoredPracticeSession?.resumeAfterSettings ?? false : false,
+  );
   const problemSettingsAtOpenRef = useRef<string | null>(null);
   const answerTimesAtOpenRef = useRef<AnswerTimes | null>(null);
 
@@ -1022,12 +602,26 @@ function ArithmeticPage() {
   const tabsRef = useRef<HTMLDivElement>(null);
   const rangeButtonRef = useRef<HTMLButtonElement>(null);
   const numberRangeCaptionRef = useRef<HTMLDivElement>(null);
+  const additionDigitLengthControlRef = useRef<HTMLDivElement>(null);
+  const additionDigitModeContentRef = useRef<HTMLDivElement>(null);
+  const additionExampleCardRef = useRef<HTMLDivElement>(null);
+  const pendingDigitLengthScrollRef = useRef<{ top: number; contentHeight: number } | null>(null);
+  const pendingAdditionModeScrollRef = useRef<{
+    scrollY: number;
+    maxScroll: number;
+    isAtBottom: boolean;
+    smoothOnDesktop: boolean;
+    exampleTop: number | null;
+  } | null>(null);
+  const additionModeScrollCleanupRef = useRef<(() => void) | null>(null);
+  const digitLengthTransitionCleanupRef = useRef<(() => void) | null>(null);
   const rangeControlRef = useRef<HTMLDivElement>(null);
   const rangeMenuRef = useRef<HTMLDivElement>(null);
   const timerButtonRef = useRef<HTMLButtonElement>(null);
   const timerControlRef = useRef<HTMLDivElement>(null);
   const timerMenuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const enterKeyHeldRef = useRef(false);
   const hasUserFocusedAnswerRef = useRef(false);
   const wasCompactTouchLandscapeRef = useRef(false);
   const landscapeRestoreScrollRef = useRef<number | null>(null);
@@ -1036,11 +630,162 @@ function ArithmeticPage() {
   const saveStatusTimersRef = useRef<Partial<Record<SaveSection, number>>>({});
   const numberRangeHighlightTimerRef = useRef<number | undefined>(undefined);
   const numberRangeHighlightStartTimerRef = useRef<number | undefined>(undefined);
+  const numberRangeScrollCleanupRef = useRef<(() => void) | null>(null);
 
   // Синхронизирует актуальные настройки для отложенных обработчиков.
   useLayoutEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  // Сохраняет положение переключателя разрядности после изменения высоты страницы.
+  useLayoutEffect(() => {
+    const pendingPosition = pendingDigitLengthScrollRef.current;
+    if (!pendingPosition) return;
+    pendingDigitLengthScrollRef.current = null;
+
+    const control = additionDigitLengthControlRef.current;
+    const content = additionDigitModeContentRef.current;
+    if (!control || !content) return;
+
+    const nextHeight = content.getBoundingClientRect().height;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const touchOptimizedViewport = window.matchMedia("(max-width: 680px), (pointer: coarse)").matches;
+    const shouldAnimate =
+      !reduceMotion &&
+      !touchOptimizedViewport &&
+      Math.abs(nextHeight - pendingPosition.contentHeight) > 1;
+
+    if (shouldAnimate) {
+      content.style.transition = "none";
+      content.style.overflow = "hidden";
+      content.style.height = `${pendingPosition.contentHeight}px`;
+      void content.offsetHeight;
+    }
+
+    const currentTop = control.getBoundingClientRect().top;
+    const scrollAdjustment = currentTop - pendingPosition.top;
+    if (Math.abs(scrollAdjustment) > 1) {
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const targetScroll = Math.max(0, Math.min(maxScroll, window.scrollY + scrollAdjustment));
+      window.scrollTo({ top: targetScroll, behavior: "auto" });
+    }
+
+    if (shouldAnimate) {
+      let timeoutId: number | undefined;
+      let frameId: number | undefined;
+      const cleanup = () => {
+        if (frameId !== undefined) window.cancelAnimationFrame(frameId);
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        content.removeEventListener("transitionend", finish);
+      };
+      const finish = () => {
+        cleanup();
+        content.style.height = "";
+        content.style.overflow = "";
+        content.style.transition = "";
+        if (digitLengthTransitionCleanupRef.current === cleanup) {
+          digitLengthTransitionCleanupRef.current = null;
+        }
+
+        const finalRect = control.getBoundingClientRect();
+        if (finalRect.top < 0 || finalRect.bottom > window.innerHeight) {
+          control.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest",
+          });
+        }
+      };
+      content.addEventListener("transitionend", finish);
+      digitLengthTransitionCleanupRef.current = cleanup;
+      frameId = window.requestAnimationFrame(() => {
+        content.style.transition = "height 220ms ease";
+        content.style.height = `${nextHeight}px`;
+      });
+      timeoutId = window.setTimeout(finish, 300);
+    } else {
+      const adjustedRect = control.getBoundingClientRect();
+      if (adjustedRect.top < 0 || adjustedRect.bottom > window.innerHeight) {
+        control.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "nearest",
+        });
+      }
+    }
+  }, [settings.addition.digitLengthMode]);
+
+  // При сворачивании настроек состава сохраняет положение прокрутки и плавно доходит до нового конца страницы.
+  useLayoutEffect(() => {
+    const pending = pendingAdditionModeScrollRef.current;
+    pendingAdditionModeScrollRef.current = null;
+    if (!pending) return undefined;
+
+    const exampleCard = additionExampleCardRef.current;
+    const currentExampleTop = exampleCard?.getBoundingClientRect().top;
+    const collapsedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const lostScrollRange = Math.max(0, pending.maxScroll - collapsedMaxScroll);
+
+    if (pending.smoothOnDesktop && pending.isAtBottom && lostScrollRange > 1) {
+      const spacer = document.createElement("div");
+      spacer.setAttribute("aria-hidden", "true");
+      spacer.style.cssText = `display:block;height:${lostScrollRange}px;visibility:hidden;pointer-events:none;`;
+      document.body.appendChild(spacer);
+
+      const targetScroll = Math.min(
+        collapsedMaxScroll,
+        Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      );
+      window.scrollTo({ top: Math.min(pending.scrollY, document.documentElement.scrollHeight), behavior: "auto" });
+
+      let frameId: number | undefined;
+      let timeoutId: number | undefined;
+      let finished = false;
+      const cleanup = () => {
+        if (finished) return;
+        finished = true;
+        if (frameId !== undefined) window.cancelAnimationFrame(frameId);
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        window.removeEventListener("scrollend", finish);
+        window.removeEventListener("wheel", cancel);
+        window.removeEventListener("pointerdown", cancel);
+        window.removeEventListener("keydown", cancel);
+        spacer.remove();
+        if (additionModeScrollCleanupRef.current === cleanup) {
+          additionModeScrollCleanupRef.current = null;
+        }
+      };
+      const finish = () => {
+        if (Math.abs(window.scrollY - targetScroll) > 2) return;
+        cleanup();
+      };
+      const cancel = () => cleanup();
+
+      additionModeScrollCleanupRef.current?.();
+      additionModeScrollCleanupRef.current = cleanup;
+      window.addEventListener("scrollend", finish);
+      window.addEventListener("wheel", cancel, { passive: true });
+      window.addEventListener("pointerdown", cancel, { passive: true });
+      window.addEventListener("keydown", cancel);
+      frameId = window.requestAnimationFrame(() => {
+        window.scrollTo({ top: targetScroll, behavior: "smooth" });
+        timeoutId = window.setTimeout(() => {
+          if (Math.abs(window.scrollY - targetScroll) > 2) {
+            window.scrollTo({ top: targetScroll, behavior: "auto" });
+          }
+          cleanup();
+        }, 1200);
+      });
+      return cleanup;
+    }
+
+    if (pending.exampleTop === null || currentExampleTop === undefined) return undefined;
+    const scrollAdjustment = currentExampleTop - pending.exampleTop;
+    if (Math.abs(scrollAdjustment) <= 1) return undefined;
+
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targetScroll = Math.max(0, Math.min(maxScroll, window.scrollY + scrollAdjustment));
+    window.scrollTo({ top: targetScroll, behavior: "auto" });
+    return undefined;
+  }, [settings.addition.mode]);
 
   // Определяет сенсорный экран и компактную альбомную ориентацию для клавиатуры ответа.
   useEffect(() => {
@@ -1101,19 +846,27 @@ function ArithmeticPage() {
       version: 1,
       started: true,
       paused,
+      resumeAfterSettings: settingsOpen && resumeAfterSettingsRef.current,
       problem,
       answer,
       elapsed,
       remaining,
       correct,
       incorrect,
+      generatorHistory: generatorHistorySnapshot,
+      sessionTarget,
+      chainStep,
+      chainHadError,
     };
     try {
       sessionStorage.setItem(practiceSessionStorageKey, JSON.stringify(snapshot));
     } catch {
       // Тренировка продолжает работать, даже если браузер запретил хранилище.
     }
-  }, [started, paused, problem, answer, elapsed, remaining, correct, incorrect, answerFeedback]);
+  }, [
+    started, paused, settingsOpen, problem, answer, elapsed, remaining, correct, incorrect,
+    answerFeedback, sessionTarget, chainStep, chainHadError,
+  ]);
 
   // Очищает снимок сессии при окончательном уходе со страницы тренировки.
   useEffect(() => () => clearStoredPracticeSession(), []);
@@ -1131,7 +884,7 @@ function ArithmeticPage() {
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
     if (isTouchDevice && !hasUserFocusedAnswerRef.current) return;
     inputRef.current?.focus();
-  }, [started, paused, settingsOpen, problem, answerFeedback]);
+  }, [started, paused, settingsOpen, settings, problem, answerFeedback, chainStep]);
 
   // Выравнивает индикатор активной вкладки после изменения ширины вкладок или окна.
   useLayoutEffect(() => {
@@ -1159,11 +912,15 @@ function ArithmeticPage() {
 
   // Удаляет отложенные таймеры при размонтировании, чтобы не обновлять закрытый экран.
   useEffect(() => () => {
+    digitLengthTransitionCleanupRef.current?.();
+    digitLengthTransitionCleanupRef.current = null;
     Object.values(saveStatusTimersRef.current).forEach((timer) => {
       if (timer !== undefined) window.clearTimeout(timer);
     });
     if (numberRangeHighlightTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightTimerRef.current);
     if (numberRangeHighlightStartTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+    numberRangeScrollCleanupRef.current?.();
+    numberRangeScrollCleanupRef.current = null;
     if (answerAdvanceTimerRef.current !== undefined) window.clearTimeout(answerAdvanceTimerRef.current);
   }, []);
 
@@ -1202,6 +959,22 @@ function ArithmeticPage() {
     window.addEventListener("keydown", togglePauseWithSpace);
     return () => window.removeEventListener("keydown", togglePauseWithSpace);
   }, [started, settingsOpen, practiceHelpOpen, paused]);
+
+  // Сбрасывает защёлку Enter даже если поле ответа потеряло фокус во время пропуска.
+  useEffect(() => {
+    const releaseEnter = (event: KeyboardEvent) => {
+      if (event.key === "Enter") enterKeyHeldRef.current = false;
+    };
+    const releaseAllKeys = () => {
+      enterKeyHeldRef.current = false;
+    };
+    window.addEventListener("keyup", releaseEnter);
+    window.addEventListener("blur", releaseAllKeys);
+    return () => {
+      window.removeEventListener("keyup", releaseEnter);
+      window.removeEventListener("blur", releaseAllKeys);
+    };
+  }, []);
 
   // Закрывает выпадающие меню по клику вне них или нажатию Escape.
   useEffect(() => {
@@ -1254,17 +1027,27 @@ function ArithmeticPage() {
   // Считает время на текущий ответ и автоматически отмечает истечение лимита как ошибку.
   useEffect(() => {
     if (!started || paused || settingsOpen || answerFeedback === "correct") return;
+    if (
+      settings.addition.mode === "chain" &&
+      problem.operation === "addition" &&
+      problem.terms?.length === 3 &&
+      (answerFeedback === "incorrect" || answerFeedback === "skipped")
+    ) return;
     const answerTime = settings.answerTimes[problem.operation];
     if (answerTime === null) return;
     const timer = window.setInterval(() => {
       const nextRemaining = remainingRef.current - 1;
       if (nextRemaining <= 0) {
-        setIncorrect((count) => count + 1);
-        setAnswerFeedback("incorrect");
-        const nextProblem = makeNextProblem(settings, problemHistoryRef.current);
-        setProblem(nextProblem);
-        setAnswer("");
-        setAnswerTimeRemaining(settings.answerTimes[nextProblem.operation] ?? 30);
+        if (
+          settings.addition.mode === "chain" &&
+          problem.operation === "addition" &&
+          problem.terms?.length === 3
+        ) {
+          handleChainFailure("incorrect");
+        } else {
+          setAnswerFeedback("incorrect");
+          completeCurrentProblem(false);
+        }
       } else {
         setAnswerTimeRemaining(nextRemaining);
       }
@@ -1275,6 +1058,15 @@ function ArithmeticPage() {
   // Вычисляет подписи, прогресс и признаки, зависящие от текущих настроек и примера.
   const currentRange = settings.ranges[selectedTab];
   const currentRangeLabel = rangeOptions.find((option) => option.id === currentRange)?.display ?? "1–9";
+  const isAdditionChain = started &&
+    !settingsOpen &&
+    problem.operation === "addition" &&
+    settings.addition.mode === "chain" &&
+    problem.terms?.length === 3;
+  const activeProblem = isAdditionChain ? getAdditionChainStep(problem, chainStep) : problem;
+  const activeProblemExpression = getProblemExpression(activeProblem);
+  const chainFeedbackLocked = isAdditionChain &&
+    (answerFeedback === "incorrect" || answerFeedback === "skipped");
   const currentAnswerTime = settings.answerTimes[problem.operation];
   const answerDuration = currentAnswerTime ?? 30;
   const progress = currentAnswerTime === null ? 1 : Math.max(0, Math.min(1, remaining / answerDuration));
@@ -1309,27 +1101,17 @@ function ArithmeticPage() {
         ? "Без лимита"
         : `${enabledAnswerTimes[0]} сек`;
   const launchAnswerTimeHint = !hasEnabledOperation
-    ? "Включите режим в настройках"
+    ? "Включите режим"
     : hasDifferentAnswerTimes
-      ? "Меняется для разных режимов"
+      ? "Отдельно для каждого режима"
       : enabledAnswerTimes[0] === null
-        ? "Можно решать в своём темпе"
-        : "На решение каждого примера";
+        ? "Без ограничения"
+        : "На один пример";
   const previewExpression = getProblemExpression(previewProblem);
-  const problemExpression = getProblemExpression(problem);
-  const hasLongEquation = problemExpression.length > 10 || String(Math.abs(problem.answer)).length > 4;
-
-  // Обновляет пример разминки при изменении настроек до начала занятия.
-  useEffect(() => {
-    if (started || !hasEnabledOperation) return;
-    setPreviewProblem(makeProblem(settings));
-  }, [settings, started, hasEnabledOperation]);
-
-  // Синхронизирует демонстрационный пример сложения с его настройками.
-  useEffect(() => {
-    const range = rangeOptions.find((option) => option.id === settings.ranges.addition) ?? rangeOptions[0];
-    setAdditionPreviewProblem(makeAdditionProblem(range, settings.addition));
-  }, [settings.addition, settings.ranges.addition]);
+  const additionPreviewDisplayedProblem = settings.addition.mode === "chain"
+    ? getAdditionChainStep(additionPreviewProblem, 0)
+    : additionPreviewProblem;
+  const hasLongEquation = activeProblemExpression.length > 10 || String(Math.abs(activeProblem.answer)).length > 4;
 
   // При открытии списка чисел показывает выбранную строку.
   useEffect(() => {
@@ -1342,22 +1124,25 @@ function ArithmeticPage() {
 
   /** Открывает настройки с паузой или применяет изменения и возвращает к занятию. */
   function toggleSettings() {
-    if (numberRangeHighlightStartTimerRef.current !== undefined) {
-      window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-      numberRangeHighlightStartTimerRef.current = undefined;
+    cancelNumberRangeScrollWait();
+    if (numberRangeHighlightTimerRef.current !== undefined) {
+      window.clearTimeout(numberRangeHighlightTimerRef.current);
+      numberRangeHighlightTimerRef.current = undefined;
     }
+    setNumberRangeHighlighted(false);
     if (!settingsOpen) {
       resumeAfterSettingsRef.current = started && !paused;
       problemSettingsAtOpenRef.current = problemSettingsKey(settings);
       answerTimesAtOpenRef.current = { ...settings.answerTimes };
       if (started && !paused) setPaused(true);
+      syncSettingsPanelQuery(true);
       setSettingsOpen(true);
     } else {
       const practiceSettingsChanged = problemSettingsAtOpenRef.current !== problemSettingsKey(settings);
       const currentProblemTimerChanged =
         answerTimesAtOpenRef.current?.[problem.operation] !== settings.answerTimes[problem.operation];
       if (started && practiceSettingsChanged && hasEnabledOperation) {
-        const nextProblem = makeNextProblem(settings, problemHistoryRef.current);
+        const nextProblem = makeNextExercise(settings, problemHistoryRef.current!);
         setProblem(nextProblem);
         setAnswer("");
         setAnswerTimeRemaining(settings.answerTimes[nextProblem.operation] ?? 30);
@@ -1366,6 +1151,7 @@ function ArithmeticPage() {
       }
       problemSettingsAtOpenRef.current = null;
       answerTimesAtOpenRef.current = null;
+      syncSettingsPanelQuery(false);
       setSettingsOpen(false);
       if (resumeAfterSettingsRef.current) setPaused(false);
       resumeAfterSettingsRef.current = false;
@@ -1409,7 +1195,7 @@ function ArithmeticPage() {
     clearSaveStatusTimer(section);
     setSaveStatuses((current) => {
       const next = { ...current, [section]: "saved" as const };
-      for (const sectionName of ["mode", "numbers", "timer"] as const) {
+      for (const sectionName of ["mode", "numbers", "timer", "session"] as const) {
         if (next[sectionName] === "error") delete next[sectionName];
       }
       return next;
@@ -1440,6 +1226,11 @@ function ArithmeticPage() {
     }
   }
 
+  /** Сохраняет цель занятия для следующих запусков, не меняя лимит текущей серии. */
+  function setSessionLength(sessionLength: SessionLength) {
+    updateSettings({ ...settings, sessionLength }, "session");
+  }
+
   /** Переключает арифметическое действие, не позволяя выключить последнее активное. */
   function toggleOperation(operation: Operation) {
     const enabledCount = operations.filter((item) => settings.enabled[item]).length;
@@ -1448,9 +1239,96 @@ function ArithmeticPage() {
     updateSettings({ ...settings, enabled }, "mode");
   }
 
+  /** Keeps a targeted carry only while the selected number lengths can still produce it. */
+  function reconcileAdditionCarryPlace(addition: AdditionSettings, range: RangeKey) {
+    if (addition.mode === "mixed" || addition.carry !== "yes" || addition.carryPlace === "any") {
+      setAdditionCarryPlaceNotice("");
+      return addition;
+    }
+    if (getAvailableAdditionCarryPlaces(range, addition).includes(addition.carryPlace)) {
+      setAdditionCarryPlaceNotice("");
+      return addition;
+    }
+    const label = additionCarryPlaceOptions.find((option) => option.value === addition.carryPlace)?.label;
+    setAdditionCarryPlaceNotice(
+      `Перенос из разряда «${label}» недоступен для новых настроек. Выбран вариант «Любой разряд».`,
+    );
+    return { ...addition, carryPlace: "any" as const };
+  }
+
   /** Объединяет новые параметры сложения с текущими и сохраняет их как настройки режима. */
-  function updateAdditionSettings(addition: Partial<AdditionSettings>) {
-    updateSettings({ ...settings, addition: { ...settings.addition, ...addition } }, "mode");
+  function updateAdditionSettings(addition: Partial<AdditionSettings>, section: SaveSection = "mode") {
+    const nextAddition = reconcileAdditionCarryPlace(
+      { ...settings.addition, ...addition },
+      settings.ranges.addition,
+    );
+    updateSettings({ ...settings, addition: nextAddition }, section);
+  }
+
+  /** Переключает тип примеров и при необходимости готовит плавный переход на компьютере. */
+  function setAdditionPracticeMode(mode: AdditionSettings["mode"]) {
+    if (settings.addition.mode === mode) return;
+
+    const isCollapsingCustomSettings = settings.addition.mode === "custom" && mode === "mixed";
+    additionModeScrollCleanupRef.current?.();
+    additionModeScrollCleanupRef.current = null;
+
+    const exampleCard = isCollapsingCustomSettings ? additionExampleCardRef.current : null;
+    const exampleRect = exampleCard?.getBoundingClientRect();
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const scrollY = window.scrollY;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const smoothOnDesktop =
+      isCollapsingCustomSettings &&
+      !reduceMotion &&
+      window.innerWidth > 820 &&
+      !window.matchMedia("(pointer: coarse)").matches;
+
+    pendingAdditionModeScrollRef.current = {
+      scrollY,
+      maxScroll,
+      isAtBottom: isCollapsingCustomSettings && maxScroll - scrollY <= 2,
+      smoothOnDesktop,
+      exampleTop:
+        exampleRect && exampleRect.bottom > 0 && exampleRect.top < window.innerHeight
+          ? exampleRect.top
+          : null,
+    };
+
+    updateAdditionSettings({ mode });
+  }
+
+  /** Меняет режим разрядности, сохраняя положение его переключателя на экране. */
+  function setAdditionDigitLengthMode(mode: AdditionDigitLengthMode) {
+    if (settings.addition.digitLengthMode === mode) return;
+    const content = additionDigitModeContentRef.current;
+    if (content && digitLengthTransitionCleanupRef.current) {
+      const currentHeight = content.getBoundingClientRect().height;
+      digitLengthTransitionCleanupRef.current();
+      digitLengthTransitionCleanupRef.current = null;
+      content.style.transition = "none";
+      content.style.height = `${currentHeight}px`;
+      content.style.overflow = "hidden";
+      void content.offsetHeight;
+    }
+
+    const control = additionDigitLengthControlRef.current;
+    const contentHeight = content?.getBoundingClientRect().height ?? 0;
+    pendingDigitLengthScrollRef.current = control
+      ? { top: control.getBoundingClientRect().top, contentHeight }
+      : null;
+    setOpenRange(false);
+    updateAdditionSettings({ digitLengthMode: mode }, "numbers");
+  }
+
+  /** Добавляет или убирает допустимую разрядность, сохраняя минимум две для смешанного примера. */
+  function toggleAdditionDigitLength(digits: number) {
+    const selected = settings.addition.digitLengths.includes(digits);
+    if (selected && settings.addition.digitLengths.length <= 2) return;
+    const digitLengths = selected
+      ? settings.addition.digitLengths.filter((value) => value !== digits)
+      : [...settings.addition.digitLengths, digits].sort((left, right) => left - right);
+    updateAdditionSettings({ digitLengths }, "numbers");
   }
 
   /** Добавляет или убирает специальный приём умножения в настройках. */
@@ -1512,27 +1390,67 @@ function ArithmeticPage() {
     showRangeMenu();
   }
 
-  /** Переводит фокус к настройке разрядности и кратко выделяет её для пользователя. */
-  function navigateToNumberSettings() {
-    if (numberRangeHighlightTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightTimerRef.current);
-    if (numberRangeHighlightStartTimerRef.current !== undefined) window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+  /** Останавливает ожидание завершения прокрутки и снимает её обработчики. */
+  function cancelNumberRangeScrollWait() {
+    if (numberRangeHighlightStartTimerRef.current !== undefined) {
+      window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+      numberRangeHighlightStartTimerRef.current = undefined;
+    }
+    numberRangeScrollCleanupRef.current?.();
+    numberRangeScrollCleanupRef.current = null;
+  }
 
+  /** Показывает подсветку после остановки прокрутки и переносит фокус без нового скролла. */
+  function showNumberRangeHighlight() {
+    cancelNumberRangeScrollWait();
+    rangeButtonRef.current?.focus({ preventScroll: true });
+    setNumberRangeHighlighted(true);
+    numberRangeHighlightTimerRef.current = window.setTimeout(() => {
+      setNumberRangeHighlighted(false);
+      numberRangeHighlightTimerRef.current = undefined;
+    }, 1600);
+  }
+
+  /** Прокручивает к диапазону и ждёт scrollend либо короткую паузу прокрутки перед подсветкой. */
+  function navigateToNumberSettings() {
+    cancelNumberRangeScrollWait();
+    if (numberRangeHighlightTimerRef.current !== undefined) {
+      window.clearTimeout(numberRangeHighlightTimerRef.current);
+      numberRangeHighlightTimerRef.current = undefined;
+    }
     setNumberRangeHighlighted(false);
 
+    const caption = numberRangeCaptionRef.current;
+    if (!caption) return;
+
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    numberRangeCaptionRef.current?.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "center",
-    });
+    if (reduceMotion) {
+      caption.scrollIntoView({ behavior: "auto", block: "center" });
+      showNumberRangeHighlight();
+      return;
+    }
+
+    let scrollObserved = false;
+    const finishOnScrollEnd = () => showNumberRangeHighlight();
+    const finishAfterScrollPause = () => {
+      scrollObserved = true;
+      if (numberRangeHighlightStartTimerRef.current !== undefined) {
+        window.clearTimeout(numberRangeHighlightStartTimerRef.current);
+      }
+      numberRangeHighlightStartTimerRef.current = window.setTimeout(showNumberRangeHighlight, 180);
+    };
+    const removeScrollListeners = () => {
+      document.removeEventListener("scrollend", finishOnScrollEnd);
+      window.removeEventListener("scroll", finishAfterScrollPause);
+    };
+
+    document.addEventListener("scrollend", finishOnScrollEnd, { once: true });
+    window.addEventListener("scroll", finishAfterScrollPause, { passive: true });
+    numberRangeScrollCleanupRef.current = removeScrollListeners;
     numberRangeHighlightStartTimerRef.current = window.setTimeout(() => {
-      rangeButtonRef.current?.focus({ preventScroll: true });
-      numberRangeHighlightStartTimerRef.current = undefined;
-      setNumberRangeHighlighted(true);
-      numberRangeHighlightTimerRef.current = window.setTimeout(() => {
-        setNumberRangeHighlighted(false);
-        numberRangeHighlightTimerRef.current = undefined;
-      }, 1600);
-    }, reduceMotion ? 0 : 400);
+      if (!scrollObserved) showNumberRangeHighlight();
+    }, 300);
+    caption.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   /** Открывает или закрывает список времени ответа с учётом свободного места на экране. */
@@ -1555,7 +1473,14 @@ function ArithmeticPage() {
 
   /** Сохраняет выбранный диапазон чисел и закрывает список вариантов. */
   function selectRange(range: RangeKey) {
-    updateSettings({ ...settings, ranges: { ...settings.ranges, [selectedTab]: range } }, "numbers");
+    const nextAddition = selectedTab === "addition"
+      ? reconcileAdditionCarryPlace(settings.addition, range)
+      : settings.addition;
+    updateSettings({
+      ...settings,
+      ranges: { ...settings.ranges, [selectedTab]: range },
+      addition: nextAddition,
+    }, "numbers");
     setOpenRange(false);
   }
 
@@ -1575,13 +1500,17 @@ function ArithmeticPage() {
       return;
     }
     if (!hasEnabledOperation) return;
-    problemHistoryRef.current = createProblemHistory();
-    const firstProblem = makeNextProblem(settings, problemHistoryRef.current);
+    problemHistoryRef.current = createGeneratorHistory();
+    const firstProblem = makeNextExercise(settings, problemHistoryRef.current);
     setProblem(firstProblem);
     setCorrect(0);
     setIncorrect(0);
     setAnswerFeedback(null);
     setElapsed(0);
+    setSessionTarget(settings.sessionLength);
+    setSessionComplete(false);
+    setChainStep(0);
+    setChainHadError(false);
     setAnswerTimeRemaining(settings.answerTimes[firstProblem.operation] ?? 30);
     setAnswer("");
     setStarted(true);
@@ -1591,21 +1520,74 @@ function ArithmeticPage() {
   /** Генерирует следующий пример по последним настройкам и обновляет таймер ответа. */
   function advanceToNextProblem() {
     const currentSettings = settingsRef.current;
-    const nextProblem = makeNextProblem(currentSettings, problemHistoryRef.current);
+    const nextProblem = makeNextExercise(currentSettings, problemHistoryRef.current!);
     setProblem(nextProblem);
     setAnswer("");
+    setChainStep(0);
+    setChainHadError(false);
     setAnswerTimeRemaining(currentSettings.answerTimes[nextProblem.operation] ?? 30);
   }
 
-  /** Засчитывает верный ответ и с небольшой задержкой показывает следующий пример. */
+  /** Засчитывает одно завершённое задание или завершает ограниченную серию. */
+  function completeCurrentProblem(isCorrect: boolean) {
+    if (isCorrect) setCorrect((value) => value + 1);
+    else setIncorrect((value) => value + 1);
+
+    const completedCount = correct + incorrect + 1;
+    if (sessionTarget !== null && completedCount >= sessionTarget) {
+      setAnswerFeedback(null);
+      setAnswer("");
+      setStarted(false);
+      setPaused(false);
+      setSessionComplete(true);
+      setChainStep(0);
+      setChainHadError(false);
+      return;
+    }
+    advanceToNextProblem();
+  }
+
+  /** Переходит ко второму шагу цепочки или завершает всю цепочку как одно задание. */
+  function advanceAdditionChain(isCorrect: boolean) {
+    if (chainStep === 0) {
+      if (!isCorrect) setChainHadError(true);
+      setChainStep(1);
+      setAnswer("");
+      setAnswerFeedback(null);
+      setAnswerTimeRemaining(settingsRef.current.answerTimes.addition ?? 30);
+      return;
+    }
+
+    const chainIsCorrect = isCorrect && !chainHadError;
+    setChainStep(0);
+    setChainHadError(false);
+    setAnswerFeedback(null);
+    completeCurrentProblem(chainIsCorrect);
+  }
+
+  /** Показывает неверный промежуточный результат, затем продолжает цепочку. */
+  function handleChainFailure(feedback: "incorrect" | "skipped") {
+    if (answerAdvanceTimerRef.current !== undefined || !started || paused) return;
+    setChainHadError(true);
+    setAnswerFeedback(feedback);
+    answerAdvanceTimerRef.current = window.setTimeout(() => {
+      answerAdvanceTimerRef.current = undefined;
+      advanceAdditionChain(false);
+    }, 900);
+  }
+
+  /** Принимает ответ и затем меняет шаг либо показывает следующее задание. */
   function scheduleCorrectAnswer() {
     if (answerAdvanceTimerRef.current !== undefined || !started || paused) return;
-    setCorrect((value) => value + 1);
     setAnswerFeedback("correct");
     answerAdvanceTimerRef.current = window.setTimeout(() => {
       answerAdvanceTimerRef.current = undefined;
-      setAnswerFeedback(null);
-      advanceToNextProblem();
+      if (isAdditionChain) {
+        advanceAdditionChain(true);
+      } else {
+        setAnswerFeedback(null);
+        completeCurrentProblem(true);
+      }
     }, 260);
   }
 
@@ -1617,7 +1599,7 @@ function ArithmeticPage() {
     if (
       rawAnswer === nextAnswer &&
       nextAnswer.trim() &&
-      Number(nextAnswer.trim().replace(",", ".")) === problem.answer
+      Number(nextAnswer.trim().replace(",", ".")) === activeProblem.answer
     ) {
       scheduleCorrectAnswer();
     }
@@ -1625,7 +1607,7 @@ function ArithmeticPage() {
 
   /** Обрабатывает нажатия виртуальной цифровой клавиатуры на сенсорных устройствах. */
   function pressMobileAnswerKey(key: string) {
-    if (paused || answerFeedback === "correct") return;
+    if (paused || answerFeedback === "correct" || chainFeedbackLocked) return;
     inputRef.current?.focus({ preventScroll: true });
     if (key === "backspace") {
       updateAnswer(answer.slice(0, -1));
@@ -1641,7 +1623,7 @@ function ArithmeticPage() {
 
   /** Отправляет форму для пропуска примера с мобильной клавиатуры. */
   function skipFromMobileKeypad() {
-    if (paused || answerFeedback === "correct") return;
+    if (paused || answerFeedback === "correct" || chainFeedbackLocked) return;
     inputRef.current?.form?.requestSubmit();
   }
 
@@ -1650,14 +1632,17 @@ function ArithmeticPage() {
     event.preventDefault();
     if (!started || paused || answerAdvanceTimerRef.current !== undefined) return;
     const trimmedAnswer = answer.trim();
-    const isCorrect = trimmedAnswer !== "" && Number(trimmedAnswer.replace(",", ".")) === problem.answer;
+    const isCorrect = trimmedAnswer !== "" && Number(trimmedAnswer.replace(",", ".")) === activeProblem.answer;
     if (isCorrect) {
       scheduleCorrectAnswer();
       return;
     }
-    setIncorrect((value) => value + 1);
+    if (isAdditionChain) {
+      handleChainFailure(trimmedAnswer ? "incorrect" : "skipped");
+      return;
+    }
     setAnswerFeedback(trimmedAnswer ? "incorrect" : "skipped");
-    advanceToNextProblem();
+    completeCurrentProblem(false);
   }
 
   // Поле ответа используется и в обычном выражении, и на месте пропущенного слагаемого.
@@ -1670,24 +1655,33 @@ function ArithmeticPage() {
       onFocus={() => {
         hasUserFocusedAnswerRef.current = true;
       }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        if (event.repeat || enterKeyHeldRef.current) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        enterKeyHeldRef.current = true;
+      }}
       value={answer}
       onPaste={(event) => event.preventDefault()}
       onContextMenu={(event) => event.preventDefault()}
       onChange={(event) => updateAnswer(event.target.value)}
       placeholder="?"
-      aria-label={problem.missingAddendIndex === undefined
-        ? `Ответ для примера ${problemExpression}`
-        : `Пропущенное число в примере ${problemExpression}`}
+      aria-label={activeProblem.missingAddendIndex === undefined
+        ? `Ответ для примера ${activeProblemExpression}`
+        : `Пропущенное число в примере ${activeProblemExpression}`}
       aria-describedby="answer-behavior-hint"
       autoComplete="off"
-      disabled={paused || answerFeedback === "correct"}
+      disabled={paused || answerFeedback === "correct" || chainFeedbackLocked}
       data-testid="input-answer"
     />
   );
 
   // Разметка меняется между настройками, активной тренировкой и экраном подготовки.
   return (
-    <main className={`memory-page masikov-refined focus-experience ${started ? "is-practicing" : ""}`}>
+    <main className={`memory-page masikov-refined focus-experience ${settingsOpen && selectedTab === "addition" ? "masikov-addition-refined" : ""} ${started ? "is-practicing" : ""}`}>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="На главную" data-testid="text-brand">Masikov</Link>
         <nav className="nav-links" aria-label="Главное меню">
@@ -1697,17 +1691,10 @@ function ArithmeticPage() {
         </nav>
         <span className="login-label" data-testid="text-login">Войти</span>
       </header>
-      {!started && (
-        <section className="control-strip" aria-label="Управление тренировкой">
-          <button className="icon-button" onClick={toggleSettings} aria-label="Настройки" data-testid="button-settings">
-            <Settings size={19} strokeWidth={2.5} />
-          </button>
-        </section>
-      )}
 
       {settingsOpen ? (
         /* Настройки выбранных операций, диапазонов чисел и времени ответа. */
-        <section className="settings-stage" data-testid="panel-settings">
+        <section className="settings-stage" id="panel-settings" data-testid="panel-settings">
           <div className="tabs" ref={tabsRef} role="tablist" aria-label="Операции">
             {tabs.map((tab) => (
               <button
@@ -1716,10 +1703,7 @@ function ArithmeticPage() {
                 aria-selected={selectedTab === tab.id}
                 className={`tab ${selectedTab === tab.id ? "selected" : ""}`}
                 onClick={() => {
-                  if (numberRangeHighlightStartTimerRef.current !== undefined) {
-                    window.clearTimeout(numberRangeHighlightStartTimerRef.current);
-                    numberRangeHighlightStartTimerRef.current = undefined;
-                  }
+                  cancelNumberRangeScrollWait();
                   setSelectedTab(tab.id);
                   setOpenRange(false);
                   setOpenTimer(false);
@@ -1849,8 +1833,8 @@ function ArithmeticPage() {
             <section className="addition-practice-settings" aria-labelledby="addition-practice-title" data-testid="addition-practice-settings">
               <div className="addition-practice-heading">
                 <div>
-                  <h2 className="addition-practice-title" id="addition-practice-title">Какие примеры решать</h2>
-                  <p className="addition-practice-subtitle">Можно оставить смешанный вариант или выбрать свой</p>
+                  <h2 className="addition-practice-title" id="addition-practice-title">Формат примеров</h2>
+                  <p className="addition-practice-subtitle">Выберите формат примеров и их сложность.</p>
                 </div>
               </div>
               <div className="addition-mode-options" role="radiogroup" aria-label="Тип примеров">
@@ -1860,13 +1844,13 @@ function ArithmeticPage() {
                     name="addition-practice-mode"
                     value="mixed"
                     checked={settings.addition.mode === "mixed"}
-                    onChange={() => updateAdditionSettings({ mode: "mixed" })}
+                    onChange={() => setAdditionPracticeMode("mixed")}
                     data-testid="radio-addition-mixed"
                   />
                   <span className="addition-mode-radio" aria-hidden="true" />
                   <span className="addition-mode-copy">
                     <strong>Смешанные примеры</strong>
-                    <small>Суммы и пропущенное число; с переносом и без</small>
+                    <small>Два числа: сумма или пропуск, с переносом и без.</small>
                   </span>
                 </label>
                 <label className="addition-mode-option" data-active={settings.addition.mode === "custom"}>
@@ -1875,20 +1859,213 @@ function ArithmeticPage() {
                     name="addition-practice-mode"
                     value="custom"
                     checked={settings.addition.mode === "custom"}
-                    onChange={() => updateAdditionSettings({ mode: "custom" })}
+                    onChange={() => setAdditionPracticeMode("custom")}
                     data-testid="radio-addition-custom"
                   />
                   <span className="addition-mode-radio" aria-hidden="true" />
                   <span className="addition-mode-copy">
                     <strong>Настроить примеры</strong>
-                    <small>Выберите, что именно тренировать</small>
+                    <small>Выберите задание, длину и перенос.</small>
+                  </span>
+                </label>
+                <label className="addition-mode-option" data-active={settings.addition.mode === "chain"}>
+                  <input
+                    type="radio"
+                    name="addition-practice-mode"
+                    value="chain"
+                    checked={settings.addition.mode === "chain"}
+                    onChange={() => setAdditionPracticeMode("chain")}
+                    data-testid="radio-addition-chain"
+                  />
+                  <span className="addition-mode-radio" aria-hidden="true" />
+                  <span className="addition-mode-copy">
+                    <strong>Цепочка</strong>
+                    <small>Сначала сложите два числа, затем прибавьте третье.</small>
                   </span>
                 </label>
               </div>
               {settings.addition.mode === "custom" && (
                 <div className="addition-custom-settings" data-testid="addition-custom-settings">
-                  <div className="addition-control">
-                    <span className="addition-control-label">Перенос через разряд</span>
+                  <div className="addition-settings-group">
+                    <h3 className="addition-settings-group-title">Что будет в примере</h3>
+                    <div className="addition-settings-content-grid">
+                      <div className="addition-control">
+                        <span className="addition-control-label">Что нужно найти</span>
+                        <div className="addition-control-options addition-task-options" role="group" aria-label="Что найти в примере">
+                          <button
+                            className="addition-option-button"
+                            type="button"
+                            aria-pressed={settings.addition.taskKind === "sum"}
+                            onClick={() => updateAdditionSettings({ taskKind: "sum" })}
+                            data-testid="addition-task-sum"
+                          >
+                            Сумму
+                          </button>
+                          <button
+                            className="addition-option-button"
+                            type="button"
+                            aria-pressed={settings.addition.taskKind === "missing"}
+                            onClick={() => updateAdditionSettings({ taskKind: "missing" })}
+                            data-testid="addition-task-missing"
+                          >
+                            Пропущенное число
+                          </button>
+                        </div>
+                        <p className="addition-control-hint">
+                          {settings.addition.taskKind === "sum"
+                            ? "Впишите результат сложения."
+                            : "Найдите скрытое слагаемое."}
+                        </p>
+                      </div>
+                      <div className="addition-control">
+                          <span className="addition-control-label">Сколько чисел сложить</span>
+                          <div className="addition-control-options" role="group" aria-label="Сколько чисел сложить">
+                          {([2, 3] as const).map((count) => (
+                            <button
+                              className="addition-option-button"
+                              type="button"
+                              key={count}
+                              aria-pressed={settings.addition.addends === count}
+                              onClick={() => updateAdditionSettings({ addends: count })}
+                              data-testid={`addition-addends-${count}`}
+                            >
+                              {count} числа
+                            </button>
+                          ))}
+                        </div>
+                          <p className="addition-control-hint">Сколько чисел будет в каждом примере.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="addition-settings-group addition-number-settings">
+                <div className="addition-number-heading">
+                    <h3 className="addition-settings-group-title">Размер чисел</h3>
+                  <SaveNotice section="numbers" status={saveStatuses.numbers} />
+                </div>
+                    <p className="addition-control-hint">Задайте длину или диапазон чисел.</p>
+                    <div className="addition-digit-length-control" ref={additionDigitLengthControlRef}>
+                      <span className="addition-control-label">Длина чисел</span>
+                      <div className="addition-control-options" role="group" aria-label="Длина чисел в примере">
+                        <button
+                          className="addition-option-button"
+                          type="button"
+                          aria-pressed={settings.addition.digitLengthMode === "same"}
+                          onClick={() => setAdditionDigitLengthMode("same")}
+                          data-testid="addition-digit-length-same"
+                        >
+                          Одинаковая длина
+                        </button>
+                        <button
+                          className="addition-option-button"
+                          type="button"
+                          aria-pressed={settings.addition.digitLengthMode === "different"}
+                          onClick={() => setAdditionDigitLengthMode("different")}
+                          data-testid="addition-digit-length-different"
+                        >
+                          Разная длина
+                        </button>
+                      </div>
+                    </div>
+                    <div className="addition-digit-mode-content" ref={additionDigitModeContentRef}>
+                      {settings.addition.digitLengthMode === "different" ? (
+                        <>
+                          <div className="addition-control-options addition-digit-length-options" role="group" aria-label="Допустимые длины чисел">
+                            {[1, 2, 3, 4].map((digits) => {
+                              const selected = settings.addition.digitLengths.includes(digits);
+                              return (
+                                <button
+                                  className="addition-digit-card"
+                                  type="button"
+                                  key={digits}
+                                  aria-pressed={selected}
+                                  disabled={selected && settings.addition.digitLengths.length <= 2}
+                                  onClick={() => toggleAdditionDigitLength(digits)}
+                                  data-testid={`addition-digit-length-${digits}`}
+                                  aria-label={`${digits} ${digits === 1 ? "разряд" : "разряда"}`}
+                                >
+                                  <span className="addition-digit-check" aria-hidden="true">
+                                    {selected && <Check size={11} />}
+                                  </span>
+                                  <strong>{formatMathNumber(mixedDigitSampleNumbers[digits][0])}</strong>
+                                  <small>{digits} {digits === 1 ? "разряд" : "разряда"}</small>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="addition-control-hint">Выберите длины для всей тренировки.</p>
+                        </>
+                      ) : (
+                        <div className="setting-row">
+                          <div className="range-setting-copy">
+                            <span>Диапазон чисел</span>
+                          </div>
+                          <div className={`range-control ${openRange ? "menu-open" : ""}`} ref={rangeControlRef}>
+                            <button
+                              ref={rangeButtonRef}
+                              className={`select-trigger ${openRange ? `open ${menuDirection}` : ""}`}
+                              type="button"
+                              aria-label="Диапазон чисел"
+                              aria-expanded={openRange}
+                              aria-haspopup="listbox"
+                              onClick={openRangeMenu}
+                              data-testid="button-range-menu"
+                            >
+                              <span>{currentRangeLabel}</span>
+                              {openRange ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+                            </button>
+                            {openRange && (
+                              <div className={`select-menu ${menuDirection}`} data-testid="menu-ranges">
+                                <div className="select-menu-header">
+                                  <span>Выберите диапазон чисел</span>
+                                  <button
+                                    className="select-menu-close"
+                                    type="button"
+                                    aria-label="Закрыть выбор диапазона"
+                                    onClick={() => setOpenRange(false)}
+                                    data-testid="button-close-range-menu"
+                                  >
+                                    <X size={18} />
+                                  </button>
+                                </div>
+                                <div
+                                  ref={rangeMenuRef}
+                                  className="select-options-list"
+                                  style={{ maxHeight: rangeMenuMaxHeight }}
+                                  role="listbox"
+                                  aria-label="Диапазон чисел"
+                                  data-testid="list-ranges"
+                                >
+                                  {rangeMenuOptions.map((option) => (
+                                    <button
+                                      className="select-option range-option"
+                                      key={option.id}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={currentRange === option.id}
+                                      onClick={() => selectRange(option.id)}
+                                      data-testid={`option-range-${option.id}`}
+                                    >
+                                      <span className="range-option-copy">
+                                        <span className="range-option-title">{option.label}</span>
+                                        <span className="range-option-description">{option.description}</span>
+                                      </span>
+                                      {currentRange === option.id && <Check size={17} aria-hidden="true" />}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+              </div>
+              {settings.addition.mode !== "mixed" && (
+                <div className="addition-custom-settings addition-carry-settings">
+                  <div className="addition-settings-group">
+                    <h3 className="addition-settings-group-title">Перенос между разрядами</h3>
                     <div className="addition-control-options" role="group" aria-label="Перенос через разряд">
                       {([
                         ["any", "Любые"],
@@ -1907,87 +2084,118 @@ function ArithmeticPage() {
                         </button>
                       ))}
                     </div>
+                    {settings.addition.carry === "yes" && (
+                      <div className="addition-control addition-carry-place-control">
+                        <span className="addition-control-label">Где должен быть перенос</span>
+                        <div className="addition-control-options" role="group" aria-label="Разряд переноса">
+                          {getAvailableAdditionCarryPlaces(settings.ranges.addition, settings.addition).map((value) => {
+                            const label = value === "any"
+                              ? "Любой разряд"
+                              : additionCarryPlaceOptions.find((option) => option.value === value)!.label;
+                            return (
+                              <button
+                                className="addition-option-button"
+                                type="button"
+                                key={value}
+                                aria-pressed={settings.addition.carryPlace === value}
+                                onClick={() => updateAdditionSettings({ carryPlace: value })}
+                                data-testid={`addition-carry-place-${value}`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="addition-control-hint">
+                          {settings.addition.carryPlace === "any"
+                            ? "Перенос будет хотя бы в одном разряде."
+                          : `Перенос из разряда «${additionCarryPlaceOptions.find((option) => option.value === settings.addition.carryPlace)!.label.toLowerCase()}». Возможен и в других.`}
+                        </p>
+                        {additionCarryPlaceNotice && (
+                          <p
+                            className="addition-carry-place-notice"
+                            role="status"
+                            aria-live="polite"
+                            data-testid="addition-carry-place-notice"
+                          >
+                            {additionCarryPlaceNotice}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <p className="addition-control-hint">
                       {settings.addition.carry === "any"
-                        ? "Могут встретиться примеры с переносом и без."
+                        ? "В тренировке будут примеры с переносом и без."
                         : settings.addition.carry === "no"
-                          ? "В каждом разряде сумма цифр меньше 10."
-                          : "В одном из разрядов сумма цифр будет 10 или больше."}
+                          ? "Сумма цифр в каждом разряде меньше 10."
+                          : "Хотя бы в одном разряде сумма цифр — 10 или больше."}
                     </p>
                   </div>
-                  <div className="addition-control">
-                    <span className="addition-control-label">Что найти</span>
-                    <div className="addition-control-options" role="group" aria-label="Что найти в примере">
-                      <button
-                        className="addition-option-button"
-                        type="button"
-                        aria-pressed={settings.addition.taskKind === "sum"}
-                        onClick={() => updateAdditionSettings({ taskKind: "sum" })}
-                        data-testid="addition-task-sum"
-                      >
-                        Сумму
-                      </button>
-                      <button
-                        className="addition-option-button"
-                        type="button"
-                        aria-pressed={settings.addition.taskKind === "missing"}
-                        onClick={() => updateAdditionSettings({ taskKind: "missing" })}
-                        data-testid="addition-task-missing"
-                      >
-                        Пропущенное число
-                      </button>
-                    </div>
-                  </div>
-                  {settings.addition.taskKind === "sum" && (
-                    <div className="addition-control">
-                      <span className="addition-control-label">Сколько чисел складывать</span>
-                      <div className="addition-control-options" role="group" aria-label="Количество слагаемых">
-                        {([2, 3, 4] as const).map((count) => (
-                          <button
-                            className="addition-option-button"
-                            type="button"
-                            key={count}
-                            aria-pressed={settings.addition.addends === count}
-                            onClick={() => updateAdditionSettings({ addends: count })}
-                            data-testid={`addition-addends-${count}`}
-                          >
-                            {count} слагаемых
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
-              <div className="addition-example-card" data-testid="addition-example-card">
+              <div className="addition-example-card" ref={additionExampleCardRef} data-testid="addition-example-card">
                 <div className="addition-example-heading">
-                  <span>Пример для решения</span>
-                  <small>Ответ — вместо ?</small>
+                  <span>Образец задания</span>
+                  <div className="addition-example-meta">
+                    <small data-testid="addition-example-note">
+                      {settings.addition.mode === "chain"
+                        ? "Шаг 1 из 2"
+                        : settings.addition.mode === "mixed"
+                        ? "Вариант смешанного режима"
+                        : "По выбранным настройкам"}
+                    </small>
+                    {settings.addition.digitLengthMode === "same" && settings.ranges.addition === "off" && (
+                      <small data-testid="addition-example-range-label">Все разрядности</small>
+                    )}
+                  </div>
                 </div>
+                <FittedEquation>
                 <div
-                  className="addition-example-equation"
-                  aria-label={`Пример: ${getProblemExpression(additionPreviewProblem)}`}
+                  key={getProblemExpression(additionPreviewDisplayedProblem)}
+                  className="addition-example-equation addition-example-equation-updated"
+                  aria-label={`Пример: ${getProblemExpression(additionPreviewDisplayedProblem)}`}
                   data-testid="addition-example-preview"
                 >
-                  <AdditionEquation problem={additionPreviewProblem} />
+                  <AdditionEquation problem={additionPreviewDisplayedProblem} />
                 </div>
+                </FittedEquation>
+                {(settings.addition.digitLengthMode === "different" || settings.ranges.addition === "off") && (
+                  <div className="addition-example-length-note" data-testid="addition-example-length-note">
+                    <p>
+                      {settings.addition.digitLengthMode === "different"
+                        ? "Длины выбраны для всей тренировки; образец показывает один вариант."
+                        : "«Все разрядности» чередуют числа от 1 до 9 999."}
+                    </p>
+                    <details className="addition-length-details">
+                      <summary data-testid="button-explain-digit-lengths">Как устроен выбор</summary>
+                      <span>
+                        {settings.addition.digitLengthMode === "different"
+                          ? `${additionPreviewAddendCount} слагаемых — до ${additionPreviewAddendCount} разных длин в примере.`
+                          : "В одном примере все слагаемые одной длины."}
+                      </span>
+                    </details>
+                  </div>
+                )}
               </div>
             </section>
           )}
+          {selectedTab !== "addition" && (
+          <>
           <div
             ref={numberRangeCaptionRef}
             className={`section-caption number-range-caption ${numberRangeHighlighted ? "is-highlighted" : ""}`}
           >
             <div className="section-caption-copy">
-              <span className="number-range-title">Настройка чисел</span>
+        <span className="number-range-title">Числа для примеров</span>
               <span className="section-caption-note">
                 {selectedTab === "multiplication"
                   ? multiplicationRangeHint
-                  : "Выберите диапазон чисел для примеров"}
+                  : "Выберите диапазон чисел"}
               </span>
             </div>
             <SaveNotice section="numbers" status={saveStatuses.numbers} />
           </div>
+          <div className="addition-digit-mode-content" ref={additionDigitModeContentRef}>
           <div className="setting-row">
             <div className="range-setting-copy">
               <span>{operationNames[selectedTab]}</span>
@@ -2053,16 +2261,19 @@ function ArithmeticPage() {
               )}
             </div>
           </div>
-          <div className="section-caption">
-            <span>Время на ответ</span>
+          </div>
+          </>
+          )}
+          <div className="section-caption answer-time-caption">
+            <div className="section-caption-copy">
+              <span>Время на ответ</span>
+              <span className="section-caption-note">У каждого режима свой таймер.</span>
+            </div>
             <SaveNotice section="timer" status={saveStatuses.timer} />
           </div>
           <div className="timer-row">
             <div className="timer-copy">
-              Таймер
-              <div className="timer-note">
-                У каждой вкладки своё время. При выключенном таймере в этой категории отсчёта нет; в другой применяется её настройка.
-              </div>
+              <span className="timer-title">Таймер</span>
             </div>
             <div className={`settings-timer ${openTimer ? "menu-open" : ""}`} ref={timerControlRef}>
               <button
@@ -2126,8 +2337,68 @@ function ArithmeticPage() {
               )}
             </div>
           </div>
+          <section className="session-series-settings" aria-labelledby="session-series-title" data-testid="session-series-settings">
+            <div className="session-series-heading">
+              <div>
+                <h3 id="session-series-title">Серия</h3>
+                <p>Учитываются все включённые действия.</p>
+              </div>
+              <span className="session-series-save-slot">
+                <SaveNotice section="session" status={saveStatuses.session} />
+              </span>
+            </div>
+            <div className="session-series-options" role="group" aria-label="Количество примеров в серии">
+              {([
+                [null, "Без лимита"],
+                [10, "10 примеров"],
+                [20, "20 примеров"],
+                [50, "50 примеров"],
+              ] as const).map(([length, label]) => (
+                <button
+                  className="addition-option-button"
+                  type="button"
+                  key={length ?? "unlimited"}
+                  aria-pressed={settings.sessionLength === length}
+                  onClick={() => setSessionLength(length)}
+                  data-testid={`session-length-${length ?? "unlimited"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {started && <p className="session-series-hint">Изменения применятся в следующем занятии.</p>}
+          </section>
           <div className="close-row">
             <button className="primary-button close-button" onClick={toggleSettings} data-testid="button-close-settings">Закрыть</button>
+          </div>
+        </section>
+      ) : sessionComplete ? (
+        <section className="session-complete-page" data-testid="panel-session-complete" aria-labelledby="session-complete-title">
+          <div className="session-complete-card">
+            <span className="session-complete-eyebrow">Серия завершена</span>
+            <h1 id="session-complete-title">{sessionTarget} примеров</h1>
+            <div className="session-complete-results" aria-label="Итог серии">
+              <div>
+                <span>Верно</span>
+                <strong data-testid="session-result-correct">{correct}</strong>
+              </div>
+              <div>
+                <span>Ошибок</span>
+                <strong data-testid="session-result-incorrect">{incorrect}</strong>
+              </div>
+              <div>
+                <span>Время</span>
+                <strong data-testid="session-result-time">{formatClock(elapsed)}</strong>
+              </div>
+            </div>
+            <div className="session-complete-actions">
+              <button className="primary-button" type="button" onClick={startSession} data-testid="button-session-restart">
+                Повторить серию
+              </button>
+              <button className="secondary-button" type="button" onClick={toggleSettings} data-testid="button-session-settings">
+                Настройки
+              </button>
+            </div>
           </div>
         </section>
       ) : started ? (
@@ -2136,25 +2407,34 @@ function ArithmeticPage() {
           <div className="quiet-shell">
             <div className="quiet-heading">
               <div>
-                <p className="quiet-eyebrow">
-                  <span aria-hidden="true" /> АРИФМЕТИКА <i>/</i> {operationNames[problem.operation].toUpperCase()}
-                </p>
                 <h1>Тренировка</h1>
               </div>
               <div
                 className="quiet-task"
-                aria-label={`Задание ${correct + incorrect + (answerFeedback === "correct" ? 0 : 1)}`}
+                aria-label={`Задание ${correct + incorrect + 1}${sessionTarget === null ? "" : ` из ${sessionTarget}`}`}
               >
                 <span>Задание</span>
-                <strong>{String(correct + incorrect + (answerFeedback === "correct" ? 0 : 1)).padStart(2, "0")}</strong>
+                <strong>
+                  {String(correct + incorrect + 1).padStart(2, "0")}
+                  {sessionTarget !== null && <small> / {sessionTarget}</small>}
+                </strong>
               </div>
             </div>
 
             <div className="quiet-main">
               <div className="quiet-context">
-                <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
-                  <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
-                </span>
+                <div className="quiet-status-group">
+                  <span className={`quiet-live ${paused ? "is-paused" : ""}`} role="status">
+                    <i aria-hidden="true" /> {paused ? "Пауза" : "Идёт занятие"}
+                  </span>
+                  <span
+                    className="quiet-correct-answer"
+                    aria-label={`Ответ примера: ${formatMathNumber(activeProblem.answer)}`}
+                    data-testid="text-correct-answer"
+                  >
+                    Ответ: {formatMathNumber(activeProblem.answer)}
+                  </span>
+                </div>
                 <div className="quiet-tools">
                   <button
                     className="quiet-tool"
@@ -2183,12 +2463,12 @@ function ArithmeticPage() {
                     <PracticeHelpDialog
                       open={practiceHelpOpen}
                       onOpenChange={setPracticeHelpDialogOpen}
-                      operation={problem.operation}
-                      left={problem.left}
-                      right={problem.right}
-                      answer={problem.answer}
-                      terms={problem.terms}
-                      missingAddendIndex={problem.missingAddendIndex}
+                      operation={activeProblem.operation}
+                      left={activeProblem.left}
+                      right={activeProblem.right}
+                      answer={activeProblem.answer}
+                      terms={activeProblem.terms}
+                      missingAddendIndex={activeProblem.missingAddendIndex}
                     />
                   </div>
                 </div>
@@ -2220,44 +2500,42 @@ function ArithmeticPage() {
                 )}
 
                 <form className="quiet-answer-form" onSubmit={submitAnswer}>
+                  {isAdditionChain && (
+                    <div className="quiet-chain-step" data-testid="text-chain-step">
+                      Шаг {chainStep + 1} из 2
+                    </div>
+                  )}
+                  <FittedEquation>
                   <div
-                    className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${problem.operation === "addition" ? "is-addition-equation" : ""}`}
-                    aria-label={problem.operation === "addition" ? `Пример ${problemExpression}` : undefined}
+                    className={`quiet-equation ${hasLongEquation ? "is-long" : ""} ${activeProblem.operation === "addition" ? "is-addition-equation" : ""}`}
+                    aria-label={activeProblem.operation === "addition" ? `Пример ${activeProblemExpression}` : undefined}
                     data-testid={problem.operation === "addition" ? "text-problem" : undefined}
                   >
-                    {problem.operation === "addition" ? (
-                      <AdditionEquation problem={problem} answerField={answerInput} />
+                    {activeProblem.operation === "addition" ? (
+                      <AdditionEquation problem={activeProblem} answerField={answerInput} />
                     ) : (
                       <>
-                        <span className="quiet-expression" data-testid="text-problem">{problemExpression}</span>
+                        <span className="quiet-expression" data-testid="text-problem">{activeProblemExpression}</span>
                         <span className="quiet-equals" aria-hidden="true">=</span>
                         {answerInput}
                       </>
                     )}
                   </div>
-                  <p
-                    className={`quiet-feedback ${answerFeedback ? `is-${answerFeedback}` : ""}`}
-                    id="answer-behavior-hint"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    {answerFeedback
-                      ? answerFeedback === "correct"
+                  </FittedEquation>
+                  {(answerFeedback === "correct" || answerFeedback === "incorrect" || (isAdditionChain && answerFeedback === "skipped") || paused) && (
+                    <p
+                      className={`quiet-feedback ${answerFeedback ? `is-${answerFeedback}` : ""}`}
+                      id="answer-behavior-hint"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {answerFeedback === "correct"
                         ? "Верно"
-                        : answerFeedback === "skipped" ? "Пример пропущен" : "Неверно — следующий пример"
-                      : paused
-                        ? "Занятие на паузе"
-                        : <>
-                            <span className="quiet-feedback-main">Верно — следующий пример появится сразу</span>
-                            <span className="quiet-feedback-separator" aria-hidden="true">·</span>
-                            {hasTouchKeypad
-                              ? <span className="quiet-feedback-action">«Пропустить» — ошибка</span>
-                              : <>
-                                  <kbd>Enter</kbd>
-                                  <span className="quiet-feedback-action">— пропустить</span>
-                                </>}
-                          </>}
-                  </p>
+                        : isAdditionChain && (answerFeedback === "incorrect" || answerFeedback === "skipped")
+                          ? `Промежуточный итог: ${formatMathNumber(activeProblem.answer)}`
+                          : answerFeedback === "incorrect" ? "Неверно — следующий пример" : "Занятие на паузе"}
+                    </p>
+                  )}
                 </form>
                 {hasTouchKeypad && (
                   <div className="quiet-mobile-keypad" role="group" aria-label="Цифровая клавиатура" data-testid="mobile-answer-keypad">
@@ -2268,7 +2546,7 @@ function ArithmeticPage() {
                           className={`quiet-mobile-key ${key.value === "backspace" ? "is-edit" : ""}`}
                           type="button"
                           aria-label={key.ariaLabel ?? key.label}
-                          disabled={paused || answerFeedback === "correct"}
+                          disabled={paused || answerFeedback === "correct" || chainFeedbackLocked}
                           onPointerDown={(event) => event.preventDefault()}
                           onClick={() => pressMobileAnswerKey(key.value)}
                           data-testid={`keypad-key-${key.value}`}
@@ -2281,7 +2559,7 @@ function ArithmeticPage() {
                       className="quiet-mobile-keypad-skip"
                       type="button"
                       aria-label="Пропустить пример и засчитать ошибку"
-                      disabled={paused || answerFeedback === "correct"}
+                      disabled={paused || answerFeedback === "correct" || chainFeedbackLocked}
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={skipFromMobileKeypad}
                       data-testid="keypad-skip"
@@ -2343,13 +2621,25 @@ function ArithmeticPage() {
         <section className="focus-content" data-testid="panel-start" aria-label="Подготовка к занятию">
           <div className="focus-heading">
             <div>
-              <span className="focus-kicker">MASIKOV / АРИФМЕТИКА</span>
               <h1>Арифметика</h1>
             </div>
-            <span className="focus-mode-count" role="status">
-              <Check size={14} aria-hidden="true" />
-              Включено режимов: {enabledOperationCount}
-            </span>
+            <div className="focus-heading-actions">
+              <span className="focus-mode-count" role="status">
+                <Check size={14} aria-hidden="true" />
+                Включено режимов: {enabledOperationCount}
+              </span>
+              <button
+                className="focus-mode-count focus-settings-button"
+                type="button"
+                onClick={toggleSettings}
+                aria-label="Настройки"
+                aria-expanded={settingsOpen}
+                data-testid="button-settings"
+              >
+                <Settings size={14} aria-hidden="true" />
+                <span>Настройки</span>
+              </button>
+            </div>
           </div>
 
           <div className="focus-board is-ready">
@@ -2363,6 +2653,7 @@ function ArithmeticPage() {
                 <span className="board-preview-tag">Образец</span>
               </div>
               <div className="preview-equation-card">
+                <FittedEquation>
                 <div
                   className={`preview-equation ${previewExpression.length > 10 ? "long-expression" : ""} ${previewProblem.operation === "addition" ? "is-addition-equation" : ""}`}
                   aria-label={`Пример: ${previewExpression}${previewProblem.operation === "addition" && previewProblem.missingAddendIndex === undefined ? " = ?" : ""}`}
@@ -2377,6 +2668,7 @@ function ArithmeticPage() {
                     </>
                   )}
                 </div>
+                </FittedEquation>
                 <div className="preview-flow" aria-hidden="true">
                   <span className="preview-flow-node">выражение</span>
                   <span className="preview-flow-line" />
@@ -2396,9 +2688,9 @@ function ArithmeticPage() {
                   <span className="ready-step-index">01</span>
                   <span className="ready-step-icon" aria-hidden="true"><Clock3 size={16} /></span>
                   <span className="ready-step-copy">
-                    <span>Секундомер занятия</span>
+                    <span>Секундомер</span>
                     <strong>{formatClock(elapsed)}</strong>
-                    <small>Начнёт отсчёт после старта</small>
+                    <small>После начала занятия</small>
                   </span>
                 </li>
                 <li className="ready-step">
@@ -2412,11 +2704,11 @@ function ArithmeticPage() {
                 </li>
                 <li className="ready-step ready-step-modes">
                   <span className="ready-step-index">03</span>
-                  <span className="ready-step-icon ready-step-symbol" aria-hidden="true">+−</span>
+                  <span className="ready-step-icon" aria-hidden="true"><Calculator size={16} /></span>
                   <span className="ready-step-copy">
                     <span>Режимы тренировки</span>
                     <strong>{enabledOperationCount} {enabledOperationCount === 1 ? "режим" : "режима"}</strong>
-                    <small>Примеры будут из этих режимов</small>
+                    <small>Примеры из выбранных режимов</small>
                     <span className="ready-operations" aria-label={`Включённые режимы: ${enabledOperations.map((operation) => operationNames[operation]).join(", ")}`}>
                       {enabledOperations.map((operation) => (
                         <span key={operation} title={operationNames[operation]}>{operationSymbols[operation]}</span>
