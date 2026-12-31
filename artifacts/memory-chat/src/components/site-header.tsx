@@ -23,7 +23,7 @@ export default function SiteHeader({ home = false }: { home?: boolean }) {
       <div className="header-account">
         <ThemeToggle />
         <AccountButton home={home} />
-        {!home && phone && <PhoneMenu />}
+        {!home && phone && <PhoneMenu signedIn={Boolean(account)} />}
       </div>
     </header>
   );

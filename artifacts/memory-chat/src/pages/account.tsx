@@ -1,10 +1,11 @@
-import AccountInput from "../components/account-input";
+import AccountInput, { PasswordField } from "../components/account-input";
 import { useState, type FormEvent } from "react";
 import { account, api, switchUser } from "../lib/account";
 import SiteHeader from "../components/site-header";
 import { Statistics } from "../components/account-button";
 import { usePageTitle } from "../use-page-title";
 function ProfileForm({ password = false }) {
+  const [revision, resetFields] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -18,7 +19,15 @@ function ProfileForm({ password = false }) {
     setNote("");
     try {
       if (password) {
-        await api("password", body);
+        if (body.current === body.password)
+          return setError("Новый пароль должен отличаться от текущего.");
+        if (body.password !== body.confirm)
+          return setError("Пароли не совпадают.");
+        await api("password", {
+          current: body.current,
+          password: body.password,
+        });
+        resetFields((n) => n + 1);
         form.reset();
         setNote("Пароль изменён. Другие сеансы завершены.");
       } else {
@@ -44,29 +53,22 @@ function ProfileForm({ password = false }) {
       {password ? (
         <>
           <h2>Изменить пароль</h2>
-          <label>
-            Текущий пароль
-            <AccountInput
-              autoComplete="current-password"
-              type="password"
-              name="current"
-              required
-              minLength={8}
-              maxLength={128}
-            />
-          </label>
-          <label>
-            Новый пароль
-            <AccountInput
-              autoComplete="new-password"
-              type="password"
-              name="password"
-              placeholder="От 8 символов"
-              required
-              minLength={8}
-              maxLength={128}
-            />
-          </label>
+          <PasswordField
+            key={"current" + revision}
+            title="Текущий пароль"
+            name="current"
+            current
+          />
+          <PasswordField
+            key={"new" + revision}
+            title="Новый пароль"
+            name="password"
+          />
+          <PasswordField
+            key={"confirm" + revision}
+            title="Повторите новый пароль"
+            name="confirm"
+          />
         </>
       ) : (
         <>
@@ -74,10 +76,10 @@ function ProfileForm({ password = false }) {
             <small>Электронная почта</small>
             <p>{account?.email}</p>
           </div>
-          <label>
-            Никнейм
+          <div className="account-field">
+            <label htmlFor="profile-nickname">Никнейм</label>
             <AccountInput
-              name="nickname"
+              id="profile-nickname" name="nickname"
               autoComplete="nickname"
               defaultValue={account?.nickname || ""}
               minLength={3}
@@ -85,18 +87,15 @@ function ProfileForm({ password = false }) {
               pattern="[а-яА-ЯёЁa-zA-Z0-9_]{3,18}"
               placeholder="Введите никнейм"
             />
-            <small>
-              3–18 символов. Кириллица, латиница, цифры и _. Оставьте поле
-              пустым для имени «Юзер».
-            </small>
-          </label>
+          </div>
         </>
       )}
-      {error && <small role="alert">{error}</small>}
-      {note && <small role="status">{note}</small>}
-      <button disabled={busy} className="primary">
-        {password ? "Изменить пароль" : "Сохранить"}
-      </button>
+      <div className="account-actions">
+        <small role={error ? "alert" : "status"}>{error || note}</small>
+        <button disabled={busy} className="primary">
+          {password ? "Изменить пароль" : "Сохранить"}
+        </button>
+      </div>
       {password && (
         <button
           type="button"

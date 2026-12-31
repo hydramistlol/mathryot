@@ -33,12 +33,7 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
     const image = canvas.parentElement?.querySelector("img");
     const hero = canvas.closest<HTMLElement>(".home-hero");
     const context = canvas.getContext("2d");
-    if (
-      !image ||
-      !hero ||
-      !context ||
-      (image.complete && !image.naturalWidth)
-    ) {
+    if (!image || !hero || !context) {
       onFailure();
       return;
     }
@@ -84,7 +79,7 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
     hero.prepend(field);
     // Sample once per theme. Each particle keeps its own source colour and home position.
     function sample() {
-      if (!image?.naturalWidth || dots.length) return;
+      if (!image?.complete || !image.naturalWidth || dots.length) return;
       if (sourcePixels.current?.width !== grid) {
         const buffer = document.createElement("canvas");
         buffer.width = buffer.height = grid;
@@ -329,7 +324,7 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
       cancelAnimationFrame(frame);
       frame = 0;
       last = 0;
-      if (visible && !document.hidden) {
+      if (decoded && visible && !document.hidden) {
         sample();
         if (dots.length) draw(performance.now());
       }
@@ -403,8 +398,30 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
       visible = entry.isIntersecting;
       sync();
     });
-    image.addEventListener("error", onFailure);
-    image.addEventListener("load", sync);
+    // React can mount the image before the browser selects its source.
+    // Wait for decoding, including cached loads, before sampling any pixels.
+    let decoded = false;
+    async function prepare() {
+      try {
+        await portrait.decode();
+      } catch {
+        if (disposed) return;
+        try {
+          const backup = await import("../assets/gauss-portrait.webp?inline");
+          if (disposed) return;
+          portrait.src = backup.default;
+          await portrait.decode();
+        } catch {
+          if (!disposed) onFailure();
+          return;
+        }
+      }
+      if (!disposed) {
+        decoded = true;
+        sync();
+      }
+    }
+    void prepare();
     observer.observe(hero);
     if (visible) sync();
     motion.addEventListener("change", sync);
@@ -416,8 +433,6 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
     hero.addEventListener("click", startWave);
     return () => {
       disposed = true;
-      image.removeEventListener("error", onFailure);
-      image.removeEventListener("load", sync);
       canvas.removeAttribute("data-ready");
       resize.disconnect();
       field.remove();

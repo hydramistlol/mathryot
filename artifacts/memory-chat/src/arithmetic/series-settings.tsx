@@ -45,7 +45,7 @@ export function SeriesSettings({
     started &&
     isSeries &&
     settings.seriesEnabled &&
-    operations.some((op) => completedByOperation[op] > (settings.enabled[op] ? settings.seriesLengths[op] : 0));
+    operations.some((op) => completedByOperation[op] > (settings.enabled[op] ? settings.seriesLengths[op] ?? 0 : 0));
   const confirmation = (
     <div className="session-restart-confirmation" id="series-restart-confirmation">
       <p className="addition-panel-hint" role="status">

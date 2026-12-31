@@ -30,6 +30,10 @@ export async function api<T = unknown>(
     body: data ? JSON.stringify(data) : undefined,
     keepalive: route === "answer",
     signal: AbortSignal.timeout(10000),
+  }).catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === "TimeoutError")
+      throw Error("Сервер не ответил вовремя. Повторите попытку.");
+    throw Error("Нет связи с сервером. Проверьте подключение и повторите попытку.");
   });
   const value = await response.json().catch(() => undefined);
   if (
@@ -42,7 +46,12 @@ export async function api<T = unknown>(
   )
     switchUser("");
   if (!response.ok || value === undefined)
-    throw Error(value?.error || "Сервис недоступен. Попробуйте позже.");
+    throw Error(value?.error || ({
+      400: "Проверьте введённые данные.",
+      401: route === "login" ? "Неверная почта или пароль." : "Войдите в аккаунт ещё раз.",
+      403: "Запрос отклонён. Обновите страницу и повторите попытку.",
+      429: "Слишком много попыток. Попробуйте позже.",
+    } as Record<number, string>)[response.status] || "Не удалось получить ответ сервера. Попробуйте позже.");
   return value;
 }
 // Do not remove pending updates. They remain scoped to their owner until acknowledged.

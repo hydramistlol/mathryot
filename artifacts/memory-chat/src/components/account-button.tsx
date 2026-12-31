@@ -1,8 +1,8 @@
-import AccountInput from "./account-input";
+import AccountInput, { PasswordField } from "./account-input";
 import UserMenu from "./user-menu";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { Eye, EyeOff, X } from "lucide-react";
+import { X } from "lucide-react";
 import { account, api, switchUser } from "../lib/account";
 import "./account.css";
 
@@ -119,7 +119,7 @@ export default function AccountButton({ home }: { home: boolean }) {
   if (account) return <UserMenu />;
   return (
     <button
-      className={home ? "home-entry-login" : "login-label"}
+      className="login-label"
       type="button"
       aria-label="Войти"
       data-testid={home ? "link-login" : "text-login"}
@@ -132,7 +132,6 @@ export default function AccountButton({ home }: { home: boolean }) {
 export function AccountDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<View>("login");
-  const [visible, show] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -142,7 +141,6 @@ export function AccountDialog() {
     setView(next);
     setNote(message);
     setError("");
-    show(false);
   }
   function open(next: View) {
     setDialogId((value) => value + 1);
@@ -222,56 +220,36 @@ export function AccountDialog() {
         </div>
         {note && <small role="status">{note}</small>}
         {["login", "register", "forgot"].includes(view) && (
-          <label>
-            Электронная почта
+          <div className="account-field">
+            <label htmlFor="account-email">Электронная почта</label>
             <AccountInput
-              type="email"
+              id="account-email" type="email"
               pattern={String.raw`[^\s@]+@[^\s@]+\.[^\s@]+`}
               name="email"
               autoComplete="email"
               maxLength={254}
               required
             />
-          </label>
+          </div>
         )}
         {password && (
-          <label>
-            Пароль
-            <span>
-              <AccountInput
-                type={visible ? "text" : "password"}
-                name="password"
-                autoComplete={
-                  view === "login" ? "current-password" : "new-password"
-                }
-                required
-                minLength={8}
-                maxLength={128}
-                placeholder={view === "login" ? "" : "От 8 символов"}
-              />
-              <button
-                type="button"
-                aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
-                onClick={() => show(!visible)}
-              >
-                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </span>
-          </label>
+          <PasswordField
+            title={view === "reset" ? "Новый пароль" : "Пароль"}
+            name="password"
+            current={view === "login"}
+          />
         )}
         {view === "register" && (
           <div className="account-rules">
             <AccountInput
-              id="accept-rules"
+              aria-labelledby="rules-text"
               name="rules"
               type="checkbox"
               value="accepted"
               required
             />
-            <div>
-              <label htmlFor="accept-rules">
-                Подтверждая регистрацию, вы соглашаетесь{" "}
-              </label>
+            <div id="rules-text">
+              Подтверждая регистрацию, вы соглашаетесь{" "}
               <a href="/rules" target="_blank" rel="noopener noreferrer">
                 с правилами сайта
               </a>
@@ -302,7 +280,7 @@ export function AccountDialog() {
           type="button"
           onClick={() => change(view === "login" ? "register" : "login")}
         >
-          {view === "login" ? "Создать аккаунт" : "Вернуться ко входу"}
+          {view === "login" ? "Создать аккаунт" : "Войти"}
         </button>
       </form>
     </dialog>

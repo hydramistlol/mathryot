@@ -83,7 +83,8 @@ export function SettingsScreen({
 
   const [previewCollapsed, setPreviewCollapsed] = useState(true);
   function setDraftSettings(next: SettingsState) {
-    commitDraft(normalizeDigitModes(next));
+    const seriesEnabled = operations.some(op => next.enabled[op] && next.seriesLengths[op] != null);
+    commitDraft(normalizeDigitModes({ ...next, seriesEnabled }));
   }
 
   const locked = !settings.enabled[selectedTab];
@@ -153,9 +154,7 @@ export function SettingsScreen({
   function setSeriesLength(length: SeriesLength | null) {
     setDraftSettings({
       ...settings,
-      seriesEnabled: length !== null,
-      seriesLengths:
-        length === null ? settings.seriesLengths : { ...settings.seriesLengths, [selectedTab]: length },
+      seriesLengths: { ...settings.seriesLengths, [selectedTab]: length },
     });
   }
 

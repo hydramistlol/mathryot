@@ -66,34 +66,6 @@
   font-weight: 500;
 }
 
-.masikov-refined .switch {
-  width: 39px;
-  height: 22px;
-  background: var(--ui-bg-surface);
-  transition: background .16s ease;
-}
-
-.masikov-refined .switch::after {
-  width: 16px;
-  height: 16px;
-  left: 3px;
-  top: 3px;
-  box-shadow: 0 1px 3px var(--ui-shadow);
-}
-
-.masikov-refined .switch.on {
-  background: var(--ui-bg-surface);
-}
-
-.masikov-refined .switch.on::after {
-  transform: translateX(17px);
-  background: var(--refined-blue);
-}
-
-.masikov-refined .switch:disabled {
-  opacity: .72;
-}
-
 .masikov-refined .multiplication-practice {
   display: grid;
   gap: 0;
@@ -350,10 +322,6 @@
     overflow-x: auto;
   }
 
-  .focus-experience .login-label {
-    grid-column: 2;
-    grid-row: 1;
-  }
 }
 
 /* Active practice: keep the session controls and the one live problem together. */

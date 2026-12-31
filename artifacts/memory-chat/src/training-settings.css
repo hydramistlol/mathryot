@@ -129,6 +129,11 @@
   h2 svg {
     color: var(--muted);
   }
+  .operation-list h2 {
+    white-space: nowrap;
+    gap: 6px;
+    font-size: 15px;
+  }
   .operation-list button {
     cursor: pointer;
     &:disabled { cursor: not-allowed; }
@@ -194,15 +199,19 @@
       color: var(--ink);
       border-color: var(--ui-border-selected-soft);
     }
-    &:hover:enabled {
-      border-color: var(--ui-training-info);
+    @media (hover: hover) {
+      &:hover:enabled {
+        border-color: var(--ui-training-info);
+      }
     }
   }
-  .operation-list button:enabled:hover i {
-    background: var(--ui-settings-switch-off-hover);
-  }
-  .operation-list button[aria-checked="true"]:enabled:hover i {
-    background: var(--ui-settings-switch-on-hover);
+  @media (hover: hover) {
+    .operation-list button:enabled:hover i {
+      background: var(--ui-settings-switch-off-hover);
+    }
+    .operation-list button[aria-checked="true"]:enabled:hover i {
+      background: var(--ui-settings-switch-on-hover);
+    }
   }
   .operation-list button span:first-child {
     font-size: 18px;
@@ -421,9 +430,11 @@
     height: 40px;
     background: var(--ui-digits-selected-bg);
     border-color: var(--ui-settings-picker-border);
-    &:hover:enabled {
-      background: var(--ui-settings-picker-hover);
-      border-color: var(--ui-settings-control-border);
+    @media (hover: hover) {
+      &:hover:enabled {
+        background: var(--ui-settings-picker-hover);
+        border-color: var(--ui-settings-control-border);
+      }
     }
     border-radius: 7px;
   }
@@ -454,8 +465,10 @@
     border-radius: 8px;
     background: var(--ui-bg-base);
     cursor: pointer;
-    &:hover {
-      border-color: var(--ui-training-info);
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--ui-training-info);
+      }
     }
     input {
       cursor: pointer;
@@ -560,7 +573,6 @@
 @keyframes settings-reveal {
   from {
     opacity: 0.4;
-    transform: translateY(3px);
   }
 }
 @media (max-width: 899px) {
@@ -588,7 +600,7 @@
   (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
   :root #panel-settings.arithmetic-settings-layout {
     width: 100%;
-    padding-inline: var(--phone-insets);
+    padding-inline: var(--phone-insets, 20px);
     h1 {
       font-size: clamp(21px, 6vw, 28px);
       letter-spacing: -0.8px;
@@ -674,6 +686,16 @@
     .adaptive-settings-ranges {
       gap: 8px;
     }
+    .adaptive-range-field label {
+      font-size: 12px;
+    }
+    .adaptive-range-trigger,
+    .adaptive-settings .addition-choice-row button.adaptive-reset-button {
+      height: 36px;
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 13px;
+    }
     @media (max-width: 359px) {
       .adaptive-settings-ranges {
         grid-template-columns: 1fr;
@@ -716,7 +738,7 @@
   font-weight: 600;
   gap: 3px;
   white-space: nowrap;
-  &[data-testid^="practice-table-"] {width: 54px;}
+  @media (min-width: 681px) { &[data-testid^="practice-table-"] {width: 54px;} }
   justify-content: center;
   svg { flex: none; }
   .lucide-x { transform: translateY(1px); }
@@ -736,4 +758,38 @@
   opacity: .5;
   cursor: not-allowed;
   background: transparent;
+}
+
+/* Keep the equation on its baseline when the 38px variant row and 14px gap disappear. */
+:root #panel-settings.arithmetic-settings-layout
+  :is([data-testid="addition-practice-settings"], [data-testid="subtraction-practice-settings"])
+  .addition-live-preview:not([data-mode="compact"])
+  .addition-preview-heading + .addition-preview-example {
+  margin-top: 52px;
+}
+
+@media (max-width: 680px) {
+  :root #panel-settings.arithmetic-settings-layout {
+    [aria-labelledby="addition-carry-title"] .addition-choice-cards {
+      display: grid;
+      grid-template-columns: 1fr;
+      width: 100%;
+    }
+    .addition-range-options[role="group"],
+    .session-series-options[role="group"],
+    [aria-labelledby="addition-carry-title"] .addition-choice-cards {
+      background: var(--ui-settings-picker-border);
+      gap: 1px;
+      padding: 0;
+      overflow: hidden;
+      button[aria-pressed] {
+        background: var(--ui-bg-base);
+        border-radius: 0;
+      }
+      button[aria-pressed="true"] {
+        background: var(--ui-bg-selected);
+        color: var(--ui-training-info);
+      }
+    }
+  }
 }

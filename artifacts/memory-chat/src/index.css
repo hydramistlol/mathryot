@@ -231,8 +231,7 @@ button { color: inherit; }
 .nav-links { height: 34px; display: flex; align-items: center; gap: 31px; }
 .nav-item { border: 0; padding: 0; background: transparent; font-size: 14px; font-weight: 600; cursor: default; color: var(--ui-text-primary); }
 .nav-item.active { color: var(--ui-focus-ring); }
-.login-label { margin-left: auto; padding: 5px 11px; border: 1px solid var(--ui-border-subtle); border-radius: 4px; color: var(--ui-text-primary); font-size: 14px; font-weight: 500; }
- .switch:focus-visible, .select-trigger:focus-visible, .tab:focus-visible, .primary-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+ .select-trigger:focus-visible, .tab:focus-visible, .primary-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .primary-button { background: linear-gradient(180deg, var(--ui-bg-elevated), var(--ui-bg-elevated)); border: 0; border-radius: 7px; color: var(--ui-text-on-accent); font-size: 15px; font-weight: 600; min-width: 201px; height: 38px; box-shadow: 0 2px 5px var(--ui-shadow); cursor: pointer; transition: transform .14s ease, opacity .14s ease; }
 .primary-button:hover { opacity: .92; transform: translateY(-1px); }
 .primary-button:active { transform: translateY(0); }
@@ -246,11 +245,6 @@ button { color: inherit; }
 .tab.selected { color: var(--ui-text-primary); font-weight: 600; }
 .tab.selected::after { content: ''; position: absolute; height: 2px; left: 0; right: 0; bottom: -1px; background: var(--ui-accent-tab); }
 .setting-row { min-height: 41px; display: flex; align-items: center; padding: 0 11px; font-size: 14px; font-weight: 500; }
-.switch { margin-left: auto; width: 35px; height: 18px; border-radius: 20px; border: 0; padding: 0; background: var(--ui-bg-surface); cursor: pointer; position: relative; }
-.switch::after { content: ''; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; background: var(--ui-bg-surface); border-radius: 50%; box-shadow: 0 1px 2px var(--ui-shadow); transition: transform .16s ease; }
-.switch.on { background: var(--ui-bg-surface); }
-.switch.on::after { transform: translateX(17px); background: var(--ui-bg-surface); }
-.switch:disabled { cursor: not-allowed; }
 .timer-row { min-height: 61px; padding: 8px 11px; display: flex; align-items: flex-start; gap: 16px; }
 .timer-copy { font-size: 14px; font-weight: 500; }
  .settings-timer { position: relative; flex: 0 0 180px; margin-left: auto; z-index: 6; }
@@ -265,7 +259,6 @@ button { color: inherit; }
  .brand { font-size: 19px; }
  .nav-links { gap: 14px; overflow-x: auto; }
  .nav-item { font-size: 12px; }
- .login-label { padding: 4px 7px; font-size: 12px; }
  .settings-stage { margin-top: 24px; }
  .tabs { gap: 0; justify-content: space-between; overflow-x: auto; }
  .tab { font-size: 12px; }
@@ -279,10 +272,12 @@ button { color: inherit; }
 
 :root {
   --action-height: 44px;
+  --action-radius: 8px;
 }
 
 /* Shared action size. Long labels may wrap; keep keypads and tab controls independent. */
 :root[data-theme] body :is(
+  .account-panel button.primary,
   #panel-settings .settings-actions button,
   .home-start, .not-found-content a, .reset-actions button, .reset-pending button,
   .session-restart-confirmation button, [data-testid="button-restart-active-series"],
@@ -294,7 +289,7 @@ button { color: inherit; }
 ) {
   box-sizing: border-box;
   min-height: var(--action-height);
-  border-radius: 8px;
+  border-radius: var(--action-radius);
   font-size: 14px;
   font-weight: 600;
   height: auto;

@@ -124,16 +124,6 @@
   opacity: .48;
 }
 
-@media (hover: hover) {
-  .quiet-series-actions .quiet-series-submit:hover:not(:disabled) {
-    background: var(--ui-bg-hover);
-  }
-
-  .quiet-series-actions .quiet-series-skip:hover:not(:disabled) {
-    background: var(--ui-bg-hover);
-  }
-}
-
 @media (max-width: 580px) {
   .quiet-heading-series {
     display: grid;
@@ -787,9 +777,6 @@
 
 :root[data-theme] .quiet-practice .quiet-tool.is-open {
   background: var(--ui-settings-picker-hover);
-}
-
-:root[data-theme] .quiet-practice .quiet-tool:is(:hover:not(:disabled), .is-open) {
   color: var(--quiet-ink);
 }
 
@@ -907,18 +894,22 @@
   color: var(--ui-text-on-accent);
 }
 
-:root[data-theme] .quiet-practice .quiet-series-actions .quiet-series-submit:hover:not(:disabled) {
-  background: var(--ui-accent-action-hover);
-}
-
 :root[data-theme] .quiet-practice .quiet-series-actions .quiet-series-skip:not(:disabled) {
   border-color: var(--ui-settings-control-border);
   background: transparent;
   color: var(--quiet-ink);
 }
 
-:root[data-theme] .quiet-practice .quiet-series-actions .quiet-series-skip:hover:not(:disabled) {
-  background: var(--ui-settings-picker-hover);
+@media (hover: hover) {
+  :root[data-theme] .quiet-practice .quiet-tool:hover:enabled {
+    color: var(--quiet-ink);
+  }
+  :root[data-theme] .quiet-practice .quiet-series-actions .quiet-series-submit:hover:enabled {
+    background: var(--ui-accent-action-hover);
+  }
+  :root[data-theme] .quiet-practice .quiet-series-actions .quiet-series-skip:hover:enabled {
+    background: var(--ui-settings-picker-hover);
+  }
 }
 
 :root[data-theme] .quiet-practice .quiet-series-actions button:disabled {
@@ -1237,14 +1228,18 @@
     gap: 8px;
     font-size: 14px;
   }
-  .training-space:hover, .training-finish:hover { color: var(--ui-format-text); background: transparent; }
+  @media (hover: hover) {
+    .training-space:hover, .training-finish:hover { color: var(--ui-format-text); background: transparent; }
+  }
   .quiet-pause-panel > .training-finish {
     padding-inline: 16px;
     border: 1px solid var(--ui-border-default);
     border-radius: 8px;
     color: var(--ui-text-secondary);
   }
-  .quiet-pause-panel > .training-finish:hover { color: var(--ui-text-primary); }
+  @media (hover: hover) {
+    .quiet-pause-panel > .training-finish:hover { color: var(--ui-text-primary); }
+  }
   .training-confirm { margin: auto; width: min(390px, calc(100% - 32px)); }
   .training-confirm::backdrop { background: var(--ui-overlay); }
   .training-confirm p { margin: 16px 0 24px; }
@@ -1258,7 +1253,9 @@
     color: var(--ui-format-text);
     transition: background-color 160ms ease-out;
   }
-  .training-confirm .training-confirm-submit:hover { background: var(--ui-adaptive-reset-hover); }
+  @media (hover: hover) {
+    .training-confirm .training-confirm-submit:hover { background: var(--ui-adaptive-reset-hover); }
+  }
   .quiet-exercise.is-paused .quiet-pause-panel { animation: training-fade 160ms ease-out; }
   @media (max-width: 600px) {
     .training-progress { padding: 16px; min-height: 204px; }

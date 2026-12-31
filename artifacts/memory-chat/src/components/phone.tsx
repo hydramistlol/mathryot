@@ -92,7 +92,7 @@ export function Sheet(props: SheetProps & { className?: string; dismissible?: bo
   return <SheetDialog {...props} dialogRef={ref} />;
 }
 
-export function PhoneMenu() {
+export function PhoneMenu({ signedIn }: { signedIn: boolean }) {
   const [path] = useLocation();
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -118,7 +118,7 @@ export function PhoneMenu() {
       {[
         ["/", "Главная"], ["/math", "Математика"],
         ["/math/arithmetic?panel=settings", "Арифметика"], ["/math/tasks", "Задачи"],
-      ].map(([href, label]) => <Link key={href} href={href}
+      ].filter(([href]) => !signedIn || href !== "/").map(([href, label]) => <Link key={href} href={href}
         aria-current={path === href.split("?")[0] ? "page" : undefined}>{label}</Link>)}
     </nav>
   </details>;

@@ -39,8 +39,9 @@
   }
   a.nav-item {cursor:pointer}
   .nav-item:is(.active,:hover) {color:inherit}
-  .header-account {display:flex;gap:8px;margin-left:auto}
-  :is(.theme-toggle,.home-entry-login,.login-label,.phone-menu summary) {
+  .header-account {display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
+  :is(.theme-toggle,.login-label,.phone-menu summary) {
+    cursor:pointer;
     display:inline-grid;
     place-items:center;
     margin:0;
@@ -51,15 +52,17 @@
     text-decoration:none;
     background:var(--ui-digits-selected-bg);
     border:1px solid var(--ui-settings-picker-border);
-    border-radius:8px;
+    border-radius:var(--action-radius);
     transition:background-color 160ms ease,border-color 160ms ease;
   }
-  :is(.home-entry-login,.login-label) {height:var(--action-height);padding:0 13px}
-  .theme-toggle {flex:0 0 var(--action-height);width:var(--action-height);height:var(--action-height)}
+  .login-label {height:var(--action-height);padding:0 13px}
+  .theme-toggle {padding:0;flex:0 0 var(--action-height);width:var(--action-height);height:var(--action-height)}
   .theme-toggle svg {display:block;margin:0;place-self:center}
-  :is(.theme-toggle,.home-entry-login,.login-label,.phone-menu summary):hover {
-    background:var(--ui-settings-picker-hover);
-    border-color:var(--ui-settings-control-border);
+  @media (hover:hover) {
+    &:not(.site-header-phone) :is(.theme-toggle,.login-label):hover {
+      background:var(--ui-settings-picker-hover);
+      border-color:var(--ui-settings-control-border);
+    }
   }
   :is(a,button,summary):focus-visible {outline:2px solid var(--ui-focus-ring);outline-offset:2px}
 }
@@ -70,9 +73,9 @@
   height:56px;
   padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));
   gap:8px;
-  :is(.brand,.home-entry-brand) {gap:8px;font-size:18px;min-height:44px}
+  :is(.brand,.home-entry-brand) {gap:8px;font-size:18px;min-height:var(--action-height)}
   .header-account {gap:0;margin-right:-4px}
-  :is(.theme-toggle,.phone-menu summary,.home-entry-login) {
+  :is(.theme-toggle,.phone-menu summary,.login-label) {
     flex:none;
     box-sizing:border-box;
     height:var(--action-height);
@@ -86,13 +89,19 @@
   }
   .theme-toggle,.phone-menu summary {width:var(--action-height)}
   :is(.theme-toggle,.phone-menu summary) svg {width:18px;height:18px}
-  .home-entry-login {padding-inline:17px}
+  .login-label {padding-inline:17px}
   .phone-menu {display:block;position:relative}
   .phone-menu summary {list-style:none;cursor:pointer}
   .phone-menu summary::-webkit-details-marker,
   .phone-menu[open] summary svg:first-child,
   .phone-menu:not([open]) summary svg:last-child {display:none}
-  .phone-menu[open] summary,:is(.theme-toggle,.home-entry-login,.phone-menu summary):is(:hover,:active) {
+  @media (hover:hover) {
+    :is(.theme-toggle,.login-label,.phone-menu summary):hover {
+      background-color:var(--ui-settings-picker-hover);
+      box-shadow:inset 0 0 0 1px var(--ui-settings-control-border);
+    }
+  }
+  .phone-menu[open] summary,:is(.theme-toggle,.login-label,.phone-menu summary):active {
     background-color:var(--ui-settings-picker-hover);
     box-shadow:inset 0 0 0 1px var(--ui-settings-control-border);
   }
@@ -103,6 +112,7 @@
     width:min(224px,calc(100vw - 32px));
     max-height:calc(100dvh - 76px);
     overflow:auto;
+    overscroll-behavior:contain;
     padding:8px;
     background:var(--ui-bg-surface);
     border:1px solid var(--ui-settings-picker-border);
@@ -111,17 +121,23 @@
   .phone-menu a {
     display:flex;
     align-items:center;
-    min-height:44px;
+    min-height:var(--action-height);
     padding-inline:12px;
     font-size:14px;
     font-weight:500;
     line-height:20px;
-    border-radius:7px;
+    border-radius:var(--action-radius);
     color:var(--ui-text-secondary);
     text-decoration:none;
     transition:background-color 160ms ease,color 160ms ease;
   }
-  .phone-menu a:is([aria-current],:active,:hover,:focus-visible) {
+  @media (hover:hover) {
+    .phone-menu a:hover {
+      background:var(--ui-settings-picker-hover);
+      color:var(--ui-format-text);
+    }
+  }
+  .phone-menu a:is([aria-current],:active,:focus-visible) {
     background:var(--ui-settings-picker-hover);
     color:var(--ui-format-text);
   }

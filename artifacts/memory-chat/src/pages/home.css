@@ -16,8 +16,8 @@
   border-color:var(--edge);
   padding-inline:max(6vw,calc((100% - 1180px)/2));
   .site-mark {background:var(--ui-accent-action);color:white}
-  :is(.home-entry-login,.theme-toggle) {background:var(--surface);border-color:var(--edge)}
-  :is(.home-entry-login,.theme-toggle):hover {background:var(--edge)}
+  :is(.login-label,.theme-toggle) {background:var(--surface);border-color:var(--edge)}
+  @media (hover:hover) { :is(.login-label,.theme-toggle):hover {background-color:var(--edge)} }
 }
 .home-hero {
   isolation:isolate;

@@ -35,6 +35,8 @@ test("time windows reset, duplicate mail suppressed", () => {
 test("bounded state", () => {
   assert.ok(!validTree({ value: Infinity }));
   assert.ok(!validState("settings", { seriesEnabled: 1 }));
+  assert.ok(validState("settings", { seriesLengths: { addition: 10, division: null } }));
+  assert.ok(!validState("settings", { seriesLengths: { addition: 11 } }));
   assert.ok(
     validState("memory", {
       turn: 1,

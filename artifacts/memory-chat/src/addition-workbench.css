@@ -78,8 +78,10 @@
   cursor: pointer;
 }
 
-.addition-format-option:hover {
-  border-color: light-dark(var(--ui-selection-border-light), var(--ui-border-default));
+@media (hover: hover) {
+  .addition-format-option:hover {
+    border-color: light-dark(var(--ui-selection-border-light), var(--ui-border-default));
+  }
 }
 
 .addition-format-option,
@@ -701,10 +703,6 @@
   color: var(--ui-bg-base);
 }
 
-:root .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled)::after {
-  background: var(--ui-text-on-accent);
-}
-
 .arithmetic-settings-layout :is(.timer-picker-trigger, .adaptive-range-trigger):is(.open, [data-state="open"], [aria-expanded="true"]) {
   background: var(--ui-bg-elevated);
 }
@@ -715,18 +713,16 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout button.switch {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  position: relative;
+  margin-left: auto;
+  padding: 0;
+  flex: 0 0 var(--action-height);
+  width: var(--action-height);
+  height: var(--action-height);
   border: 0;
+  border-radius: 20px;
   background: transparent;
   cursor: pointer;
-  transition: none;
-}
-
-:root[data-theme] .arithmetic-settings-layout button.switch[aria-checked="true"]:not(:disabled),
-:root[data-theme] .arithmetic-settings-layout button.switch:disabled {
-  background: transparent;
 }
 
 :root[data-theme] .arithmetic-settings-layout button.switch::before {
@@ -742,6 +738,9 @@
 }
 
 :root[data-theme] .arithmetic-settings-layout button.switch::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
   inset: 14px auto auto 5px;
   width: 16px;
   height: 16px;
@@ -749,7 +748,7 @@
   box-shadow: none;
 }
 
-:root[data-theme] .arithmetic-settings-layout button.switch.on::after {
+:root[data-theme] .arithmetic-settings-layout button.switch[aria-checked="true"]::after {
   transform: translateX(18px);
 }
 
@@ -1032,9 +1031,11 @@
   transition: background-color 180ms ease;
 }
 
-:root[data-theme] .arithmetic-settings-layout .adaptive-reset-button:hover:not(:disabled) {
-  border-color: var(--ui-adaptive-reset-border);
-  background: var(--ui-adaptive-reset-hover);
+@media (hover: hover) {
+  :root[data-theme] .arithmetic-settings-layout .adaptive-reset-button:hover:not(:disabled) {
+    border-color: var(--ui-adaptive-reset-border);
+    background: var(--ui-adaptive-reset-hover);
+  }
 }
 
 :root[data-theme] .arithmetic-settings-layout .adaptive-reset-button:disabled {
@@ -1222,6 +1223,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :root[data-theme] .arithmetic-settings-layout button.switch::after {
+    transition: transform 160ms ease;
+  }
+
   :root[data-theme] .arithmetic-settings-layout button.switch::before {
     transition: background-color 160ms ease;
   }
@@ -1465,10 +1470,12 @@
   color: var(--ui-format-text);
 }
 
-:root[data-theme] .arithmetic-settings-themed .multiplication-options button[aria-pressed="false"]:hover:not(:disabled) {
-  border-color: var(--ui-settings-control-border);
-  background: var(--ui-settings-picker-hover);
-  color: var(--ui-format-text);
+@media (hover: hover) {
+  :root[data-theme] .arithmetic-settings-themed .multiplication-options button[aria-pressed="false"]:hover:not(:disabled) {
+    border-color: var(--ui-settings-control-border);
+    background: var(--ui-settings-picker-hover);
+    color: var(--ui-format-text);
+  }
 }
 
 :root[data-theme] .arithmetic-settings-themed .multiplication-table-heading .multiplication-select-all {

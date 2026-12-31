@@ -91,7 +91,7 @@ export function passwordError(p: string, email?: string) {
     /^(.{1,10})\1+.{0,3}$/u.test(folded) ||
     blocked.has(createHash("sha256").update(p).digest("hex"))
   )
-    return "Этот пароль слишком распространён или встречался в утечках. Выберите другой.";
+    return "Пароль слишком простой или небезопасный. Выберите другой.";
   return "";
 }
 let active = 0;
@@ -134,6 +134,10 @@ export const guard: RequestHandler = async (req, res, next) => {
   )
     return res.sendStatus(400);
   const email = body.email?.trim().toLowerCase();
+  if (path === "/password" && body.current === body.password)
+    return res
+      .status(400)
+      .json({ error: "Новый пароль должен отличаться от текущего." });
   if (["/register", "/reset", "/password"].includes(path)) {
     const error = passwordError(body.password, email);
     if (error) return res.status(400).json({ error });
@@ -250,7 +254,7 @@ export function validState(kind: string, value: unknown) {
         (key === "enabled"
           ? typeof x === "boolean"
           : key === "seriesLengths"
-            ? [10, 20, 30].includes(Number(x))
+            ? x === null || [10, 20, 30].includes(Number(x))
             : key === "answerTimes"
               ? x === null || natural(x)
               : key === "ranges"

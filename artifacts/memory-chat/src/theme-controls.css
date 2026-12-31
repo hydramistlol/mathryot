@@ -1,31 +1,8 @@
-.header-account,
 .problems-toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.header-account {
-  margin-inline-start: auto;
-  white-space: nowrap;
-}
-
-.problems-toolbar {
   justify-content: space-between;
-}
-
-.theme-toggle {
-  display: inline-grid;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--ui-border-default);
-  border-radius: 7px;
-  background: var(--ui-bg-surface);
-  color: var(--ui-text-secondary);
-  cursor: pointer;
 }
 
 .theme-icons {
@@ -52,11 +29,6 @@
   .theme-icons svg {
     transition: transform 280ms ease-out, opacity 160ms ease-out;
   }
-}
-
-.theme-toggle:hover {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
 }
 
 .theme-toggle:focus-visible {
@@ -168,27 +140,25 @@
   outline-offset: -2px;
 }
 
-:root[data-theme] :is(button.switch, button.ui-switch) {
+:root[data-theme] button.ui-switch {
   border-color: transparent;
   background: var(--ui-switch-track-off);
   box-shadow: none;
 }
 
-:root[data-theme] :is(button.switch, button.ui-switch)[aria-checked="true"]:not(:disabled) {
+:root[data-theme] button.ui-switch[aria-checked="true"]:not(:disabled) {
   background: var(--ui-format-check-fill);
 }
 
-:root[data-theme] button.switch::after,
 :root[data-theme] button.ui-switch .ui-switch-thumb {
   background: var(--ui-text-on-accent);
 }
 
-:root[data-theme] :is(button.switch, button.ui-switch):disabled {
+:root[data-theme] button.ui-switch:disabled {
   background: var(--ui-border-subtle);
   opacity: 1;
 }
 
-:root[data-theme] button.switch:disabled::after,
 :root[data-theme] button.ui-switch:disabled .ui-switch-thumb {
   background: var(--ui-text-secondary);
 }

@@ -37,7 +37,7 @@ export type SettingsState = {
   operandLengths: Record<OperandOperation, OperandLengths>;
   answerTimes: AnswerTimes;
   seriesEnabled: boolean;
-  seriesLengths: Record<Operation, SeriesLength>;
+  seriesLengths: Record<Operation, SeriesLength | null>;
   multiplication: MultiplicationSettings;
   addition: AdditionSettings;
   subtraction: SubtractionSettings;
@@ -64,8 +64,10 @@ export function getSeriesProgress(plan: SeriesStage[], counts: Record<Operation,
 export function makeSeriesPlan(settings: SettingsState): SeriesStage[] {
   return settings.seriesEnabled
     ? operations
-        .filter((operation) => settings.enabled[operation])
-        .map((operation) => ({ operation, length: settings.seriesLengths[operation] }))
+        .flatMap((operation) => {
+          const length = settings.seriesLengths[operation];
+          return settings.enabled[operation] && length ? [{ operation, length }] : [];
+        })
     : [];
 }
 
@@ -149,9 +151,9 @@ export const mobileAnswerKeypadKeys = [
 export const validAnswerTimes = new Set([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
 export const validSeriesLengths = new Set<unknown>([10, 20, 30]);
 
-export function normalizeSeriesLength(value: unknown): SeriesLength {
+export function normalizeSeriesLength(value: unknown): SeriesLength | null {
   if (value === 50) return 30;
-  return validSeriesLengths.has(value) ? (value as SeriesLength) : 10;
+  return validSeriesLengths.has(value) ? (value as SeriesLength) : null;
 }
 
 export const defaultOperandLengths: OperandLengths = { mode: "same", lengths: [1, 2, 3, 4] };
@@ -253,7 +255,7 @@ export const initialSettings: SettingsState = {
   },
   answerTimes: { addition: 30, subtraction: 30, multiplication: 30, division: 30 },
   seriesEnabled: false,
-  seriesLengths: { addition: 10, subtraction: 10, multiplication: 10, division: 10 },
+  seriesLengths: { addition: null, subtraction: null, multiplication: null, division: null },
   multiplication: { methods: [], multipliers: [], tables: [] },
   addition: {
     mode: "custom",
@@ -334,7 +336,7 @@ export function readSettings(snapshot?: SettingsState): SettingsState {
       seriesLengths: Object.fromEntries(
         operations.map((operation) => [
           operation,
-          normalizeSeriesLength(parsed.seriesLengths?.[operation] ?? parsed.sessionLength),
+          normalizeSeriesLength(parsed.seriesLengths ? parsed.seriesLengths[operation] : parsed.sessionLength),
         ]),
       ) as SettingsState["seriesLengths"],
       subtraction: normalizeSubtraction(
@@ -389,6 +391,8 @@ export function readSettings(snapshot?: SettingsState): SettingsState {
         digitLengths: savedDigitLengths.length >= 2 ? savedDigitLengths : initialSettings.addition.digitLengths,
       },
     };
+    if (!restored.seriesEnabled) restored.seriesLengths = { ...initialSettings.seriesLengths };
+    restored.seriesEnabled = makeSeriesPlan(restored).length > 0;
     const { addition } = restored;
     if (addition.mode === "custom" && addition.carry === "yes" && !additionPlaces(restored).includes(addition.carryPlace)) {
       addition.carryPlace = "any";

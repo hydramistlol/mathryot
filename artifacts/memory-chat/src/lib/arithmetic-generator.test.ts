@@ -1150,3 +1150,17 @@ test("binary task formats do not force alternating answers or blank positions", 
     assert.ok(sequence.some((x, i) => x === sequence[i - 1]), op);
   }
 });
+
+test("series limits are independent with all four operations enabled", async () => {
+  const { initialSettings, makeSeriesPlan } = await import("../arithmetic/settings.ts");
+  const config = structuredClone(initialSettings);
+  config.enabled = { addition: true, subtraction: true, multiplication: true, division: true };
+  config.seriesEnabled = true;
+  config.seriesLengths.addition = 10;
+  assert.deepEqual(makeSeriesPlan(config), [{ operation: "addition", length: 10 }]);
+  config.seriesLengths.division = 20;
+  config.seriesLengths.addition = null;
+  assert.deepEqual(makeSeriesPlan(config), [{ operation: "division", length: 20 }]);
+  config.enabled.division = false;
+  assert.deepEqual(makeSeriesPlan(config), []);
+});

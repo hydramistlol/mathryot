@@ -30,7 +30,7 @@ export default function HomePage() {
         <div className="home-copy">
           <div className="home-kicker">Тренажёр по математике</div>
           <h1>Считайте<br/><em>в уме</em></h1>
-          <p>Решайте примеры в своём темпе. Тренажёр подберёт сложность по вашим ответам.</p>
+          <p>Тренируйтесь без регистрации. Войдите в аккаунт, чтобы сохранять прогресс и смотреть статистику тренировок.</p>
           <Link className="home-start" href="/math/arithmetic?panel=settings">
             Перейти к тренировке <ArrowRight size={18} aria-hidden="true" />
           </Link>

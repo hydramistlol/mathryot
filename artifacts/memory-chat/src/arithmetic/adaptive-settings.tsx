@@ -116,7 +116,7 @@ export function AdaptiveSettings({
         </h2>
         {!hideDigits && <button
           type="button"
-          className={selectedAdaptive.enabled ? "switch on" : "switch"}
+          className="switch"
           role="switch"
           aria-label={hasMemoryModes ? "Адаптивная сложность фиксированных множителей" : title}
           aria-checked={selectedAdaptive.enabled}

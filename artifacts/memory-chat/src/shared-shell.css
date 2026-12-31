@@ -35,12 +35,6 @@
   color: var(--refined-blue);
 }
 
-.masikov-refined .login-label {
-  border-color: var(--refined-border);
-  border-radius: 7px;
-  padding: 7px 13px;
-}
-
 @media (max-width: 640px) {
   .masikov-refined {
     --page-gutter: 15px;
@@ -66,10 +60,6 @@
     font-size: 11px;
   }
 
-  .masikov-refined .login-label {
-    padding: 5px 7px;
-    font-size: 11px;
-  }
 }
 
 @media (max-width: 380px) {
