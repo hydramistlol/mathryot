@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 const base = process.env.TEST_ORIGIN || "http://localhost:3100";
 const headers = { "Content-Type": "application/json", "X-Math-App": "1" };
-async function request(path, data, status = 200) {
+async function request(path, data, status = 200, client = headers) {
   const r = await fetch(base + "/api/account/" + path, {
     method: data ? "POST" : "GET",
-    headers,
+    headers: client,
     body: JSON.stringify(data),
   });
   const text = await r.text();
   assert.equal(r.status, status, path + " " + text);
   if (r.headers.has("set-cookie"))
-    headers.Cookie = r.headers.get("set-cookie").split(";")[0];
+    client.Cookie = r.headers.get("set-cookie").split(";")[0];
   return status === 200 ? JSON.parse(text) : null;
 }
 const credentials = {
@@ -73,6 +73,8 @@ const answer = {
   expression: "2+3",
   answer: "5",
   ms: 500,
+  mode: "series",
+  assisted: false,
   zone: 0,
   time: Date.now(),
   outcome: "correct",
@@ -87,7 +89,19 @@ await request("answer", {
 });
 for (const p of ["day", "week", "month", "half", "year", "all"])
   assert.deepEqual(await request("stats?zone=0&period=" + p), [
-    { category: "addition", correct: 1, wrong: 0, skipped: 1, ms: 1000 },
+    {
+      category: "addition",
+      correct: 1,
+      wrong: 0,
+      skipped: 1,
+      ms: 1000,
+      independent: 1,
+      assisted: 0,
+      manual: 1,
+      timeouts: 0,
+      timed: 1,
+      answered_ms: 500,
+    },
   ]);
 headers["X-Account"] = randomUUID();
 await request("stats?zone=0&period=day", undefined, 403);
@@ -101,6 +115,60 @@ await request("answer", {
 });
 assert.equal((await request("stats?zone=0&period=week"))[0].wrong, 0);
 assert.equal((await request("stats?zone=0&period=month"))[0].wrong, 1);
+// Two independent authenticated clients share the same daily totals.
+const secondClient = { "Content-Type": "application/json", "X-Math-App": "1" };
+await request("login", credentials, 200, secondClient);
+assert.notEqual(secondClient.Cookie, headers.Cookie);
+secondClient["X-Account"] = me.id;
+await request("answer", { ...answer, assisted: "false" }, 400);
+await Promise.all([
+  request(
+    "answer",
+    { ...answer, id: randomUUID(), assisted: true, ms: 1500 },
+    200,
+    secondClient,
+  ),
+  request("answer", {
+    ...answer,
+    id: randomUUID(),
+    outcome: "timeout",
+    answer: null,
+    ms: 6000,
+  }),
+]);
+const totals = await request("stats?zone=0&period=week");
+assert.deepEqual(
+  totals,
+  await request("stats?zone=0&period=week", undefined, 200, secondClient),
+);
+assert.deepEqual(totals, [
+  {
+    category: "addition",
+    correct: 2,
+    wrong: 0,
+    skipped: 2,
+    ms: 8500,
+    independent: 1,
+    assisted: 1,
+    manual: 1,
+    timeouts: 1,
+    timed: 2,
+    answered_ms: 2000,
+  },
+]);
+const overview = await request("stats?zone=0&period=all&view=dashboard");
+assert.equal(overview.history[0].mode, "series");
+const historyPath =
+  "answers?training=" +
+  answer.training +
+  "&category=&mode=series&from=2000-01-01&to=2099-12-31&offset=0";
+assert.equal((await request(historyPath)).answers.length, 5);
+assert.equal(
+  overview.daily.reduce((n, r) => n + r.solo_wrong, 0),
+  1,
+);
+assert.equal((await request("devices")).filter((d) => d.current).length, 1);
+console.log("Shared statistics passed");
 await request("forgot", { email: credentials.email });
 credentials.password = randomUUID();
 const resetToken = await token("reset");
@@ -115,6 +183,7 @@ assert.equal(await request("me"), null);
 await request("reset", { token: resetToken, password: randomUUID() }, 400);
 await request("login", credentials);
 const firstSession = headers.Cookie;
+const ownerPassword = credentials.password;
 assert.ok(firstSession);
 const owner = await request("me");
 delete headers.Cookie;
@@ -133,6 +202,7 @@ await request(
 );
 await request("stats?zone=0&period=all", undefined, 403);
 headers["X-Account"] = second.id;
+assert.deepEqual((await request(historyPath)).answers, []);
 assert.deepEqual(await request("stats?zone=0&period=all"), []);
 await request("state", { kind: "settings", data: { seriesEnabled: false } });
 await request("state", { kind: "memory", data: { turn: -1 } }, 400);
@@ -147,7 +217,10 @@ assert.equal(await request("me"), null);
 headers.Cookie = firstSession;
 headers["X-Account"] = owner.id;
 assert.equal((await request("me")).state.settings.seriesEnabled, true);
-await request("logout", {});
+await request("delete-account", { password: "" }, 400);
+await request("delete-account", { password: randomUUID() }, 400);
+await request("delete-account", { password: ownerPassword });
+assert.equal(await request("me"), null);
 console.log(
   "Accounts, statistics, reset consumption, isolation and session revocation OK",
 );

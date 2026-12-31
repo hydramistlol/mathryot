@@ -19,6 +19,7 @@ export type AutoPauseReason = "idle" | "timeouts" | "hidden";
 /** Снимок сессии в sessionStorage, позволяющий продолжить тренировку после обновления вкладки. */
 export type StoredPracticeSession = {
   version: 1;
+  trainingId?: string;
   started: true;
   completed?: boolean;
   planChanged?: boolean;
@@ -77,6 +78,10 @@ export async function readStoredPracticeSession(store: ResultStore): Promise<Sto
     return null;
   }
   if (!candidate) return null;
+  if (typeof candidate.trainingId !== "string" ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(candidate.trainingId)) {
+    delete candidate.trainingId;
+  }
   if (candidate.history) Object.assign(candidate, await store.restore(candidate.history));
   if (
     candidate.version !== 1 ||

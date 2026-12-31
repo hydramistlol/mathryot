@@ -73,6 +73,7 @@ export const auth = betterAuth({
     },
   },
   user: {
+    deleteUser: { enabled: true },
     additionalFields: {
       nickname: { type: "string", required: false, input: false },
     },

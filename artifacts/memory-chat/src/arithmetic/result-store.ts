@@ -117,7 +117,7 @@ export class ResultStore {
     let offset = pages.length * pageSize;
     while (rows.length - offset >= pageSize) {
       const page = rows.slice(offset, offset + pageSize);
-      const id = crypto.getRandomValues(new Uint32Array(4)).join("-");
+      const id = prefix + crypto.getRandomValues(new Uint32Array(4)).join("-");
       sessionStorage.setItem(prefix + id, JSON.stringify(page));
       void archive(id, page).catch(() => {
         /* Keep staged rows if IndexedDB is unavailable. */
@@ -149,4 +149,16 @@ export class ResultStore {
       if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
     }
   }
+}
+
+// Remove only this account's paged checkpoints on explicit account deletion.
+export async function clearAccountPages() {
+  new ResultStore().clear();
+  const db = await database();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(store, "readwrite");
+    tx.objectStore(store).delete(IDBKeyRange.bound(prefix, prefix + "\uffff"));
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
 }

@@ -171,6 +171,7 @@ function ArithmeticSession({
     if (sessionComplete) window.scrollTo({ top: 0, behavior: "instant" });
   }, [sessionComplete]);
   const [seriesPlan, setSeriesPlan] = useState<SeriesStage[]>(() => restoredPracticeSession?.seriesPlan ?? []);
+  const trainingId = useRef(restoredPracticeSession?.trainingId ?? "");
   const [results, setResults] = useState<ExerciseResult[]>(() => restoredPracticeSession?.results ?? []);
   const [seriesStartIndex, setSeriesStartIndex] = useState(restoredPracticeSession?.seriesStartIndex ?? 0);
   const seriesResults = useMemo(
@@ -283,6 +284,7 @@ function ArithmeticSession({
     const activeMs = sessionMs();
     const snapshot: StoredPracticeSession = {
       version: 1,
+      trainingId: trainingId.current || undefined,
       started: true,
       completed: sessionComplete,
       autoPauseReason,
@@ -544,7 +546,6 @@ function ArithmeticSession({
     });
   }
 
-  const trainingId = useRef("");
   function beginSession() {
     if (!hasEnabledOperation || unavailableAdaptiveOperation) return;
     trainingId.current = "";
@@ -714,7 +715,9 @@ function ArithmeticSession({
       trainingId.current ||= crypto.randomUUID();
       saveAnswer({
         training: trainingId.current,
-        categories: operations.filter(op => savedSettings.enabled[op] || op === problem.operation),
+        mode: seriesPlan.length ? "series" : "free",
+        assisted: assisted.current,
+        categories: seriesPlan.length ? seriesPlan.map(stage => stage.operation) : operations.filter(op => savedSettings.enabled[op] || op === problem.operation),
         category: problem.operation, expression: getProblemExpression(problem),
         answer: submittedAnswer, outcome: unanswered ?? (isCorrect ? "correct" : "wrong"),
         ms: Math.round(milliseconds),
@@ -805,6 +808,12 @@ function ArithmeticSession({
           Не удалось сохранить прогресс сложности. Можно продолжать тренировку. Повторим сохранение автоматически.
         </p>
       )}
+      {started && !paused && !sessionComplete && seriesResults.length >= 3 &&
+        seriesResults.slice(-3).every(result => result.unanswered === "skip") && (
+          <p role="status" className="text-warning">
+            Несколько пропусков подряд. Можно сделать паузу или снизить сложность в настройках.
+          </p>
+        )}
       {saveFailed && (
         <p role="alert" className="text-warning">
           Не удалось сохранить тренировку. После обновления страницы часть результатов может потеряться.

@@ -2,7 +2,7 @@ import { guard, validState } from "./guard";
 import { Router, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
 import { auth, origin } from "./auth";
-import { record, statistics, cleanup } from "./statistics";
+import { record, statistics, answers, cleanup } from "./statistics";
 const api = Router();
 export default api;
 api.use((req, res, next) => {
@@ -126,8 +126,31 @@ api.use(async (req, res, next) => {
   const { id, email, nickname } = response.user;
   if (req.path !== "/me" && req.get("X-Account") !== id)
     return res.sendStatus(403);
+  res.locals.sessionId = response.session.id;
   res.locals.user = { id, email, nickname: nickname ?? null };
   return next();
+});
+api.get("/devices", async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id=$2 AS current, user_agent AS agent, updated_at AS seen
+     FROM auth_sessions WHERE user_id=$1 AND expires_at>now()
+       AND created_at>now()-interval '24 hours' ORDER BY updated_at DESC`,
+    [res.locals.user.id, res.locals.sessionId],
+  );
+  res.json(rows);
+});
+api.post("/delete-account", async (req, res) => {
+  const password = req.body.password;
+  if (typeof password !== "string" || !password.trim())
+    return res.sendStatus(400);
+  return respond(
+    res,
+    await auth.api.deleteUser({
+      headers: sessionHeaders(req),
+      body: { password },
+      asResponse: true,
+    }),
+  );
 });
 api.post("/logout-all", async (req, res) => {
   const headers = sessionHeaders(req);
@@ -198,6 +221,7 @@ api.post("/state", async (req, res) => {
 });
 api.post("/answer", record);
 api.get("/stats", statistics);
+api.get("/answers", answers);
 api.use((err: Error, _req: Request, res: Response, _next: Function) => {
   console.error("account_service_error");
   res.status(503).json({ error: "Сервис временно недоступен." });

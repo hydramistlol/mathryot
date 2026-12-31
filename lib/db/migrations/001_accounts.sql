@@ -66,4 +66,26 @@ CREATE TABLE IF NOT EXISTS daily_statistics (
  correct integer NOT NULL, wrong integer NOT NULL, skipped integer NOT NULL,
  duration_ms bigint NOT NULL, PRIMARY KEY(user_id,day,category)
 );
+ALTER TABLE training_answers ADD COLUMN IF NOT EXISTS assisted boolean;
+ALTER TABLE daily_statistics
+ ADD COLUMN IF NOT EXISTS independent integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS assisted integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS manual integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS timeouts integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS timed integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS answered_ms bigint NOT NULL DEFAULT 0;
+ALTER TABLE training_answers
+ ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'legacy',
+ ADD COLUMN IF NOT EXISTS local_day date;
+ALTER TABLE daily_statistics
+ ADD COLUMN IF NOT EXISTS solo_wrong integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'legacy';
+DO $$
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='daily_statistics'::regclass
+            AND contype='p' AND cardinality(conkey)=3) THEN
+   ALTER TABLE daily_statistics DROP CONSTRAINT daily_statistics_pkey,
+     ADD PRIMARY KEY(user_id,day,category,mode);
+ END IF;
+END $$;
 COMMIT;

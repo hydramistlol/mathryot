@@ -38,13 +38,15 @@ export async function api<T = unknown>(
   const value = await response.json().catch(() => undefined);
   if (
     response.status === 401 &&
-    ["state", "answer", "stats", "profile", "password"].includes(
+    ["state", "answer", "stats", "profile", "password", "devices", "answers"].includes(
       route.split("?")[0],
     ) &&
     id &&
     activeId() === id
   )
     switchUser("");
+  if ([400, 413, 422].includes(response.status) && (route === "answer" || route === "state"))
+    throw new RejectedJob();
   if (!response.ok || value === undefined)
     throw Error(value?.error || ({
       400: "Проверьте введённые данные.",
@@ -75,14 +77,16 @@ const keys = {
 };
 type Kind = keyof typeof keys;
 const queuePrefix = scoped("math-queue") + ":";
-type Job = { route: "state" | "answer"; body: Record<string, unknown> };
+class RejectedJob extends Error {}
+type Job = { rejected?: boolean; route: "state" | "answer"; body: Record<string, unknown> };
 let sending = false;
 async function flush() {
   if (!account || sending) return;
   sending = true;
+  let changed = false;
   try {
     while (activeId() === id) {
-      const entry = readJobs()[0];
+      const entry = readJobs().find(({ job }) => !job.rejected);
       if (!entry) break;
       const { key, job } = entry;
       // A newer settings snapshot may replace this one while the request runs.
@@ -90,7 +94,17 @@ async function flush() {
         job.route !== "answer" ||
         Number(job.body.time) > Date.now() - 90 * 86400000
       ) {
-        await api(job.route, job.body);
+        try {
+          await api(job.route, job.body);
+          changed ||= job.route === "answer";
+        } catch (error) {
+          if (!(error instanceof RejectedJob)) throw error;
+          if (localStorage.getItem(key) === JSON.stringify(job)) {
+            localStorage.setItem(key, JSON.stringify({ ...job, rejected: true }));
+            changed = true;
+          }
+          continue;
+        }
       }
       if (localStorage.getItem(key) === JSON.stringify(job))
         localStorage.removeItem(key);
@@ -99,6 +113,7 @@ async function flush() {
     setTimeout(flush, 5000);
   } finally {
     sending = false;
+    if (changed) window.dispatchEvent(new Event("statistics-updated"));
   }
 }
 function readJobs() {
@@ -109,6 +124,18 @@ function readJobs() {
       const raw = localStorage.getItem(key);
       return raw ? [{ key, job: JSON.parse(raw) as Job }] : [];
     });
+}
+export function hasRejectedJobs() {
+  return readJobs().some(({ job }) => job.rejected);
+}
+export function retryRejectedJobs() {
+  for (const { key, job } of readJobs()) {
+    if (job.rejected && localStorage.getItem(key) === JSON.stringify(job)) {
+      delete job.rejected;
+      localStorage.setItem(key, JSON.stringify(job));
+    }
+  }
+  void flush();
 }
 function enqueue(job: Job) {
   if (!account) return;

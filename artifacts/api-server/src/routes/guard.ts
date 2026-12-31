@@ -22,6 +22,7 @@ setInterval(() => {
 }, 60000).unref();
 const authPaths = new Set([
   "/register",
+  "/delete-account",
   "/login",
   "/password",
   "/forgot",
@@ -36,6 +37,7 @@ const fields: Record<string, string[]> = {
   "/reset": ["token", "password"],
   "/password": ["current", "password"],
   "/logout": [],
+  "/delete-account": ["password"],
   "/logout-all": [],
   "/state": ["kind", "data"],
   "/profile": ["nickname"],
@@ -45,6 +47,8 @@ const fields: Record<string, string[]> = {
     "categories",
     "category",
     "expression",
+    "mode",
+    "assisted",
     "answer",
     "outcome",
     "ms",
@@ -146,7 +150,7 @@ export const guard: RequestHandler = async (req, res, next) => {
     return reject();
   if (path === "/forgot" && count("forgot:" + source, 600000) > 8)
     return reject();
-  if (path === "/login" || path === "/password") {
+  if (path === "/login" || path === "/password" || path === "/delete-account") {
     const key = tag(email || req.get("cookie") || source);
     const attempts = count("attempt:" + key, 60000);
     if (attempts === 6)

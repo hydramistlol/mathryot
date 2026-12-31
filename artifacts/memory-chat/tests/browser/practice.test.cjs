@@ -12,7 +12,7 @@ before(async () => {
 after(() => browser?.close());
 async function open(
   t,
-  { theme = "dark", mobile = false, blocked = false } = {},
+  { theme = "dark", mobile = false, blocked = false, records } = {},
 ) {
   const p = await browser.newPage({
     viewport: { width: mobile ? 390 : 1280, height: 844 },
@@ -43,6 +43,13 @@ async function open(
     },
     { theme, blocked },
   );
+  if (records) {
+    await p.addInitScript(() => { localStorage["math-account"] = "demo"; });
+    await p.route("**/api/account/**", route => {
+      if (route.request().url().endsWith("/answer")) records.push(route.request().postDataJSON());
+      return route.fulfill({ json: { id: "demo", state: {} } });
+    });
+  }
   await p.goto(base + "/math/arithmetic?panel=settings");
   await p.getByTestId("button-start").click();
   await p.getByTestId("panel-exercise").waitFor();
@@ -998,3 +1005,73 @@ test("operation switches and settings buttons work independently on narrow scree
   await p.waitForFunction(() => JSON.parse(sessionStorage["masikov-active-practice"] ?? "null")?.problem);
   assert.equal((await snapshot(p)).problem.operation, "multiplication");
 });
+
+test("an account keeps its training ID and warns after three consecutive skips", async t => {
+  const records = [];
+  const p = await open(t, { records });
+  const skip = async () => {
+    const sent = p.waitForResponse("**/api/account/answer");
+    await p.getByTestId("series-skip").click();
+    await sent;
+  };
+  await skip();
+  await p.waitForFunction(() => JSON.parse(sessionStorage["masikov-active-practice:demo"] || "{}").trainingId);
+  await p.reload();
+  await p.getByTestId("button-auto-resume").click();
+  await skip();
+  const warning = p.getByText(/Несколько пропусков подряд/);
+  assert.equal(await warning.count(), 0);
+  await p.waitForTimeout(300);
+  await skip();
+  await warning.waitFor();
+  assert.equal(records.length, 3);
+  assert.equal(new Set(records.map(r => r.training)).size, 1);
+  assert.equal(new Set(records.map(r => r.id)).size, 3);
+  assert.ok(records.every(r => r.outcome === "skip" && r.assisted === false));
+});
+
+test("statistics average excludes skips, timeouts and legacy answers", async t => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  t.after(() => p.close());
+  await p.addInitScript(() => { localStorage["math-account"] = "demo"; });
+  const rows = [
+    { category: "addition", correct: 2, wrong: 1, independent: 1, assisted: 1,
+      skipped: 2, manual: 1, timeouts: 1, ms: 16000, timed: 3, answered_ms: 6000 },
+    { category: "division", correct: 1, wrong: 0, independent: 0, assisted: 0,
+      skipped: 1, manual: 0, timeouts: 0, ms: 8000, timed: 0, answered_ms: 0 },
+  ];
+  await p.route("**/api/account/**", r => r.fulfill({
+    json: r.request().url().includes("/answers?") ? {answers:[{expression:"2 + 3",answer:"5",assisted:false,outcome:"correct",ms:1000}],more:false}:r.request().url().includes("/stats?") ? {today:"2026-03-31",daily:rows.map((row,i)=>({...row,day:"2026-03-31",mode:i?"legacy":"series",solo_wrong:i?0:1})),history:[{...rows[0],solo_wrong:1,id:"test",mode:"series",day:"2026-03-31",latest:"2026-03-31T12:00Z"}]} : { id: "demo", state: {} },
+  }));
+  await p.goto(base + "/statistics");
+  const metric = label => p.locator(".stat-cards dt, .stat-split dt").filter({ hasText: label }).locator("xpath=following-sibling::dd[1]").innerText();
+  assert.equal(await metric("Решено"), "4");
+  assert.equal(await metric("Среднее время"), "2 с");
+  assert.equal(await metric("Верно без детализации"), "1");
+  await p.getByLabel("Категория").selectOption("addition");
+  assert.equal(await metric("Решено"), "3");
+  assert.equal(await metric("Время вышло"), "1");
+  assert.equal(await metric("Пропущено"), "1");
+  assert.equal(await metric("Точность"), "50 %");
+  assert.equal(await metric("Самостоятельность"), "20 %");
+  await p.locator(".dashboard summary").click();
+  await p.getByText("2 + 3 = 5").waitFor();
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.getByLabel("Категория").selectOption("division");
+  assert.equal(await metric("Среднее время"), "—");
+});
+
+test("profile preferences persist locally and active sessions are listed",async t=>{
+ const p=await browser.newPage({viewport:{width:320,height:780}})
+ t.after(()=>p.close())
+ await p.addInitScript(()=>localStorage.setItem("math-account","demo"))
+ await p.route("**/api/account/**",r=>r.fulfill({json:r.request().url().endsWith("/devices")?[{current:true,agent:"Firefox",seen:new Date().toISOString()}]:{id:"demo",nickname:"Ученик",email:"test@example.org",state:{}}}))
+ await p.goto(base+"/profile")
+ await p.getByText(/этот сеанс/).waitFor()
+ await p.getByLabel("Автопауза без таймера").selectOption("120")
+ await p.getByRole("switch").click()
+ await p.reload()
+ assert.equal(await p.getByRole("switch").getAttribute("aria-checked"),"false")
+ assert.equal(await p.getByLabel("Автопауза без таймера").inputValue(),"120")
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+})

@@ -42,6 +42,24 @@ test("account queue retains every answer and the most recent progress snapshot",
     Object.keys(values).some((key) => key.startsWith("math-queue")),
     false,
   );
+  const { hasRejectedJobs, retryRejectedJobs } = await import("../src/lib/account.ts");
+  let reject = true;
+  const sent = [];
+  globalThis.fetch = async (_, options) => {
+    const body = JSON.parse(options.body);
+    sent.push(body);
+    return Response.json({}, { status: reject && body.ms === 1 ? 400 : 200 });
+  };
+  saveAnswer({ ms: 1 });
+  saveAnswer({ ms: 2 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent.map(row => row.ms), [1, 2]);
+  assert.equal(hasRejectedJobs(), true);
+  reject = false;
+  retryRejectedJobs();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sent[2].id, sent[0].id);
+  assert.equal(hasRejectedJobs(), false);
   values["masikov-multiplication-memory:demo"] = "pending";
   values["math-queue:demo:memory"] = "pending";
   values["masikov-settings:second"] = "another";

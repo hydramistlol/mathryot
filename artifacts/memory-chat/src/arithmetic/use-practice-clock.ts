@@ -4,7 +4,7 @@ import type { AutoPauseReason, StoredPracticeSession } from "./session";
 import type { Problem } from "../lib/arithmetic-generator";
 
 
-const idleLimit = 60_000;
+import {pauseOptions} from "../lib/pause-options";
 
 function readProblemMilliseconds(clock: { ms: number; since: number | null }) {
   return clock.ms + (clock.since === null ? 0 : performance.now() - clock.since);
@@ -85,6 +85,8 @@ export function usePracticeClock(
     clock.since = current.since = performance.now();
     lastActivity.current = clock.ms;
     interacted.current = false;
+    const options = pauseOptions();
+    const idleLimit = options.idle ? options.idle * 1000 : Infinity;
     const timed = limit !== null;
     let timer: number;
 
@@ -100,11 +102,11 @@ export function usePracticeClock(
       flushSync(() => pauseAutomatically("hidden"));
     }
     function visibility() {
-      if (document.hidden) hide();
+      if (options.hidden && document.hidden) hide();
     }
     function tick() {
       if (clock.since === null) return;
-      if (document.hidden) return hide();
+      if (options.hidden && document.hidden) return hide();
       const ms = readProblemMilliseconds(clock);
       const left = timed ? deadline.current - ms : lastActivity.current + idleLimit - ms;
       if (left <= 0) {
