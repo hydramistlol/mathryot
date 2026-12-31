@@ -68,6 +68,10 @@ test("portrait restores the same pixels after theme changes", async (t) => {
 
 test("portrait retries a failed image without leaving extra canvases", async (t) => {
   const page = await home(t, true);
+  await page
+    .locator('.portrait-particles[data-ready="dark"], .portrait-retry')
+    .first()
+    .waitFor();
   assert.equal(await page.locator(".portrait-retry").count(), 0);
   await page.locator('.portrait-particles[data-ready="dark"]').waitFor();
   assert.equal(await page.locator(".particle-field").count(), 1);

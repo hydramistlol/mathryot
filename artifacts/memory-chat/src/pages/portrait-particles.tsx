@@ -51,6 +51,7 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
       aimY = 0;
     const ctx = context;
     const portrait = image;
+    let source = portrait;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const light = theme === "light";
     const coarse = matchMedia("(pointer: coarse)").matches;
@@ -79,14 +80,14 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
     hero.prepend(field);
     // Sample once per theme. Each particle keeps its own source colour and home position.
     function sample() {
-      if (!image?.complete || !image.naturalWidth || dots.length) return;
+      if (!source.complete || !source.naturalWidth || dots.length) return;
       if (sourcePixels.current?.width !== grid) {
         const buffer = document.createElement("canvas");
         buffer.width = buffer.height = grid;
         const sampler = buffer.getContext("2d", { willReadFrequently: true });
         if (!sampler) return onFailure();
         try {
-          sampler.drawImage(image, 0, 0, grid, grid);
+          sampler.drawImage(source, 0, 0, grid, grid);
           sourcePixels.current = sampler.getImageData(0, 0, grid, grid);
         } catch {
           return onFailure();
@@ -409,8 +410,14 @@ export function PortraitParticles({ onFailure }: { onFailure: () => void }) {
         try {
           const backup = await import("../assets/gauss-portrait.webp?inline");
           if (disposed) return;
-          portrait.src = backup.default;
-          await portrait.decode();
+          // A failed img can still reject decode() while Firefox switches sources.
+          const fallback = new Image();
+          await new Promise<void>((resolve, reject) => {
+            fallback.onload = () => resolve();
+            fallback.onerror = reject;
+            fallback.src = backup.default;
+          });
+          source = fallback;
         } catch {
           if (!disposed) onFailure();
           return;
