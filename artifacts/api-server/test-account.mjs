@@ -169,6 +169,31 @@ assert.equal(
 );
 assert.equal((await request("devices")).filter((d) => d.current).length, 1);
 console.log("Shared statistics passed");
+assert.deepEqual(await request("mistakes"), []);
+const mistake = {
+  ...answer,
+  expression: "?+2=7",
+  answer: "1",
+  time: Date.now(),
+  id: randomUUID(),
+};
+await request("answer", mistake);
+await request("answer", {
+  ...mistake,
+  id: randomUUID(),
+  time: mistake.time - 1,
+});
+const retry = { id: mistake.id, answer: "5" };
+const beforeReview = await request("stats?zone=0&period=all");
+assert.deepEqual(await request("review", { ...retry, answer: "2" }), {
+  correct: false,
+});
+assert.deepEqual(await request("mistakes"), [
+  { id: mistake.id, expression: mistake.expression },
+]);
+assert.deepEqual(await request("review", retry), { correct: true });
+assert.deepEqual(await request("mistakes", undefined, 200, secondClient), []);
+assert.deepEqual(await request("stats?zone=0&period=all"), beforeReview);
 await request("forgot", { email: credentials.email });
 credentials.password = randomUUID();
 const resetToken = await token("reset");
@@ -202,6 +227,7 @@ await request(
 );
 await request("stats?zone=0&period=all", undefined, 403);
 headers["X-Account"] = second.id;
+await request("review", retry, 404);
 assert.deepEqual((await request(historyPath)).answers, []);
 assert.deepEqual(await request("stats?zone=0&period=all"), []);
 await request("state", { kind: "settings", data: { seriesEnabled: false } });

@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS daily_statistics (
  duration_ms bigint NOT NULL, PRIMARY KEY(user_id,day,category)
 );
 ALTER TABLE training_answers ADD COLUMN IF NOT EXISTS assisted boolean;
+ALTER TABLE training_answers ADD COLUMN IF NOT EXISTS reviewed boolean NOT NULL DEFAULT false;
 ALTER TABLE daily_statistics
  ADD COLUMN IF NOT EXISTS independent integer NOT NULL DEFAULT 0,
  ADD COLUMN IF NOT EXISTS assisted integer NOT NULL DEFAULT 0,

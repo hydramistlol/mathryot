@@ -123,6 +123,7 @@ export const trainingAnswers = pgTable(
     duration_ms: integer().notNull(),
     answered_at: instant(),
     assisted: boolean(),
+    reviewed: boolean().notNull().default(false),
     mode: text().notNull().default("legacy"),
     local_day: date(),
   },

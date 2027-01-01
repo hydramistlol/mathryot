@@ -1178,3 +1178,28 @@ test("guest recap and self-check keep the original attempt unchanged", async t =
   assert.equal(await p.evaluate(()=>sessionStorage.getItem("masikov-active-practice")), null);
   assert.ok(await p.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith("masikov-practice-page:"))));
 });
+
+test("personal review on a narrow screen", async t => {
+  const p = await browser.newPage({ viewport: { width: 320, height: 700 } });
+  t.after(() => p.close());
+  await p.addInitScript(() => { localStorage["math-account"] = "demo"; });
+  await p.route("**/api/account/**", r => {
+    const req = r.request();
+    const path = new URL(req.url()).pathname.split("/").pop();
+    const json = path === "stats" ? { today:"2026-03-31", daily:[], history:[] }
+      : path === "mistakes" ? [{id:"one", expression:"? + 3 = 5"}]
+      : path === "review" ? {correct:req.postDataJSON().answer === "2"}
+      : {id:"demo", state:{}};
+    return r.fulfill({ json });
+  });
+  await p.goto(base + "/statistics");
+  await p.getByText("Начать повторение").click();
+  const field = p.getByLabel("Ответ при повторении");
+  await field.fill("3");
+  await field.press("Enter");
+  await p.getByText("Попробуйте ещё раз.", {exact:true}).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await field.fill("2");
+  await field.press("Enter");
+  await p.getByText("Следующая подборка").waitFor();
+});

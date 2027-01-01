@@ -187,3 +187,49 @@ export async function cleanup() {
     console.error("Account maintenance failed");
   }
 }
+
+// Only a later independent success or completed review retires an error.
+export async function mistakes(_req: Request, res: Response) {
+  const { rows } = await pool.query(
+    `SELECT id, expression FROM (
+       SELECT DISTINCT ON (category, expression)
+         id, expression, outcome, reviewed, answered_at
+       FROM training_answers
+       WHERE user_id=$1 AND answered_at>=now()-interval '90 days'
+         AND (outcome='wrong' OR (outcome='correct' AND assisted IS FALSE))
+       ORDER BY category, expression, answered_at DESC, id DESC
+     ) latest WHERE outcome='wrong' AND NOT reviewed
+     ORDER BY answered_at DESC, id DESC LIMIT 10`,
+    [res.locals.user.id],
+  );
+  return res.json(rows);
+}
+
+export async function review(req: Request, res: Response) {
+  const { id, answer } = req.body;
+  if (
+    typeof id !== "string" ||
+    !uuid.test(id) ||
+    typeof answer !== "string" ||
+    answer.length > 16
+  )
+    return res.sendStatus(400);
+  const keys = [res.locals.user.id, id];
+  const {
+    rows: [item],
+  } = await pool.query(
+    `SELECT category, expression FROM training_answers
+     WHERE user_id=$1 AND id=$2 AND outcome='wrong'
+       AND answered_at>=now()-interval '90 days'`,
+    keys,
+  );
+  if (!item) return res.sendStatus(404);
+  const result = grade(item.category, item.expression, answer, "correct");
+  if (!result) return res.sendStatus(400);
+  if (result === "correct")
+    await pool.query(
+      "UPDATE training_answers SET reviewed=true WHERE user_id=$1 AND id=$2",
+      keys,
+    );
+  return res.json({ correct: result === "correct" });
+}

@@ -41,6 +41,7 @@ const fields: Record<string, string[]> = {
   "/logout-all": [],
   "/state": ["kind", "data"],
   "/profile": ["nickname"],
+  "/review": ["id", "answer"],
   "/answer": [
     "id",
     "training",

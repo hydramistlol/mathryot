@@ -1,3 +1,4 @@
+import { PersonalReview } from "../components/personal-review";
 import { AccountPicker } from "../components/account-picker";
 import { useEffect, useState } from "react";
 import {
@@ -531,6 +532,7 @@ export function Statistics() {
         </>
       )}
       <Calendar key={today + mode + category} rows={filtered} today={today} />
+      <PersonalReview />
       <History
         key={key}
         filter={new URLSearchParams({

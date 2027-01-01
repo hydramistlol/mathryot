@@ -2,7 +2,7 @@ import { guard, validState } from "./guard";
 import { Router, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
 import { auth, origin } from "./auth";
-import { record, statistics, answers, cleanup } from "./statistics";
+import { record, statistics, answers, cleanup, mistakes, review } from "./statistics";
 const api = Router();
 export default api;
 api.use((req, res, next) => {
@@ -220,6 +220,8 @@ api.post("/state", async (req, res) => {
   return res.json({});
 });
 api.post("/answer", record);
+api.get("/mistakes", mistakes);
+api.post("/review", review);
 api.get("/stats", statistics);
 api.get("/answers", answers);
 api.use((err: Error, _req: Request, res: Response, _next: Function) => {
