@@ -77,7 +77,7 @@ api.post(["/register", "/forgot", "/login"], async (req, res) => {
     return respond(
       res,
       await auth.api.signUpEmail({
-        body: { email, password, name: "Юзер" },
+        body: { email, password, name: "Юзер", termsVersion: req.body.rules },
         asResponse: true,
       }),
     );

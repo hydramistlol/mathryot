@@ -76,6 +76,7 @@ export const auth = betterAuth({
     deleteUser: { enabled: true },
     additionalFields: {
       nickname: { type: "string", required: false, input: false },
+      termsVersion: { type: "string", required: false, returned: false },
     },
   },
   session: { expiresIn: 1800, updateAge: 60 },

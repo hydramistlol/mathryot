@@ -1,3 +1,4 @@
+import LegalLinks from "../components/legal-links";
 import gaussPortrait from "../assets/gauss-portrait.webp";
 import { PortraitParticles } from "./portrait-particles";
 import { useCallback, useState } from "react";
@@ -36,6 +37,7 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+      <LegalLinks />
     </main>
   );
 }

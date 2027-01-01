@@ -4,7 +4,7 @@ import { useId, useState, type ComponentProps } from "react";
 function message(field: HTMLInputElement) {
   const validity = field.validity;
   if (validity.valid) return "";
-  if (field.name === "rules") return "Подтвердите согласие с правилами сайта.";
+  if (field.name === "rules") return "Примите соглашение и правила сайта.";
   if (field.name === "nickname") return "Используйте 3–18 букв, цифр или _.";
   if (field.name === "email")
     return validity.valueMissing ? "Введите почту." : "Проверьте адрес почты.";

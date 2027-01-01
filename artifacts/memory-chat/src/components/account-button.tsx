@@ -146,16 +146,23 @@ export function AccountDialog() {
               aria-labelledby="rules-text"
               name="rules"
               type="checkbox"
-              value="accepted"
+              value="terms-v1"
               required
             />
             <div id="rules-text">
-              Подтверждая регистрацию, вы соглашаетесь{" "}
+              Принимаю{" "}
+              <a href="/terms" target="_blank" rel="noopener noreferrer">пользовательское соглашение</a>{" "}и{" "}
               <a href="/rules" target="_blank" rel="noopener noreferrer">
-                с правилами сайта
+                правила сайта
               </a>
+              <div>Если нужно участие родителя, пока тренируйтесь без регистрации.</div>
             </div>
           </div>
+        )}
+        {["login","register","forgot","reset"].includes(view) && (
+          <a className="privacy-notice" href="/privacy" target="_blank" rel="noopener noreferrer">
+            Политика обработки персональных данных
+          </a>
         )}
         {error && <small role="alert">{error}</small>}
         {view === "login" && (

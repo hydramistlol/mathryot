@@ -126,10 +126,10 @@ export const guard: RequestHandler = async (req, res, next) => {
   )
     return res.sendStatus(400);
   if (!authPaths.has(path)) return next();
-  if (path === "/register" && body.rules !== "accepted")
+  if (path === "/register" && body.rules !== "terms-v1")
     return res
       .status(400)
-      .json({ error: "Подтвердите согласие с правилами сайта." });
+      .json({ error: "Примите соглашение и правила сайта." });
   if (count("auth:" + source, 60000) > 25 || active >= 6) return reject();
   if (
     allowed.some((k) => typeof body[k] !== "string") ||

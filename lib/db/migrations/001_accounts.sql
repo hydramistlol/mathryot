@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_goal integer NOT NULL DEFAULT 20 CHECK (daily_goal IN (0,10,20,30,50,100));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname_key text;
 CREATE UNIQUE INDEX IF NOT EXISTS users_nickname_key ON users(nickname_key);

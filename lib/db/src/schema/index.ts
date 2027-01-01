@@ -27,6 +27,7 @@ export const users = pgTable("users", {
   id: uuid().defaultRandom().primaryKey(),
   email: text().notNull().unique(),
   nickname: text(),
+  termsVersion: text("terms_version"),
   daily_goal: integer().notNull().default(20),
   nickname_key: text().unique("users_nickname_key"),
   password_hash: text(),

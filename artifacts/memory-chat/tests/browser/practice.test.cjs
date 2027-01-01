@@ -1246,3 +1246,20 @@ test("daily goal across categories, midnight and opt-out", async t => {
   await goal.locator("progress").waitFor({state:"detached"});
   assert.equal(target,0);
 });
+
+test("legal pages and registration documents on mobile", async t => {
+  const page = await browser.newPage({ viewport: {width:320,height:700} });
+  t.after(() => page.close());
+  await page.route("**/api/account/me", r => r.fulfill({body:"null",contentType:"application/json"}));
+  for (const route of ["rules","privacy","terms"]) {
+    await page.goto(base+"/"+route);
+    await page.locator("article h2").first().waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+  }
+  await page.getByRole("button",{name:"Войти",exact:true}).click();
+  await page.getByRole("button",{name:"Создать аккаунт",exact:true}).click();
+  const dialog=page.locator("dialog[open]");
+  assert.equal(await dialog.locator("a").count(),3);
+  assert.equal(await dialog.getByRole("checkbox").isChecked(),false);
+  assert.equal(await dialog.getByRole("checkbox").getAttribute("value"),"terms-v1");
+});

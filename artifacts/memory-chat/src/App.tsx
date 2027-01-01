@@ -3,8 +3,6 @@ import PageSkeleton from "./components/page-skeleton";
 import { lazy, Suspense } from "react";
 import { Route, Switch, Redirect } from "wouter";
 import { account } from "./lib/account";
-import SiteHeader from "./components/site-header";
-import { usePageTitle } from "./use-page-title";
 import AccountPage from "./pages/account";
 import HomePage from "./pages/home";
 
@@ -15,17 +13,7 @@ const MathProblemsPage = lazy(() => import("./pages/math-problems"));
 const ArithmeticPage = lazy(() => import("./arithmetic-page"));
 const NotFound = lazy(() => import("./pages/not-found"));
 
-function RulesPage() {
-  usePageTitle("Правила сайта");
-  return (
-    <main className="memory-page masikov-refined">
-      <SiteHeader />
-      <section className="account-page">
-        <h1>Правила сайта</h1>
-      </section>
-    </main>
-  );
-}
+const LegalPage = lazy(() => import("./pages/legal"));
 
 export default function App() {
   return (
@@ -36,7 +24,9 @@ export default function App() {
           <Route path="/">
             {account ? <Redirect to="/math" replace /> : <HomePage />}
           </Route>
-          <Route path="/rules" component={RulesPage} />
+          <Route path="/rules"><LegalPage page="rules" /></Route>
+          <Route path="/privacy"><LegalPage page="privacy" /></Route>
+          <Route path="/terms"><LegalPage page="terms" /></Route>
           <Route path="/profile">
             {account ? <AccountPage /> : <Redirect to="/" replace />}
           </Route>
