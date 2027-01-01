@@ -124,3 +124,33 @@ export const dateLabel = (day: string) =>
     month: "short",
     year: "numeric",
   });
+
+export function trainingProgress(rows: Row[], today: string) {
+  const active = new Set(rows.filter(r => r.day <= today && r.independent > 0).map(r => r.day));
+  let run = 0, best = 0;
+  let previous = "";
+  for (const day of [...active].sort()) {
+    run = previous && shift(previous, 1) === day ? run + 1 : 1;
+    best = Math.max(best, run);
+    previous = day;
+  }
+  const current = previous >= shift(today, -1) ? run : 0;
+  const week = Array.from({length:7}, (_, i) => {
+    const day = shift(today, i - 6);
+    return { day, trained: active.has(day) };
+  });
+  const since = shift(today, -29);
+  const recent = rows.filter(r => r.day >= since && r.day <= today && r.mode !== "legacy");
+  const categories = Object.keys(names).map(key => {
+    const items = recent.filter(r => r.category === key);
+    const {solo, accuracy, assisted, skipped} = summary(items);
+    const attempts = items.reduce((total, r) => total + r.independent + r.solo_wrong, 0);
+    return {key, attempts, solo, accuracy, assisted, skipped};
+  });
+  const ranked = categories.filter(c => c.attempts >= 10)
+    .sort((a,b) => a.accuracy! - b.accuracy! || b.attempts - a.attempts);
+  const weak = ranked.filter(c => c.accuracy! < 80);
+  const learning = categories.filter(c => c.attempts < 10)
+    .sort((a,b) => b.attempts - a.attempts || b.assisted + b.skipped - a.assisted - a.skipped);
+  return {current, best, week, trained:active.has(today), weak, learning, ranked};
+}

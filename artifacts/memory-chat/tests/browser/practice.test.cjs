@@ -1224,6 +1224,10 @@ test("daily goal across categories, midnight and opt-out", async t => {
   await p.goto(base+"/statistics");
   const goal=p.locator(".daily-goal");
   await goal.getByText("12 из 20").waitFor();
+  const progress = p.locator(".training-progress");
+  await progress.getByText("Дней подряд · 2").waitFor();
+  await progress.getByText("Рекорд · 2").waitFor();
+  assert.equal(await progress.locator(".training-week span").count(),7);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const select=async name=>{
     await goal.getByRole("combobox").click();
@@ -1236,6 +1240,8 @@ test("daily goal across categories, midnight and opt-out", async t => {
   today="2026-04-01";
   await p.clock.fastForward(31000);
   await goal.getByText("0 из 10").waitFor();
+  await progress.getByText("Дней подряд · 2").waitFor();
+  await progress.getByText(/Продлите серию сегодня/).waitFor();
   await select("Выкл.");
   await goal.locator("progress").waitFor({state:"detached"});
   assert.equal(target,0);

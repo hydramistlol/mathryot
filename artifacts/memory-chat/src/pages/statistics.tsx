@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api, hasRejectedJobs, retryRejectedJobs } from "../lib/account";
 import {
+  trainingProgress,
   type Dashboard,
   type Row,
   type HistoryRow,
@@ -145,13 +146,56 @@ function Activity({
     </section>
   );
 }
+const weekday = new Intl.DateTimeFormat("ru-RU", {weekday:"short", timeZone:"UTC"});
+
+function Progress({rows, today}: {rows: Row[]; today:string}) {
+  const {current,best,week,trained,weak,learning,ranked}=trainingProgress(rows,today);
+  const focus = weak[0] ?? learning[0] ?? ranked[0];
+  const advice = weak.length
+    ? focus.accuracy! < 60
+      ? "Начните с 5 простых примеров без таймера. Затем разберите ошибки."
+      : "Решите 10 примеров без подсказок. Попробуйте дать хотя бы 8 верных ответов."
+    : learning.length
+      ? "Для оценки точности нужно 10 ответов без подсказок. Пока набрано " + focus.attempts + " из 10."
+      : "Во всех категориях точность от 80 %. Попробуйте 10 примеров с числами на разряд больше.";
+  return (
+    <div className="stat-split training-progress">
+      <section>
+        <h2>Серия тренировок</h2>
+        <div className="stat-streak">
+          <Flame size={18} aria-hidden="true" />
+          <strong>Дней подряд · {current}</strong>
+          <span>Рекорд · {best}</span>
+        </div>
+        <div className="training-week">
+          {week.map(({day,trained}) => (
+            <span key={day} data-trained={trained} aria-current={day===today?"date":undefined}
+              title={dateLabel(day)+(trained?" · день засчитан":" · нет верных ответов без подсказок")}>
+              {weekday.format(new Date(day))}
+              <b>{trained?"✓":Number(day.slice(-2))}</b>
+            </span>
+          ))}
+        </div>
+        <p>{trained ? "Сегодняшний день засчитан." : current ? "Продлите серию сегодня." : "Начните серию сегодня."} Для зачёта дня достаточно одного верного ответа без подсказки.</p>
+      </section>
+      <section>
+        <h2>Что потренировать</h2>
+        <strong>{names[focus.key]}</strong>
+        <p>{advice}</p>
+        {weak.length > 0 && <div className="training-weak">
+          {weak.map(item=><div key={item.key}><span>{names[item.key]}</span><span>{item.solo} из {item.attempts} · {percent(item.accuracy)}</span></div>)}
+        </div>}
+        <small>{weak.length ? "Стоит повторить категории с точностью ниже 80 % за 30 дней. Учитываем от 10 ответов без подсказок." : "Рекомендация учитывает все режимы за последние 30 дней."}</small>
+        <a className="stat-link" href="/math/arithmetic?panel=settings">Настроить тренировку</a>
+      </section>
+    </div>
+  );
+}
+
 function Calendar({ rows, today }: { rows: Row[]; today: string }) {
   const [day, pick] = useState(today);
   const byDay = group(rows, (r) => r.day);
   const count = (d: string) => summary(byDay.get(d) ?? []).solved;
-  let streak = 0;
-  const offset = count(today) ? 0 : 1;
-  while (count(shift(today, -offset - streak))) streak++;
   const first = shift(today, (-(new Date(today).getUTCDay() + 6) % 7) - 51 * 7);
   const days = Array.from({ length: 364 }, (_, i) => shift(first, i)).filter(
     (d) => d <= today,
@@ -160,9 +204,6 @@ function Calendar({ rows, today }: { rows: Row[]; today: string }) {
   return (
     <section>
       <h2>Активность за 52 недели</h2>
-      <p className="stat-streak">
-        <Flame size={18} /> Дней подряд · {streak}
-      </p>
       <div className="stat-calendar">
         {days.map((d) => {
           const n = count(d);
@@ -475,6 +516,7 @@ export function Statistics() {
         </>}
         {goalError && <span role="alert">Не удалось сохранить цель. Попробуйте ещё раз.</span>}
       </section>
+      <Progress rows={daily} today={today} />
       <div className="stat-filters">
         <AccountPicker
           label="Период"
