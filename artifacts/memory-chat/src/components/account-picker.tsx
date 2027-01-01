@@ -2,16 +2,18 @@ import * as Select from "@radix-ui/react-select";
 import { ChevronDown } from "lucide-react";
 
 type Props = {
+  disabled?: boolean;
   label: string;
   value: string;
   options: Record<string, string>;
   onChange: (value: string) => void;
 };
 
-export function AccountPicker({ label, value, options, onChange }: Props) {
+export function AccountPicker({ label, value, options, onChange, disabled }: Props) {
   // Radix reserves the empty string for clearing the selection.
   return (
     <Select.Root
+      disabled={disabled}
       value={value || "all"}
       onValueChange={(key) =>
         onChange(key === "all" && "" in options ? "" : key)

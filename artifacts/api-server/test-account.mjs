@@ -157,6 +157,15 @@ assert.deepEqual(totals, [
   },
 ]);
 const overview = await request("stats?zone=0&period=all&view=dashboard");
+assert.equal(overview.target, 20);
+const dashboard = "stats?zone=0&period=all&view=dashboard";
+await request("goal", {target:"50"}, 400);
+await request("goal", {target:99}, 400);
+await request("goal", {target:50, userId:me.id}, 400);
+await request("goal", {target:0});
+assert.equal((await request(dashboard)).target, 0);
+await request("goal", {target:50});
+assert.equal((await request(dashboard, undefined, 200, secondClient)).target, 50);
 assert.equal(overview.history[0].mode, "series");
 const historyPath =
   "answers?training=" +
@@ -228,6 +237,7 @@ await request(
 );
 await request("stats?zone=0&period=all", undefined, 403);
 headers["X-Account"] = second.id;
+assert.equal((await request(dashboard)).target, 20);
 await request("review", retry, 404);
 for (let i=0;i<59;i++) await request("mistakes");
 await request("mistakes", undefined, 429);
@@ -245,6 +255,7 @@ headers.Cookie = otherSession;
 assert.equal(await request("me"), null);
 headers.Cookie = firstSession;
 headers["X-Account"] = owner.id;
+assert.equal((await request(dashboard)).target, 50);
 assert.equal((await request("me")).state.settings.seriesEnabled, true);
 await request("delete-account", { password: "" }, 400);
 await request("delete-account", { password: randomUUID() }, 400);

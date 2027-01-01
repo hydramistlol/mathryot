@@ -15,7 +15,7 @@ export type Row = {
   solo_wrong: number;
 };
 export type HistoryRow = Row & { id: string; latest: string };
-export type Dashboard = { today: string; daily: Row[]; history: HistoryRow[] };
+export type Dashboard = { target?: number; today: string; daily: Row[]; history: HistoryRow[] };
 export const periods = {
   day: "Сегодня",
   week: "7 дней",

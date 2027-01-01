@@ -464,3 +464,33 @@
   outline: none;
   box-shadow: none;
 }
+
+:root .dashboard .daily-goal {
+  display: grid;
+  gap: 12px;
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  h2 { margin: 0; }
+  button.account-picker { width: 76px; }
+  progress {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    height: 8px;
+    background: var(--ui-border-subtle);
+    border-radius: 6px;
+    overflow: hidden;
+    --bar: var(--ui-accent-action);
+  }
+  progress { color: var(--bar); }
+  progress::-webkit-progress-bar { background: var(--ui-border-subtle); }
+  progress::-webkit-progress-value { background: var(--bar); }
+  progress::-moz-progress-bar { background: var(--bar); }
+  [role="alert"] { color: var(--ui-danger); }
+}
+:root .dashboard .daily-goal[data-complete="true"] progress { --bar: var(--ui-success); }

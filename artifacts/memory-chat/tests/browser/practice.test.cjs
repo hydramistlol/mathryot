@@ -1203,3 +1203,40 @@ test("personal review on a narrow screen", async t => {
   await field.press("Enter");
   await p.getByText("Следующая подборка").waitFor();
 });
+
+test("daily goal across categories, midnight and opt-out", async t => {
+  const p = await browser.newPage({ viewport: {width:320,height:740} });
+  t.after(() => p.close());
+  await p.addInitScript(() => { localStorage["math-account"]="demo"; });
+  let target=20, today="2026-03-31";
+  const daily=["addition","division","addition"].map((category,i)=>({
+    category,day:i===2?"2026-03-30":today,mode:"series",independent:6,
+    correct:8,assisted:2,wrong:1,solo_wrong:1,manual:1,timeouts:1,
+    skipped:2,timed:9,ms:20000,answered_ms:18000
+  }));
+  await p.route("**/api/account/**", r => {
+    const path=new URL(r.request().url()).pathname.split("/").pop();
+    if(path==="goal") target=r.request().postDataJSON().target;
+    return r.fulfill({ json:path==="goal"?{target}:path==="stats"?
+      {today,daily,target,history:[]}:{id:"demo",state:{}} });
+  });
+  await p.clock.install({time:new Date(2026,2,31,23,59,30)});
+  await p.goto(base+"/statistics");
+  const goal=p.locator(".daily-goal");
+  await goal.getByText("12 из 20").waitFor();
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const select=async name=>{
+    await goal.getByRole("combobox").click();
+    await p.getByRole("option",{name,exact:true}).click();
+  };
+  await select("10");
+  await goal.getByText("Цель достигнута").waitFor();
+  await p.reload();
+  await goal.getByText("12 из 10").waitFor();
+  today="2026-04-01";
+  await p.clock.fastForward(31000);
+  await goal.getByText("0 из 10").waitFor();
+  await select("Выкл.");
+  await goal.locator("progress").waitFor({state:"detached"});
+  assert.equal(target,0);
+});

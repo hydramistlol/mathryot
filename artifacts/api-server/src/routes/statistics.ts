@@ -167,7 +167,8 @@ export async function statistics(req: Request, res: Response) {
        GROUP BY training_id,local_day,category,mode ORDER BY latest DESC`,
       [user],
     );
-    return res.json({ today, daily: daily.rows, history: history.rows });
+    const goal = await pool.query("SELECT daily_goal FROM users WHERE id=$1", [user]);
+    return res.json({ today, daily: daily.rows, history: history.rows, target: goal.rows[0].daily_goal });
   }
   const { rows } = await pool.query(
     `SELECT category,sum(correct)::int correct,sum(wrong)::int wrong,sum(skipped)::int skipped,sum(duration_ms)::float8 ms,

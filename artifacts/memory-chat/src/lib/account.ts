@@ -39,7 +39,7 @@ export async function api<T = unknown>(
   const value = await response.json().catch(() => undefined);
   if (
     response.status === 401 &&
-    ["state", "answer", "stats", "profile", "password", "devices", "answers", "mistakes", "review"].includes(
+    ["state", "answer", "stats", "profile", "password", "devices", "answers", "mistakes", "review", "goal"].includes(
       route.split("?")[0],
     ) &&
     id &&

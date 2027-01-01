@@ -365,7 +365,11 @@ function History({ rows, filter }: { rows: HistoryRow[]; filter: string }) {
     </section>
   );
 }
+const targets = { 0: "Выкл.", 10: "10", 20: "20", 30: "30", 50: "50", 100: "100" };
+
 export function Statistics() {
+  const [saving, save] = useState(false);
+  const [goalError, setGoalError] = useState(false);
   const [period, choose] = useState<Period>("week");
   const [category, filter] = useState("");
   const [mode, change] = useState("");
@@ -399,6 +403,28 @@ export function Statistics() {
       current = false;
     };
   }, [revision]);
+  useEffect(() => {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(update, midnight.getTime() - Date.now() + 500);
+    return () => clearTimeout(timer);
+  }, [revision]);
+
+  async function changeGoal(value: string) {
+    if (saving) return;
+    save(true);
+    setGoalError(false);
+    try {
+      const { target } = await api<{target: number}>("goal", {target: Number(value)});
+      set(previous => previous && {...previous, target});
+      update();
+    } catch {
+      setGoalError(true);
+    } finally {
+      save(false);
+    }
+  }
+
   if (error)
     return (
       <p role="alert">
@@ -407,7 +433,8 @@ export function Statistics() {
       </p>
     );
   if (!data) return <p>Загрузка…</p>;
-  const { today, daily, history } = data;
+  const { today, daily, history, target = 20 } = data;
+  const solvedToday = daily.reduce((n, row) => n + (row.day === today ? row.independent : 0), 0);
   const matches = (r: Row) =>
     (!category || category === r.category) && (!mode || mode === r.mode);
   const filtered = daily.filter(matches);
@@ -433,6 +460,21 @@ export function Statistics() {
           </button>
         </p>
       )}
+      <section className="daily-goal" data-complete={solvedToday >= target} aria-busy={saving}>
+        <div>
+          <h2>Ежедневная цель</h2>
+          <AccountPicker label="Цель на день" options={targets} value={String(target)} onChange={changeGoal} disabled={saving} />
+        </div>
+        {target > 0 && <>
+          <div role="status">
+            <strong>{solvedToday} из {target}</strong>
+            <span>{solvedToday >= target ? "Цель достигнута" : "Осталось " + (target - solvedToday)}</span>
+          </div>
+          <progress aria-label="Прогресс за сегодня" value={Math.min(target, solvedToday)} max={target} />
+          <small>Верные ответы без подсказок за сегодня по всем категориям и режимам.</small>
+        </>}
+        {goalError && <span role="alert">Не удалось сохранить цель. Попробуйте ещё раз.</span>}
+      </section>
       <div className="stat-filters">
         <AccountPicker
           label="Период"

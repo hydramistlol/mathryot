@@ -227,6 +227,12 @@ api.post("/state", async (req, res) => {
     );
   return res.json({});
 });
+api.post("/goal", async (req, res) => {
+  const { target } = req.body;
+  if (![0, 10, 20, 30, 50, 100].includes(target)) return res.sendStatus(400);
+  await pool.query("UPDATE users SET daily_goal=$2 WHERE id=$1", [res.locals.user.id, target]);
+  return res.json({ target });
+});
 api.post("/answer", record);
 api.get("/mistakes", mistakes);
 api.post("/review", review);
