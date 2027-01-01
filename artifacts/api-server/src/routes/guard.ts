@@ -126,7 +126,7 @@ export const guard: RequestHandler = async (req, res, next) => {
   )
     return res.sendStatus(400);
   if (!authPaths.has(path)) return next();
-  if (path === "/register" && body.rules !== "terms-v1")
+  if (path === "/register" && body.rules !== "terms-v2")
     return res
       .status(400)
       .json({ error: "Примите соглашение и правила сайта." });

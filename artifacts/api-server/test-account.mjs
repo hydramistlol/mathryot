@@ -39,7 +39,7 @@ async function token(kind) {
 }
 await request("register", credentials, 400);
 await request("register", { ...credentials, rules: "accepted" }, 400);
-await request("register", { ...credentials, rules: "terms-v1" });
+await request("register", { ...credentials, rules: "terms-v2" });
 await request("login", credentials, 403);
 const verify = await token("verify");
 await request("verify", { token: verify });
@@ -225,7 +225,7 @@ const owner = await request("me");
 delete headers.Cookie;
 credentials.email = randomUUID() + "@example.test";
 credentials.password = randomUUID();
-await request("register", { ...credentials, rules: "terms-v1" });
+await request("register", { ...credentials, rules: "terms-v2" });
 await request("verify", { token: await token("verify") });
 await request("login", credentials);
 const second = await request("me");

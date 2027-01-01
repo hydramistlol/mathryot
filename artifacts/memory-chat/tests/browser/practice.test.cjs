@@ -1260,6 +1260,7 @@ test("legal pages and registration documents on mobile", async t => {
   await page.getByRole("button",{name:"Создать аккаунт",exact:true}).click();
   const dialog=page.locator("dialog[open]");
   assert.equal(await dialog.locator("a").count(),3);
+  assert.deepEqual(await dialog.locator("input").evaluateAll(fields => fields.map(f=>f.name)), ["email","password","rules"]);
   assert.equal(await dialog.getByRole("checkbox").isChecked(),false);
-  assert.equal(await dialog.getByRole("checkbox").getAttribute("value"),"terms-v1");
+  assert.equal(await dialog.getByRole("checkbox").getAttribute("value"),"terms-v2");
 });

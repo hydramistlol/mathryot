@@ -50,7 +50,7 @@ test("registration quota in memory only", async () => {
     method: "POST",
     ip: "local-test",
     path: "/register",
-    body: { rules: "terms-v1", email: "user@example.test", password: randomUUID() },
+    body: { rules: "terms-v2", email: "user@example.test", password: randomUUID() },
   };
   for (let i = 1; i <= 7; i++) {
     const res = Object.assign(new EventEmitter(), {

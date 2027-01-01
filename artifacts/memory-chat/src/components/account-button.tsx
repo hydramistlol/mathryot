@@ -146,7 +146,7 @@ export function AccountDialog() {
               aria-labelledby="rules-text"
               name="rules"
               type="checkbox"
-              value="terms-v1"
+              value="terms-v2"
               required
             />
             <div id="rules-text">
@@ -155,7 +155,6 @@ export function AccountDialog() {
               <a href="/rules" target="_blank" rel="noopener noreferrer">
                 правила сайта
               </a>
-              <div>Если нужно участие родителя, пока тренируйтесь без регистрации.</div>
             </div>
           </div>
         )}
