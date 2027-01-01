@@ -1,3 +1,6 @@
+import { completeAnswerPattern } from "../arithmetic/settings";
+import { account } from "../lib/account";
+import { performanceMetrics, percent, seconds } from "../lib/metrics";
 import { usePhone } from "../components/phone";
 import "../session-results.css";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -29,9 +32,9 @@ type SessionResultsProps = {
 };
 
 function formatAnswerDuration(milliseconds: number) {
-  const seconds = Math.floor(milliseconds / 1000);
-  const minutes = Math.floor(seconds / 60);
-  return minutes ? `${minutes} мин ${seconds % 60} сек` : `${seconds} сек`;
+  if (milliseconds < 60000) return seconds(milliseconds);
+  const whole = Math.floor(milliseconds / 1000);
+  return `${Math.floor(whole / 60)} мин ${whole % 60} сек`;
 }
 
 const sizes = [10, 20, 50];
@@ -112,6 +115,66 @@ function ResultRow({ result, getExpression, formatNumber, }: {
   );
 }
 
+// Self-checks deliberately do not call the training or statistics handlers.
+function MistakeReview({ results, getExpression, formatNumber }: Pick<SessionResultsProps,"results"|"getExpression"|"formatNumber">) {
+  const [index, setIndex] = useState(-1);
+  const [answer, setAnswer] = useState("");
+  const [message, setMessage] = useState("");
+  const [done, setDone] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const mistakes = results.filter(row => outcome(row) === "wrong");
+  function move(next: number) {
+    setIndex(next);
+    setAnswer("");
+    setMessage("");
+    setDone(false);
+  }
+  useLayoutEffect(() => {
+    if (index >= 0) (field.current ?? start.current)?.focus();
+  }, [index]);
+  if (!mistakes.length) return null;
+  const item = mistakes[index];
+  if (!item) return (
+    <div className="mistake-review">
+      {index >= 0 && <span role="status">Все ошибки разобраны.</span>}
+      <button ref={start} type="button" onClick={() => move(0)}>
+        {index < 0 ? "Работа над ошибками" : "Повторить разбор"} ({mistakes.length})
+      </button>
+    </div>
+  );
+  const { problem } = item;
+  return (
+    <form className="mistake-review" onSubmit={event => {
+      event.preventDefault();
+      if (done) return move(index + 1);
+      const value = answer.trim();
+      if (!completeAnswerPattern.test(value)) return setMessage("Введите число.");
+      if (Number(value.replace(",", ".")) !== problem.answer) {
+        field.current?.select();
+        return setMessage("Попробуйте ещё раз.");
+      }
+      setMessage("Верно!");
+      setDone(true);
+    }}>
+      <span>Разбор ошибок · {index + 1} из {mistakes.length}</span>
+      <button type="button" onClick={() => move(-1)}>Закрыть</button>
+      <strong>{getExpression(problem)}{problem.missingAddendIndex === undefined && " = ?"}</strong>
+      <input ref={field} aria-label="Ответ при разборе" inputMode="decimal" autoComplete="off"
+        value={answer} readOnly={done} maxLength={16}
+        onChange={event => { setAnswer(event.target.value); setMessage(""); }} />
+      <button type="submit">{!done ? "Проверить" : index + 1 === mistakes.length ? "Завершить" : "Далее"}</button>
+      <span role="status">{message}</span>
+      {!done && <button type="button" onClick={() => {
+        setDone(true);
+        setAnswer(formatNumber(problem.answer));
+        setMessage("Ответ показан.");
+      }}>Показать ответ</button>}
+      <small>Повторные ответы не меняют статистику и сложность.</small>
+    </form>
+  );
+}
+
 export function SessionResults({
   elapsedSeconds, unlimited, planChanged, results, operationNames, getExpression, formatNumber, formatClock, onRestart, onFinish,
 }: SessionResultsProps) {
@@ -170,9 +233,20 @@ export function SessionResults({
     try { localStorage.setItem(sizeKey, String(size)); } catch { /* Keep the in-memory preference. */ }
   }
   const counts = { correct: 0, assisted: 0, wrong: 0, skip: 0, timeout: 0, unknown: 0 };
-  for (const result of results) counts[outcome(result)]++;
+  let soloAttempts = 0;
+  let answerMs = 0;
+  let solved = 0;
+  for (const result of results) {
+    counts[outcome(result)]++;
+    if (result.answer === null) continue;
+    solved++;
+    if (!result.assisted) soloAttempts++;
+    answerMs += Math.round(result.milliseconds);
+  }
   const correctCount = counts.correct;
-  const accuracy = results.length ? Math.round(correctCount * 100 / results.length) : 0;
+  const { accuracy, independence, average } = performanceMetrics(
+    correctCount, soloAttempts, results.length, solved, answerMs,
+  );
   const progress = new Map<string, NonNullable<ExerciseResult["adaptive"]> & { operation: Operation }>();
   for (const { adaptive, problem } of results) {
     if (!adaptive) continue;
@@ -190,22 +264,21 @@ export function SessionResults({
     <section className="session-result-summary" aria-label={unlimited ? "Сводка тренировки" : "Сводка серии"}>
 
       <div className="session-complete-results">
-        <div><span>Точность</span><strong>{accuracy}%</strong></div>
+        <div><span>Точность</span><strong data-testid="result-accuracy">{percent(accuracy)}</strong></div>
+        <div><span>Самостоятельность</span><strong data-testid="result-independence">{percent(independence)}</strong></div>
+        <div><span>Решено</span><strong>{solved} из {results.length}</strong></div>
+        <div><span>Среднее время ответа</span><strong data-testid="result-average">{seconds(average)}</strong></div>
         <div className="session-stat-correct">
-          <span>Верно</span>
+          <span>Верно без подсказки</span>
           <strong data-testid="session-result-correct">{correctCount}</strong>
         </div>
         {counts.assisted > 0 && <div>
-          <span>С подсказкой</span>
+          <span>Верно с подсказкой</span>
           <strong>{counts.assisted}</strong>
         </div>}
         <div className="session-stat-incorrect">
           <span>Неверно</span>
           <strong data-testid="session-result-incorrect">{counts.wrong}</strong>
-        </div>
-        <div>
-          <span>Примеров</span>
-          <strong>{results.length}</strong>
         </div>
         {(["skip", "timeout", "unknown"] as const).map(kind => counts[kind] > 0 && (
           <div key={kind}><span>{filters[kind]}</span><strong>{counts[kind]}</strong></div>
@@ -225,6 +298,13 @@ export function SessionResults({
           <h1 id="session-complete-title">{unlimited ? "Тренировка завершена" : "Серия завершена"}</h1>
         </header>
         {summary}
+        <p className="result-explanation">
+          Точность учитывает только ответы без подсказок. Самостоятельность показывает, какую долю всех заданий вы решили верно без помощи.
+        </p>
+        {!account && <p className="guest-result-note">
+          <button type="button" onClick={() => window.dispatchEvent(new Event("open-account"))}>Войдите в аккаунт</button>
+          {" "}для сохранения следующих тренировок. Эти итоги доступны до выхода из разбора.
+        </p>}
         {progress.size > 0 && <section className="training-summary">
           {phone ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             Прогресс сложности {expanded ? "−" : "+"}
@@ -235,6 +315,7 @@ export function SessionResults({
               <span>{after > before ? "↑ Повышение · " : after < before ? "↓ Снижение · " : ""}{status}</span>
             </div>)}
         </section>}
+        <MistakeReview results={results} getExpression={getExpression} formatNumber={formatNumber} />
         {!results.length ? <p>Нет завершённых примеров.</p> : <>
         <h2 className="session-result-review-title">Разбор примеров</h2>
         {categories.length === 1 ? (
@@ -258,11 +339,11 @@ export function SessionResults({
                 onClick={() => setFilter(id)}>{filters[id]} ({count})</button>;
             })}
           </div>
-          {categoryResults.length > 10 && <label>На странице
-            <select value={pageSize} onChange={event => changeSize(Number(event.target.value))}>
-              {sizes.map(size => <option key={size}>{size}</option>)}
-            </select>
-          </label>}
+          {categoryResults.length > 10 && <div className="result-filters" role="group" aria-label="Примеров на странице">
+            На странице
+            {sizes.map(size => <button key={size} type="button" aria-pressed={pageSize === size}
+              onClick={() => changeSize(size)}>{size}</button>)}
+          </div>}
         </div>
         {hint}
         {!visible.length ? <p role="status">В этой категории нет заданий с выбранным результатом.</p> : <>

@@ -1,3 +1,4 @@
+import { guestSessionKey } from "../lib/guest-session.ts";
 import { scoped } from "../lib/account.ts";
 import { normalizeAdaptiveKey, type AdaptiveExercise, adaptivePlan } from "../lib/adaptive-practice";
 import type { Operation, Problem, StoredGeneratorHistory } from "../lib/arithmetic-generator";
@@ -47,7 +48,7 @@ export type StoredPracticeSession = {
 };
 
 // Ключ отделяет текущую сессию от других данных в sessionStorage.
-export const practiceSessionStorageKey = scoped("masikov-active-practice");
+export const practiceSessionStorageKey = scoped(guestSessionKey);
 /**
  * Проверяет обязательные числовые поля сохранённого примера.
  * Принимает неизвестное значение; возвращает type guard для Problem.

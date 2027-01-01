@@ -142,13 +142,12 @@ for (const blocked of [false, true])
         await p.getByTestId("series-skip").click();
         await count(p, i);
       }
-      if (!blocked)
-        await p.waitForFunction(
-          () =>
-            !Object.keys(sessionStorage).some(
-              (k) => k.startsWith("masikov-practice-page:") && k.length > 30,
-            ),
-        );
+      assert.ok(await p.evaluate(() =>
+        Object.keys(sessionStorage).some(k => k.startsWith("masikov-practice-page:") && k.length > 30)
+      ));
+      if (!blocked) assert.ok(await p.evaluate(async () =>
+        !indexedDB.databases || !(await indexedDB.databases()).some(db => db.name === "masikov-practice")
+      ));
       await reloadTraining(p);
       await p.locator(".quiet-answer").waitFor();
       await count(p, 51);
@@ -162,6 +161,13 @@ for (const blocked of [false, true])
       await p.reload();
       await p.locator(".session-complete-results").waitFor();
       assert.equal(await p.locator("tbody tr").count(), 10);
+      assert.equal(await p.getByTestId("result-accuracy").innerText(), "—");
+      assert.equal(await p.getByTestId("result-average").innerText(), "—");
+      await p.getByTestId("button-session-restart").click();
+      await count(p, 0);
+      assert.ok(await p.evaluate(() =>
+        !Object.keys(sessionStorage).some(k => k.startsWith("masikov-practice-page:") && k.length > 30)
+      ));
     },
   );
 test("timer change applies to the next problem even after reload", async (t) => {
@@ -1128,3 +1134,47 @@ for (const theme of ["light", "dark"]) {
     assert.notEqual(await picker.evaluate(el=>getComputedStyle(el).outlineStyle), "none");
   });
 }
+
+test("guest recap and self-check keep the original attempt unchanged", async t => {
+  const p = await open(t, { theme: "light" });
+  const sent = [];
+  p.on("request", r => {
+    if (r.url().endsWith("/api/account/answer")) sent.push(r.url());
+  });
+  const field = p.locator(".quiet-answer");
+  const expected = (await snapshot(p)).problem.answer;
+  await field.fill(String(expected + 1));
+  await field.press("Enter");
+  await count(p, 1);
+  await field.fill(String((await snapshot(p)).problem.answer));
+  await field.press("Enter");
+  await count(p, 2);
+  await p.getByTestId("series-skip").click();
+  await count(p, 3);
+  await field.press("Space");
+  await p.locator("button.training-finish:visible").first().click();
+  await p.locator(".training-confirm-submit").click();
+  await p.getByTestId("panel-session-complete").waitFor();
+  assert.equal(await p.getByTestId("result-accuracy").innerText(), "50 %");
+  assert.equal(await p.getByTestId("result-independence").innerText(), "33,3 %");
+  await p.getByRole("button", {name:/Работа над ошибками/}).click();
+  const review = p.getByLabel("Ответ при разборе");
+  await p.setViewportSize({width:320,height:780});
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await review.fill(String(expected));
+  await review.press("Enter");
+  await p.getByText("Верно!", {exact:true}).waitFor();
+  await review.press("Enter");
+  await p.getByText("Все ошибки разобраны.").waitFor();
+  assert.equal((await snapshot(p)).history.count, 3);
+  assert.equal(await p.getByTestId("session-result-incorrect").innerText(), "1");
+  assert.deepEqual(sent, []);
+  await p.getByRole("button", {name:"Войдите в аккаунт"}).click();
+  await p.locator("dialog[open]").waitFor();
+  await p.keyboard.press("Escape");
+  await p.setViewportSize({width:1280,height:844});
+  await p.getByTestId("text-nav-math").click();
+  await p.getByTestId("link-arithmetic").waitFor();
+  assert.equal(await p.evaluate(()=>sessionStorage.getItem("masikov-active-practice")), null);
+  assert.ok(await p.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith("masikov-practice-page:"))));
+});

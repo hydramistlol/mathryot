@@ -785,3 +785,79 @@
     .training-summary > div { grid-template-columns: 1fr; gap: 4px; }
   }
 }
+
+:root[data-theme] .session-complete-results {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  > div { min-width: 0; overflow-wrap: anywhere; }
+  span { white-space: normal; }
+}
+:root[data-theme] .session-complete-card :is(.result-explanation, .guest-result-note) {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ui-text-secondary);
+}
+:root[data-theme] .session-complete-card .guest-result-note {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--ui-bg-base);
+  button {
+    display: inline;
+    padding: 0;
+    min-height: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: var(--ui-training-info);
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover { color: var(--ui-format-text); }
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme] .session-complete-results {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    > div { padding: 10px; }
+    strong { font-size: 19px; }
+  }
+}
+:root[data-theme] .mistake-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-block: 14px;
+  border-block: 1px solid var(--ui-format-border);
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  button {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    width: fit-content;
+    color: var(--ui-training-info);
+    cursor: pointer;
+    font: inherit;
+  }
+  strong, small { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  strong { font-size: 22px; color: var(--ui-format-text); }
+  input {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    padding: 0 10px;
+    background: var(--ui-bg-base);
+    color: var(--ui-format-text);
+    border: 1px solid var(--ui-settings-picker-border);
+    border-radius: 8px;
+    font-size: 16px;
+    height: var(--action-height);
+  }
+  input:focus-visible { outline: 2px solid var(--ui-focus-ring); }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover { color: var(--ui-format-text); }
+  }
+}
+:root[data-theme] div.mistake-review {display:flex;flex-wrap:wrap}

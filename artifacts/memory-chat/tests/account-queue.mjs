@@ -71,3 +71,25 @@ test("account queue retains every answer and the most recent progress snapshot",
   assert.equal(values["masikov-multiplication-memory:demo"], "pending");
   assert.equal(values["math-queue:demo:memory"], "pending");
 });
+
+test("sign-in clears only the guest checkpoint and preserves account pages", async () => {
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  globalThis.location = { replace() {} };
+  const values = {
+    "masikov-active-practice": "guest",
+    "masikov-practice-page:0": "tail",
+    "masikov-practice-page:batch": "batch",
+    "masikov-active-practice:demo": "account",
+    ":demomasikov-practice-page:0": "account tail",
+  };
+  globalThis.sessionStorage = Object.assign(values, {
+    removeItem(key) { delete values[key]; },
+  });
+  const { switchUser } = await import("../src/lib/account.ts?guest");
+  switchUser("demo");
+  assert.equal(values["masikov-active-practice"], undefined);
+  assert.equal(values["masikov-practice-page:0"], undefined);
+  assert.equal(values["masikov-practice-page:batch"], undefined);
+  assert.equal(values["masikov-active-practice:demo"], "account");
+  assert.equal(values[":demomasikov-practice-page:0"], "account tail");
+});

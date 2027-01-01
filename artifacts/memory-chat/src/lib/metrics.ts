@@ -50,6 +50,16 @@ export function start(end: string, period: Period) {
   const max = new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
   return iso(Date.UTC(y, month, Math.min(max, d.getUTCDate()) + 1));
 }
+export function performanceMetrics(
+  successes: number, soloAttempts: number, completed: number, timed: number, answerMs: number,
+) {
+  return {
+    average: timed ? answerMs / timed : null,
+    accuracy: soloAttempts ? (100 * successes) / soloAttempts : null,
+    independence: completed ? (100 * successes) / completed : null,
+  };
+}
+
 export function summary(rows: Row[]) {
   const sum = (k: Exclude<keyof Row, "category" | "day" | "mode">) =>
     rows.reduce((n, r) => n + r[k], 0);
@@ -87,9 +97,7 @@ export function summary(rows: Row[]) {
     unknown,
     timed,
     ms: sum("ms"),
-    average: timed ? sum("answered_ms") / timed : null,
-    accuracy: answered ? (100 * successes) / answered : null,
-    independence: completed ? (100 * successes) / completed : null,
+    ...performanceMetrics(successes, answered, completed, timed, sum("answered_ms")),
   };
 }
 export type Summary = ReturnType<typeof summary>;

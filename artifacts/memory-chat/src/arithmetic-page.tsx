@@ -1,3 +1,4 @@
+import { clearGuestSession } from "./lib/guest-session";
 import { scoped, saveState, saveAnswer, account } from "./lib/account";
 import { CheckMark } from "./components/check-mark";
 import { usePageTitle } from "./use-page-title";
@@ -338,6 +339,10 @@ function ArithmeticSession({
   ]);
 
   useEffect(() => pauseStoredSession, []);
+  // SPA navigation discards the guest recap. A reload in this tab can still restore it.
+  useEffect(() => {
+    return sessionComplete && !account ? clearGuestSession : undefined;
+  }, [sessionComplete]);
 
   // Вычисляет подписи, прогресс и признаки, зависящие от текущих настроек и примера.
 
@@ -548,6 +553,7 @@ function ArithmeticSession({
 
   function beginSession() {
     if (!hasEnabledOperation || unavailableAdaptiveOperation) return;
+    if (!account) clearGuestSession();
     trainingId.current = "";
     problemHistoryRef.current = createGeneratorHistory();
     const plan = makeSeriesPlan(settings);

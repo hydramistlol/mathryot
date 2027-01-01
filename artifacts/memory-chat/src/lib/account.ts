@@ -1,3 +1,4 @@
+import { clearGuestSession } from "./guest-session.ts";
 type Account = {
   nickname: string | null;
   id: string;
@@ -65,6 +66,7 @@ function clearSyncedCache() {
   }
 }
 export function switchUser(next: string) {
+  if (!id && next) clearGuestSession();
   if (id && next !== id) clearSyncedCache();
   if (next) localStorage.setItem(marker, next);
   else localStorage.removeItem(marker);

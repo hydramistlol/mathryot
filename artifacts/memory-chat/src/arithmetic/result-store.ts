@@ -1,10 +1,12 @@
+import { guestPagePrefix } from "../lib/guest-session.ts";
 import { scoped } from "../lib/account.ts";
 import type { SettingsState } from "./settings";
 import type { ExerciseResult } from "../components/session-results";
 import type { StoredGeneratorHistory } from "../lib/arithmetic-generator";
 
 const pageSize = 50;
-const prefix = scoped("") + "masikov-practice-page:";
+const prefix = scoped("") + guestPagePrefix;
+const guest = prefix === guestPagePrefix;
 const store = "pages";
 const retention = 30 * 24 * 60 * 60 * 1000;
 let connection: Promise<IDBDatabase> | undefined;
@@ -30,6 +32,7 @@ function database() {
 
 // Full pages are immutable. A duplicated tab can safely share the same history.
 async function archive(id: string, rows: ExerciseResult[]) {
+  if (guest) return; // Keep the staged page in sessionStorage only.
   const db = await database();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(store, "readwrite");
@@ -130,7 +133,7 @@ export class ResultStore {
     sessionStorage.setItem(prefix + pointer.slot, JSON.stringify(data));
     commit(pointer);
     if (this.pointer) sessionStorage.removeItem(prefix + this.pointer.slot);
-    if (pages.length && !this.pages.length) void prune(pages).catch(() => {});
+    if (!guest && pages.length && !this.pages.length) void prune(pages).catch(() => {});
     this.pages = pages;
     this.settings = settings;
     this.rows = rows;
