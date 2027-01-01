@@ -17,11 +17,21 @@ const id = activeId();
 export const scoped = (key: string) => (id ? key + ":" + id : key);
 export let account: Account | null = null;
 
+class SessionReadFailure extends Error {}
+
 export async function api<T = unknown>(
   route: string,
   data?: unknown,
 ): Promise<T> {
+  if (["login", "register", "reset", "forgot", "verify"].includes(route)) {
+    // Static hosts may return index.html for every path. Never post credentials there.
+    const session = await api<Account | null>("me");
+    if (session !== null && !session?.id) throw Error("Сервис аккаунтов не подключён к сайту.");
+  }
   const response = await fetch("/api/account/" + route, {
+    redirect: "error",
+    cache: "no-store",
+    credentials: "same-origin",
     method: data ? "POST" : "GET",
     headers: {
       "X-Math-App": "1",
@@ -32,11 +42,26 @@ export async function api<T = unknown>(
     keepalive: route === "answer",
     signal: AbortSignal.timeout(10000),
   }).catch((error: unknown) => {
+    if (route === "me") throw new SessionReadFailure("Не удалось проверить вход. Проверьте соединение и обновите страницу.");
     if (error instanceof DOMException && error.name === "TimeoutError")
       throw Error("Сервер не ответил вовремя. Повторите попытку.");
     throw Error("Нет связи с сервером. Проверьте подключение и повторите попытку.");
   });
+  // Login issues a cookie. Only /me can confirm the authenticated account.
+  if (route === "login" && response.ok && !response.redirected &&
+      (response.status === 204 || response.headers.get("content-type")?.includes("application/json")))
+    return {} as T;
   const value = await response.json().catch(() => undefined);
+  const endpoint = route.split("?")[0];
+  const missing = response.redirected || [404, 405].includes(response.status) ||
+    (response.ok && value === undefined);
+  const failure = missing
+    ? "Сервис аккаунтов не подключён к сайту. Можно тренироваться без входа."
+    : "Сервис аккаунтов временно недоступен. Повторите попытку позже.";
+  if (endpoint === "me" && (missing || response.status >= 500))
+    throw new SessionReadFailure(failure);
+  if (endpoint === "login" && (missing || response.status >= 500))
+    throw Error(failure);
   if (
     response.status === 401 &&
     ["state", "answer", "stats", "profile", "password", "devices", "answers", "mistakes", "review", "goal"].includes(
@@ -57,6 +82,18 @@ export async function api<T = unknown>(
     } as Record<number, string>)[response.status] || "Не удалось получить ответ сервера. Попробуйте позже.");
   return value;
 }
+export async function confirmLogin(email: string) {
+  const me = await api<Account | null>("me").catch(async error => {
+    if (!(error instanceof SessionReadFailure)) throw error;
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return api<Account | null>("me");
+  });
+  if (!me) throw Error("Для входа разрешите cookie для этого сайта.");
+  if (!me.id || me.email?.toLowerCase() !== email.trim().toLowerCase())
+    throw Error("Не удалось подтвердить аккаунт. Обновите страницу и войдите снова.");
+  return me.id;
+}
+
 // Do not remove pending updates. They remain scoped to their owner until acknowledged.
 function clearSyncedCache() {
   if (!id) return;

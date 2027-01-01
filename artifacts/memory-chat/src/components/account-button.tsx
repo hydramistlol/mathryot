@@ -3,7 +3,7 @@ import UserMenu from "./user-menu";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { X } from "lucide-react";
-import { account, api, switchUser } from "../lib/account";
+import { account, api, confirmLogin, switchUser } from "../lib/account";
 import "./account.css";
 
 const titles = {
@@ -70,9 +70,7 @@ export function AccountDialog() {
       const data = Object.fromEntries(new FormData(e.currentTarget));
       await api(view, token.current ? { ...data, token: token.current } : data);
       if (view === "login") {
-        const me = await api<{ id: string } | null>("me");
-        if (!me) throw Error("Для входа разрешите cookie.");
-        switchUser(me.id);
+        switchUser(await confirmLogin(String(data.email)));
       } else if (view === "verify" || view === "reset") {
         token.current = "";
         change(

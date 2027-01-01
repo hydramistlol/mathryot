@@ -1160,6 +1160,7 @@ test("guest recap and self-check keep the original attempt unchanged", async t =
   await p.getByRole("button", {name:/Работа над ошибками/}).click();
   const review = p.getByLabel("Ответ при разборе");
   await p.setViewportSize({width:320,height:780});
+  await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, undefined, {timeout: 2000});
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await review.fill(String(expected));
   await review.press("Enter");
@@ -1302,4 +1303,46 @@ test("site footer groups links and stays below content", async t => {
   await footer.getByText("Правила сайта").click();
   await p.locator("article h1").waitFor();
   assert.equal(await footer.locator("a").count(),4);
+});
+
+test("mobile login confirms an empty success with a fresh session read", async t => {
+  const page=await browser.newPage({viewport:{width:360,height:740},hasTouch:true});
+  t.after(()=>page.close());
+  let logins=0, reads=0;
+  await page.route("**/api/account/login",r=>{
+    logins++;
+    return r.fulfill({status:204});
+  });
+  await page.route("**/api/account/me",r=>{
+    reads++;
+    if (!logins) return r.fulfill({body:"null", contentType:"application/json"});
+    return reads===2 ? r.fulfill({status:502,body:"Unavailable"}) :
+      r.fulfill({json:{id:"mobile",email:"test@example.test",state:{}}});
+  });
+  await page.goto(base+"/rules");
+  await page.getByRole("button",{name:"Войти",exact:true}).tap();
+  await page.locator("#account-email").fill("test@example.test");
+  await page.locator("dialog input[type=password]").fill("Test-123456");
+  await page.locator("dialog .primary").tap();
+  await page.waitForURL(base+"/math");
+  await page.getByTestId("link-arithmetic").waitFor();
+  assert.equal(logins,1);
+  assert.ok(reads>=2);
+});
+
+test("mobile login never posts a password to a static SPA fallback", async t => {
+  const page=await browser.newPage({viewport:{width:375,height:740},hasTouch:true});
+  t.after(()=>page.close());
+  let submitted=false;
+  await page.route("**/api/account/**", r=>{
+    if(r.request().method()==="POST") submitted=true;
+    return r.fulfill({contentType:"text/html", body:"<!doctype html><html></html>"});
+  });
+  await page.goto(base+"/rules");
+  await page.getByRole("button",{name:"Войти",exact:true}).tap();
+  await page.locator("#account-email").fill("test@example.test");
+  await page.locator("dialog input[type=password]").fill("Test-123456");
+  await page.locator("dialog .primary").tap();
+  await page.getByText(/Сервис аккаунтов не подключён/).waitFor();
+  assert.equal(submitted,false);
 });
