@@ -1,3 +1,4 @@
+import { usePageTitle } from "../use-page-title";
 import { CheckMark } from "../components/check-mark";
 import { Sheet, usePhone } from "../components/phone";
 import SiteHeader from "../components/site-header";
@@ -27,6 +28,7 @@ function restoreProblems() {
 }
 
 export default function MathProblemsPage() {
+  usePageTitle("Задачи по математике — Masikov");
   const [initial] = useState(restoreProblems);
   const [difficulty, setDifficulty] = useState(initial.difficulty);
   const [position, setPosition] = useState(initial.position);

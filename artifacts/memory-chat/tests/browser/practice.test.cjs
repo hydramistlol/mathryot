@@ -1264,3 +1264,20 @@ test("legal pages and registration documents on mobile", async t => {
   assert.equal(await dialog.getByRole("checkbox").isChecked(),false);
   assert.equal(await dialog.getByRole("checkbox").getAttribute("value"),"terms-v2");
 });
+
+test("feedback on mobile and unknown page", async t => {
+  const page = await browser.newPage({viewport:{width:320,height:700}});
+  t.after(() => page.close());
+  await page.route("**/api/account/me", r => r.fulfill({body:"null",contentType:"application/json"}));
+  await page.route("**/api/feedback", r => r.fulfill({json:{delivery:"portable"}}));
+  await page.goto(base+"/feedback");
+  const button = page.getByRole("button",{name:"Отправить",exact:true});
+  await button.click();
+  await page.getByRole("alert").waitFor();
+  await page.getByLabel("Сообщение").fill("Тест обратной связи");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await button.click();
+  await page.getByText(/тестовом ящике Portable/).waitFor();
+  await page.goto(base+"/missing-page");
+  await page.getByText("Страница не найдена",{exact:true}).waitFor();
+});

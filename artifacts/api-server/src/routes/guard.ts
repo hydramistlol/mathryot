@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import type { RequestHandler } from "express";
 const localKey = randomBytes(32);
-const tag = (value: string) =>
+export const tag = (value: string) =>
   createHmac("sha256", localKey).update(value).digest("hex").slice(0, 24);
 const counts = new Map<string, { until: number; count: number }>();
 export function count(key: string, ms: number, now = Date.now()) {

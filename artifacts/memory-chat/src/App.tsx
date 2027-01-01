@@ -13,6 +13,7 @@ const MathProblemsPage = lazy(() => import("./pages/math-problems"));
 const ArithmeticPage = lazy(() => import("./arithmetic-page"));
 const NotFound = lazy(() => import("./pages/not-found"));
 
+const Feedback = lazy(() => import("./pages/feedback"));
 const LegalPage = lazy(() => import("./pages/legal"));
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/">
             {account ? <Redirect to="/math" replace /> : <HomePage />}
           </Route>
+          <Route path="/feedback" component={Feedback} />
           <Route path="/rules"><LegalPage page="rules" /></Route>
           <Route path="/privacy"><LegalPage page="privacy" /></Route>
           <Route path="/terms"><LegalPage page="terms" /></Route>

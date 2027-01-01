@@ -8,7 +8,8 @@ copyFileSync("../../lib/db/migrations/001_accounts.sql", out + "/init.sql");
 await build({
   stdin: {
     contents: `
- import {localRoutes,ready} from "./local.mjs";
+ import {installWeb} from "./src/web";
+ import {localRoutes,ready,feedback} from "./local.mjs";
  import {installSecurity,finishSecurity} from "./src/security";
  import {installInbox} from "./portable/inbox.mjs";
  import express from "express";
@@ -18,9 +19,7 @@ await build({
  localRoutes(app,installInbox);
 
  app.use("/api/account",accounts);
- const root=process.env.WEB_ROOT;
- app.use(express.static(root));
- app.get(/^(?!\\/api\\/).*/,(_,res)=>res.sendFile("index.html",{root}));
+ installWeb(app,feedback);
  finishSecurity(app);
  app.listen(Number(process.env.PORT),"127.0.0.1",err=>{if(err)throw err;ready()});
  `,

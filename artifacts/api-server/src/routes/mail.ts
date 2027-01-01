@@ -103,6 +103,17 @@ export async function send(
     purpose +
     "=" +
     token;
+  return dispatch(email,subject,text);
+}
+
+export async function feedback(text:string) {
+  const to = smtp ? process.env.FEEDBACK_TO || sender : "feedback@masikov.local";
+  if (!mailbox(to)) throw Error("Invalid feedback mailbox");
+  await dispatch(to,"Обратная связь Masikov", text);
+  return smtp ? "sent" : "mailpit";
+}
+
+async function dispatch(email:string,subject:string,text:string) {
   if (smtp) return deliver(message(sender, email, subject, text));
   const result = await fetch(mailpit + "/api/v1/send", {
     method: "POST",

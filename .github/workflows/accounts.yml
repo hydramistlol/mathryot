@@ -23,6 +23,7 @@ jobs:
           curl --retry 30 --retry-connrefused --retry-delay 3 -fsS http://localhost:3000/api/healthz
           TEST_ORIGIN=http://localhost:3000 node artifacts/api-server/test-account.mjs
           TEST_ORIGIN=http://localhost:3000 node artifacts/api-server/test-http-security.mjs
+          TEST_ORIGIN=http://localhost:3000 node artifacts/api-server/test-web.mjs
       - if: always()
         run: docker compose down
   deploy-local:

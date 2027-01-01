@@ -1,3 +1,5 @@
+import { installWeb } from "./web";
+import { feedback } from "./routes/mail";
 import {installSecurity,finishSecurity} from "./security";
 import express, { type Express } from "express";
 import pinoHttp from "pino-http";
@@ -36,11 +38,7 @@ installSecurity(app);
 // Все прикладные маршруты доступны с общего префикса /api.
 app.use("/api", router);
 
-if (process.env.WEB_ROOT) {
-  const root = process.env.WEB_ROOT;
-  app.use(express.static(root));
-  app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile("index.html", { root }));
-}
-
+installWeb(app, feedback);
 finishSecurity(app);
+
 export default app;

@@ -14,6 +14,11 @@ export function sendLocal(email, subject, purpose, token) {
   });
   messages.length = Math.min(50, messages.length);
 }
+export async function feedback(text) {
+  messages.unshift({ email: text, time: Date.now() });
+  messages.length = Math.min(50,messages.length);
+  return "portable";
+}
 let launchUrl;
 export function localRoutes(app, installInbox) {
   app.use((req, res, next) => {
@@ -32,11 +37,11 @@ export function localRoutes(app, installInbox) {
             .replaceAll("&", "&amp;")
             .replaceAll("<", "&lt;")
             .replaceAll(">", "&gt;") +
-          '</p><a href="' +
+          (m.url ? '</p><a href="' +
           m.url +
           '">' +
           m.subject +
-          " →</a></article>",
+          " →</a></article>" : "</p><strong>Обратная связь</strong></article>"),
       )
       .join("");
     res.send(
