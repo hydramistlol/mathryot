@@ -1,7 +1,6 @@
 import { documents, operator } from "../lib/legal";
 import { usePageTitle } from "../use-page-title";
 import SiteHeader from "../components/site-header";
-import LegalLinks from "../components/legal-links";
 
 export default function LegalPage({page}: {page: keyof typeof documents}) {
   const {title,sections} = documents[page];
@@ -22,7 +21,6 @@ export default function LegalPage({page}: {page: keyof typeof documents}) {
         <h2>{heading}</h2>
         {paragraphs.map(text=><p key={text}>{text}</p>)}
       </section>)}
-      <LegalLinks />
     </article>
   </main>;
 }

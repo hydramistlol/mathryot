@@ -1,4 +1,3 @@
-import LegalLinks from "../components/legal-links";
 import { AccountPicker } from "../components/account-picker";
 import AccountInput, { PasswordField } from "../components/account-input";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -367,7 +366,6 @@ export default function AccountPage({ stats = false }) {
           </>
         )}
       </section>
-      <LegalLinks />
     </main>
   );
 }

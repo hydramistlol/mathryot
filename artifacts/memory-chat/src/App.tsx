@@ -1,3 +1,4 @@
+import SiteFooter from "./components/site-footer";
 import { AccountDialog } from "./components/account-button";
 import PageSkeleton from "./components/page-skeleton";
 import { lazy, Suspense } from "react";
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/math/arithmetic" component={ArithmeticPage} />
           <Route component={NotFound} />
         </Switch>
+        <SiteFooter />
       </Suspense>
     </>
   );

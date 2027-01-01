@@ -1281,3 +1281,25 @@ test("feedback on mobile and unknown page", async t => {
   await page.goto(base+"/missing-page");
   await page.getByText("Страница не найдена",{exact:true}).waitFor();
 });
+
+test("site footer groups links and stays below content", async t => {
+  const p = await browser.newPage();
+  t.after(() => p.close());
+  await p.route("**/api/account/me", r => r.fulfill({body:"null",contentType:"application/json"}));
+  await p.goto(base+"/math");
+  const footer = p.locator("footer.site-footer");
+  await footer.waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  for (const [width, rows] of [[1280,1],[736,2],[621,2],[320,4]]) {
+    await p.setViewportSize({width,height:900});
+    const result = await footer.evaluate(el=>[
+      new Set([...el.querySelectorAll("a")].map(a=>a.offsetTop)).size,
+      document.documentElement.scrollWidth <= innerWidth,
+      el.getBoundingClientRect().bottom >= innerHeight-1,
+    ]);
+    assert.deepEqual(result,[rows,true,true]);
+  }
+  await footer.getByText("Правила сайта").click();
+  await p.locator("article h1").waitFor();
+  assert.equal(await footer.locator("a").count(),4);
+});

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import SiteHeader from "../components/site-header";
-import LegalLinks from "../components/legal-links";
 import { usePageTitle } from "../use-page-title";
 import "./feedback.css";
 
@@ -101,7 +100,6 @@ export default function Feedback() {
             </form>
           )}
         </section>
-        <LegalLinks />
       </div>
     </main>
   );
