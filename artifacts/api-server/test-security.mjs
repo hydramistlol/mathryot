@@ -86,3 +86,15 @@ test("server computes outcomes, including missing operands", async () => {
   assert.equal(grade("division", "10 ÷ 0", "3", "correct"), null);
   assert.equal(grade("addition", "1 + ?", "4", "correct"), null);
 });
+
+test("transactional mail has one recipient and a UTF-8 body", async () => {
+  const { message } = await import("./src/routes/mail.ts");
+  const text = "Смена пароля\nhttps://example.test/#reset=example";
+  const from = "info@example.test";
+  for (const to of ["a@example.test,b@example.test", "a@example.test\r\nBcc: other@example.test"])
+    assert.throws(() => message(from, to, "Тест", text));
+  const mail = message(from, "a+1@example.test", "Смена пароля", text);
+  const [headers, body] = mail.split("\r\n\r\n");
+  assert.ok(!headers.includes("reset="));
+  assert.equal(Buffer.from(body, "base64").toString(), text);
+});

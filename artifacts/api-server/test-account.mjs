@@ -168,6 +168,7 @@ assert.equal(
   1,
 );
 assert.equal((await request("devices")).filter((d) => d.current).length, 1);
+await request("review", {id: randomUUID(), answer:"5", userId:me.id},400);
 console.log("Shared statistics passed");
 assert.deepEqual(await request("mistakes"), []);
 const mistake = {
@@ -228,6 +229,8 @@ await request(
 await request("stats?zone=0&period=all", undefined, 403);
 headers["X-Account"] = second.id;
 await request("review", retry, 404);
+for (let i=0;i<59;i++) await request("mistakes");
+await request("mistakes", undefined, 429);
 assert.deepEqual((await request(historyPath)).answers, []);
 assert.deepEqual(await request("stats?zone=0&period=all"), []);
 await request("state", { kind: "settings", data: { seriesEnabled: false } });

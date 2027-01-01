@@ -1,0 +1,13 @@
+defaults
+auth on
+tls on
+tls_certcheck on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+tls_starttls off
+timeout 6
+account default
+host smtp.example.org
+port 465
+from account@example.org
+user account@example.org
+password REPLACE_ON_SERVER

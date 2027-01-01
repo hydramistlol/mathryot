@@ -3,6 +3,11 @@ const base=new URL(process.env.TEST_ORIGIN);
 assert.ok(["localhost","127.0.0.1"].includes(base.hostname));
 const endpoint=new URL("/api/account/me",base);
 const headers={"X-Math-App":"1","Content-Type":"application/json"};
+for (const [route, opts] of [["mistakes",{}],["review",{method:"POST",body:"{}"}]]) {
+  const r=await fetch(new URL("/api/account/"+route,base),{headers,...opts});
+  assert.equal(r.status,401);
+  assert.equal(r.headers.get("cache-control"),"no-store");
+}
 const guest=await fetch(endpoint,{headers});
 assert.equal(guest.status,200);
 assert.equal(await guest.json(),null);

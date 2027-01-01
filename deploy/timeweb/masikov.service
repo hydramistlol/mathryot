@@ -1,0 +1,22 @@
+[Unit]
+Description=Masikov
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=masikov
+Group=masikov
+WorkingDirectory=/opt/masikov/current
+EnvironmentFile=/etc/masikov/server.env
+ExecStart=/usr/bin/node artifacts/api-server/dist/index.mjs
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

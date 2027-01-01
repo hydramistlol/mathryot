@@ -1,4 +1,5 @@
-import { guard, validState } from "./guard";
+import { mailbox } from "./mailbox";
+import { guard, validState, count } from "./guard";
 import { Router, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
 import { auth, origin } from "./auth";
@@ -54,6 +55,8 @@ api.post(["/register", "/forgot", "/login"], async (req, res) => {
     .trim()
     .toLowerCase();
   const password = req.body.password;
+  if (req.path === "/register" && process.env.MAIL_TRANSPORT === "msmtp" && !mailbox(email))
+    return res.status(400).json({error: "Проверьте адрес почты."});
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return res.status(400).json({ error: "Проверьте адрес почты." });
   if (req.path === "/forgot")
@@ -126,6 +129,11 @@ api.use(async (req, res, next) => {
   const { id, email, nickname } = response.user;
   if (req.path !== "/me" && req.get("X-Account") !== id)
     return res.sendStatus(403);
+  if (["/mistakes", "/review"].includes(req.path.toLowerCase().replace(/\/$/, "")) &&
+      count("practice:" + id, 60000) > 60) {
+    res.set("Retry-After", "60");
+    return res.status(429).json({error: "Слишком много запросов. Повторите позже."});
+  }
   res.locals.sessionId = response.session.id;
   res.locals.user = { id, email, nickname: nickname ?? null };
   return next();
