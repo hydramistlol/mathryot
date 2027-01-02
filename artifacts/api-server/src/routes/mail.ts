@@ -72,15 +72,37 @@ async function deliver(body: string) {
         "/usr/bin/msmtp",
         ["--file=" + config, "--account=default", "-t"],
         {
-          stdio: ["pipe", "ignore", "ignore"],
+          stdio: ["pipe", "ignore", "pipe"],
           env: { LANG: "C" },
           timeout: 8000,
           killSignal: "SIGKILL",
         },
       );
-      child.once("error", fail);
-      child.once("close", (code) => (code === 0 ? resolve() : fail()));
-      child.stdin.on("error", fail);
+      // Never log raw msmtp output: it can contain addresses or credentials.
+      let diagnostic = "";
+      let ioError = false;
+      child.stderr.on("data", (chunk: Buffer) => {
+        if (diagnostic.length < 4096) diagnostic += chunk.toString().slice(0, 4096);
+      });
+      const markError = () => { ioError = true; };
+      child.once("error", markError);
+      child.stdin.on("error", markError);
+      child.stderr.on("error", markError);
+      child.once("close", (code, signal) => {
+        if (code === 0 && !ioError) {
+          console.info("SMTP accepted");
+          return resolve();
+        }
+        const status = diagnostic.match(/server message:\s*([45]\d{2})\b/i)?.[1];
+        const reason = signal === "SIGKILL" || /timed out/i.test(diagnostic) ? "timeout"
+          : /authentication failed|invalid credentials/i.test(diagnostic) || status === "535" ? "authentication"
+          : /TLS|certificate/i.test(diagnostic) ? "tls"
+          : /cannot connect|cannot locate|network is unreachable/i.test(diagnostic) ? "network"
+          : code === 78 ? "configuration"
+          : status ? "rejected" : "transport";
+        console.error("SMTP failed", { reason, status, code });
+        fail();
+      });
       child.stdin.end(body);
     });
   } finally {
