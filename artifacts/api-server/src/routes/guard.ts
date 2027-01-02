@@ -1,3 +1,4 @@
+import { commonPasswordHashes } from "./common-passwords.ts";
 import { createHash, randomBytes, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -73,16 +74,13 @@ export function validTree(data: unknown, level = 0): boolean {
   );
 }
 const dataset = process.env.COMPROMISED_PASSWORD_FILE;
-const blocked = new Set(
-  dataset
-    ? readFileSync(dataset, "utf8").trim().toLowerCase().split(/\s+/)
-    : [],
-);
-if (
-  (dataset && [...blocked].some((s) => !/^[0-9a-f]{64}$/.test(s))) ||
-  (!dataset && process.env.APP_ORIGIN?.startsWith("https://"))
-)
-  throw Error("Configure a local SHA-256 password blocklist");
+const blocked = new Set(commonPasswordHashes);
+if (dataset) {
+  const extra = readFileSync(dataset, "utf8").trim().toLowerCase().split(/\s+/);
+  for (const hash of extra) blocked.add(hash);
+}
+if (blocked.size < 500 || [...blocked].some((s) => !/^[0-9a-f]{64}$/.test(s)))
+  throw Error("Invalid SHA-256 password blocklist");
 export function passwordError(p: string, email?: string) {
   const size = [...p].length;
   if (size < 8 || p.length > 128) return "Используйте не менее 8 символов.";

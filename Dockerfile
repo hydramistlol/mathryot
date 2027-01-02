@@ -17,9 +17,8 @@ COPY --from=build /app/artifacts/memory-chat/dist/public ./public
 COPY --from=build /app/bootstrap.cjs ./
 COPY lib/db/migrations ./migrations
 COPY lib/db/runtime-grants.sql ./
-COPY --chown=node:node deploy/timeweb/common-passwords.sha256 /etc/masikov/passwords.sha256
 COPY deploy/timeweb/start.sh ./
-ENV TIMEWEB_DB=1 NODE_ENV=production WEB_ROOT=/app/public BIND_HOST=0.0.0.0 PORT=3100 MAIL_TRANSPORT=msmtp COMPROMISED_PASSWORD_FILE=/etc/masikov/passwords.sha256
+ENV TIMEWEB_DB=1 NODE_ENV=production WEB_ROOT=/app/public BIND_HOST=0.0.0.0 PORT=3100 MAIL_TRANSPORT=msmtp
 USER node
 EXPOSE 3100
 CMD ["sh","start.sh"]

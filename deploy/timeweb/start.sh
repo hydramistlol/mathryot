@@ -6,6 +6,7 @@ if [ -n "${MSMTP_CONFIG_BASE64:-}" ]; then
   unset MSMTP_CONFIG_BASE64
 fi
 if [ -n "${PASSWORD_HASHES_BASE64:-}" ]; then
+  export COMPROMISED_PASSWORD_FILE="${COMPROMISED_PASSWORD_FILE:-/etc/masikov/passwords.sha256}"
   printf '%s' "$PASSWORD_HASHES_BASE64" | base64 -d > "$COMPROMISED_PASSWORD_FILE"
   unset PASSWORD_HASHES_BASE64
 fi
