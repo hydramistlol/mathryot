@@ -5,10 +5,15 @@ import { Menu, X } from "lucide-react";
 const phone = window.matchMedia("(max-width: 680px), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse)");
 function subscribe(listener: () => void) {
   phone.addEventListener("change", listener);
-  return () => phone.removeEventListener("change", listener);
+  // WebKit can delay the media query change event after a viewport resize.
+  window.addEventListener("resize", listener);
+  return () => {
+    window.removeEventListener("resize", listener);
+    phone.removeEventListener("change", listener);
+  };
 }
 export function usePhone() {
-  return useSyncExternalStore(subscribe, () => phone.matches);
+  return useSyncExternalStore(subscribe, () => window.matchMedia(phone.media).matches);
 }
 
 type SheetProps = {

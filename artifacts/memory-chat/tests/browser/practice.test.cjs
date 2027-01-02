@@ -1081,7 +1081,7 @@ test("profile preferences persist locally and active sessions are listed",async 
  await p.getByRole("switch").click()
  await p.reload()
  assert.equal(await p.getByRole("switch").getAttribute("aria-checked"),"false")
- assert.equal(await p.getByRole("combobox",{name:"Автопауза без таймера"}).innerText(),"2 мин")
+ assert.equal((await p.getByRole("combobox",{name:"Автопауза без таймера"}).innerText()).trim(),"2 мин")
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
 
@@ -1293,6 +1293,7 @@ test("site footer groups links and stays below content", async t => {
   await p.evaluate(()=>document.fonts.ready);
   for (const [width, rows] of [[1280,1],[736,2],[621,2],[320,4]]) {
     await p.setViewportSize({width,height:900});
+    await p.locator(width <= 680 ? ".site-header-phone" : ".site-header:not(.site-header-phone)").waitFor({timeout:5000});
     const result = await footer.evaluate(el=>[
       new Set([...el.querySelectorAll("a")].map(a=>a.offsetTop)).size,
       document.documentElement.scrollWidth <= innerWidth,
