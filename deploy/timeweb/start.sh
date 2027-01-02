@@ -9,4 +9,11 @@ if [ -n "${PASSWORD_HASHES_BASE64:-}" ]; then
   printf '%s' "$PASSWORD_HASHES_BASE64" | base64 -d > "$COMPROMISED_PASSWORD_FILE"
   unset PASSWORD_HASHES_BASE64
 fi
+if [ -n "${DB_CA_BASE64:-}" ]; then
+  printf '%s' "$DB_CA_BASE64" | base64 -d > /etc/masikov/db-ca.pem
+  export NODE_EXTRA_CA_CERTS=/etc/masikov/db-ca.pem
+  unset DB_CA_BASE64
+fi
+node bootstrap.cjs
+unset MIGRATION_DATABASE_URL
 exec node server/index.mjs
