@@ -436,6 +436,13 @@
     }
   }
 }
+:root .account-page:not([data-pointer]) button.account-picker:focus {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+:root .account-page button.account-picker[data-mouse]:hover {
+  background: var(--ui-settings-picker-hover);
+}
 @media (hover: hover) and (pointer: fine) {
   :root .account-page button.account-picker:hover,
   :root .account-options .account-option:hover {

@@ -19,7 +19,14 @@ export function AccountPicker({ label, value, options, onChange, disabled }: Pro
         onChange(key === "all" && "" in options ? "" : key)
       }
     >
-      <Select.Trigger className="account-picker" aria-label={label}>
+      <Select.Trigger
+        className="account-picker"
+        aria-label={label}
+        onPointerEnter={event =>
+          event.currentTarget.toggleAttribute("data-mouse", event.pointerType === "mouse")
+        }
+        onPointerLeave={event => event.currentTarget.removeAttribute("data-mouse")}
+      >
         <Select.Value />
         <Select.Icon asChild>
           <ChevronDown size={16} aria-hidden="true" />
